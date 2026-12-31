@@ -15,8 +15,13 @@ export default defineConfig(({ mode }) => {
       port: Number(env.WEB_PORT ?? 5273),
       strictPort: true,
       proxy: {
-        // Not "localhost": that can resolve to ::1, and the API listens on IPv4 loopback only.
-        '/api': `http://127.0.0.1:${apiPort}`,
+        '/api': {
+          // Not "localhost": that can resolve to ::1, and the API listens on IPv4 loopback only.
+          target: `http://127.0.0.1:${apiPort}`,
+          // The API refuses a name that is not this computer's, so it has to see the browser's.
+          // A target given as a plain string would put its own name in place of it.
+          changeOrigin: false,
+        },
       },
     },
     build: {

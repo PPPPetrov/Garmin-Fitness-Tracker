@@ -6,6 +6,11 @@
 meant for `localhost` and must not be exposed beyond it. Vite proxies `/api` to this port in
 development, so the browser only talks to one origin.
 
+**Only this computer's own names are answered.** A request to any route that came by a name other
+than `localhost`, `127.0.0.1` or `[::1]` gets 403 and runs nothing, so that no web site can point its
+own name at this computer and read the rides, change the plan or start a sync. The port does not
+matter, and the Vite proxy passes on the name the browser used.
+
 Dates are `YYYY-MM-DD` strings in Garmin's own local calendar (`local_date`). Timestamps are
 ISO 8601 instants. A field that is `null` means the sensor or the value was absent — never
 zero.
@@ -284,9 +289,7 @@ A copy of the whole database as one file, with what is still in the write-ahead 
 `garmin.db` by hand while the app runs would miss that. How to put it back is in the
 [README](../README.md#backup-and-export).
 
-Both answers are downloads named after the day, and are never cached. Asked for by any name but
-`localhost` or a loopback address they are refused with 403, so that no web site can point its own name
-at this computer and read them.
+Both answers are downloads named after the day, and are never cached.
 
 ---
 
