@@ -13,6 +13,7 @@ import {
 } from './icons';
 import { placeOf, scrollAfter, type Place, type ScreenId } from './route';
 import { Scene } from './Scene';
+import { setupScreen } from './setup';
 import { createSyncFollower } from './syncFollower';
 import { Activities } from './views/Activities';
 import { Overview } from './views/Overview';
@@ -21,6 +22,7 @@ import { Performance } from './views/Performance';
 import { Planning } from './views/Planning';
 import { Ride } from './views/Ride';
 import { Season } from './views/Season';
+import { Setup } from './views/Setup';
 import { Trends } from './views/Trends';
 
 const VIEWS: { id: ScreenId; label: string; icon: () => JSX.Element }[] = [
@@ -60,12 +62,17 @@ export function App() {
   const [version, setVersion] = useState(0);
   const [pressed, setPressed] = useState(false);
   const [syncProblem, setSyncProblem] = useState<string | null>(null);
+  const [stopped, setStopped] = useState(false);
+  /* Whether the rider asked for the setup screen by pressing Sync, or put it away. */
+  const [setup, setSetup] = useState({ asked: false, closed: false });
   const [follower] = useState(() =>
     createSyncFollower(syncApi, {
       onStatus: (next) => {
         setStatus(next);
         setSyncProblem(null);
+        setStopped(false);
       },
+      onSilence: () => setStopped(true),
       onNewData: () => setVersion((n) => n + 1),
       pause: () => new Promise((resolve) => setTimeout(resolve, SYNC_POLL_MS)),
     }),
@@ -131,10 +138,23 @@ export function App() {
     try {
       await follower.press();
     } catch (error) {
+      /* A status read clears the problem, so it is read first. */
+      await follower.open();
       setSyncProblem(error instanceof Error ? error.message : String(error));
     } finally {
       setPressed(false);
     }
+  }
+
+  /** Without a key that works a sync can only fail, so the button asks for one instead. */
+  function pressSync() {
+    if (status && status.key !== 'ok') setSetup({ asked: true, closed: false });
+    else void sync();
+  }
+
+  function connected() {
+    setSetup({ asked: false, closed: false });
+    void sync();
   }
 
   /** The search finds rides, so it always answers on the Activities screen. */
@@ -154,22 +174,57 @@ export function App() {
   const coverage = status?.coverage ?? null;
   const fresh = status ? freshness(status, isoDaysAgo(0)) : { text: '…', warn: false };
 
+  const brand = (
+    <a className="brand" href="#overview">
+      <Mark />
+      <span>
+        <span className="brand-name">Fitness Tracker</span>
+        <span className="brand-sub fig">
+          {coverage?.start
+            ? `${num(coverage.total)} rides since ${monthYear(coverage.start, true)}`
+            : 'Local database'}
+        </span>
+      </span>
+    </a>
+  );
+  const stamp = (
+    <span className={stopped || syncProblem || fresh.warn ? 'stamp stamp-stale' : 'stamp'}>
+      <CalendarIcon />
+      {stopped ? 'The app has stopped' : (syncProblem ?? fresh.text)}
+    </span>
+  );
+
+  const inFront = status && setupScreen(status, setup);
+  if (inFront) {
+    return (
+      <>
+        <Scene />
+        <div className="app app-setup">
+          <header className="top top-setup">
+            {brand}
+            <div className="top-actions">{stamp}</div>
+          </header>
+          <main className="page">
+            <Setup
+              screen={inFront}
+              status={status}
+              stopped={stopped}
+              onConnected={connected}
+              onGoOn={() => void sync()}
+              onClose={() => setSetup({ asked: false, closed: true })}
+            />
+          </main>
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
       <Scene />
       <div className="app">
         <header className={place.screen === 'overview' ? 'top top-hero' : 'top'}>
-          <a className="brand" href="#overview">
-            <Mark />
-            <span>
-              <span className="brand-name">Fitness Tracker</span>
-              <span className="brand-sub fig">
-                {coverage?.start
-                  ? `${num(coverage.total)} rides since ${monthYear(coverage.start, true)}`
-                  : 'Local database'}
-              </span>
-            </span>
-          </a>
+          {brand}
 
           <div className="top-centre">
             <div ref={setHeadlineSlot} />
@@ -187,14 +242,11 @@ export function App() {
           </div>
 
           <div className="top-actions">
-            <span className={syncProblem || fresh.warn ? 'stamp stamp-stale' : 'stamp'}>
-              <CalendarIcon />
-              {syncProblem ?? fresh.text}
-            </span>
+            {stamp}
             <button
               className="btn"
               type="button"
-              onClick={sync}
+              onClick={pressSync}
               disabled={pressed || status?.syncing}
             >
               <SyncIcon />

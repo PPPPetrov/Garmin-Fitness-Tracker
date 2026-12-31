@@ -4,16 +4,19 @@ import { addDays, today } from '../calc/load.js';
 import { zonesInRange } from '../calc/zones.js';
 import { db, promoteFields } from '../db/index.js';
 import {
+  GarminApiError,
   getActivity,
   searchActivities,
   type ActivityDetail,
   type ActivityListItem,
 } from '../garmin/client.js';
+import type { StepListener } from './progress.js';
 
 export interface SyncOptions {
   /** Stop at a page we already hold, unless the last sync was cut off. See listActivities. */
   incremental?: boolean;
   onProgress?: (message: string) => void;
+  onStep?: StepListener;
 }
 
 export interface SyncResult {
@@ -108,9 +111,12 @@ export function pendingDetails(database: Database.Database): number[] {
     .all() as number[];
 }
 
-function applyDetail(activityId: number, detail: ActivityDetail): void {
+function applyDetail(
+  activityId: number,
+  detail: ActivityDetail,
+  database: Database.Database,
+): void {
   const s = detail.summaryDTO;
-  const database = db();
 
   database
     .prepare(
@@ -205,7 +211,13 @@ export async function listActivities(
     everything,
     day = today(),
     log = () => {},
-  }: { everything: boolean; day?: string; log?: (message: string) => void },
+    onStep = () => {},
+  }: {
+    everything: boolean;
+    day?: string;
+    log?: (message: string) => void;
+    onStep?: StepListener;
+  },
   database: Database.Database = db(),
   search: typeof searchActivities = searchActivities,
 ): Promise<{ seen: number; added: number; updated: number }> {
@@ -227,6 +239,7 @@ export async function listActivities(
       }
     }
     log(`  listed ${result.seen} activities (${result.added} new)`);
+    onStep({ step: 'list', done: result.seen, total: null });
 
     if (page.length < ACTIVITY_PAGE_SIZE) break;
     const reached = localDateOf(page.at(-1)!.startTimeLocal);
@@ -235,9 +248,59 @@ export async function listActivities(
   return result;
 }
 
+/** So many rides in a row with an error from Garmin mean that Garmin is in trouble, not the rides. */
+const GIVE_UP_AFTER = 5;
+
+/**
+ * Bring in the details of every ride that has none yet: training load, TSS, FTP, training effect.
+ *
+ * A ride Garmin answers with an error is skipped and asked for again at the next sync. Stopping
+ * there would keep out every older ride for as long as that one fails.
+ *
+ * A first import that was cut off counts on from the rides it already has. Later, one new ride is
+ * one ride, and not the last of a whole history.
+ */
+export async function fetchDetails(
+  onStep: StepListener,
+  database: Database.Database = db(),
+  fetchOne: typeof getActivity = getActivity,
+): Promise<{ fetched: number; skipped: number }> {
+  const pending = pendingDetails(database);
+  const firstImport = !database.prepare(`SELECT 1 FROM sync_run WHERE status = 'ok'`).get();
+  const here = firstImport
+    ? (database.prepare('SELECT COUNT(*) FROM ride').pluck().get() as number) - pending.length
+    : 0;
+  const total = here + pending.length;
+  let fetched = 0;
+  let skipped = 0;
+  let inARow = 0;
+
+  for (const [index, activityId] of pending.entries()) {
+    onStep({ step: 'rides', done: here + index, total });
+    try {
+      const detail = await fetchOne(activityId);
+      if (detail) {
+        applyDetail(activityId, detail, database);
+        fetched++;
+      }
+      inARow = 0;
+    } catch (error) {
+      const aboutThisRide =
+        error instanceof GarminApiError && error.status !== 401 && error.status !== 429;
+      if (!aboutThisRide) throw error;
+      /* A ride that is not there says nothing about how Garmin is. */
+      if (error.status !== 404 && ++inARow >= GIVE_UP_AFTER) throw error;
+      skipped++;
+    }
+  }
+  if (pending.length > 0) onStep({ step: 'rides', done: total, total });
+  return { fetched, skipped };
+}
+
 export async function syncActivities(options: SyncOptions = {}): Promise<SyncResult> {
   const database = db();
   const log = options.onProgress ?? (() => {});
+  const onStep = options.onStep ?? (() => {});
   const mode = options.incremental ? 'incremental' : 'full';
   const everything = !options.incremental || !lastSyncFinished(database);
 
@@ -256,19 +319,16 @@ export async function syncActivities(options: SyncOptions = {}): Promise<SyncRes
   };
 
   try {
-    Object.assign(result, await listActivities({ everything, log }, database));
+    Object.assign(result, await listActivities({ everything, log, onStep }, database));
 
-    // Detail carries everything that matters: training load, TSS, FTP, training effect.
-    const pending = pendingDetails(database);
-
-    log(`  fetching detail for ${pending.length} rides`);
-    for (const [index, activityId] of pending.entries()) {
-      const detail = await getActivity(activityId);
-      if (detail) {
-        applyDetail(activityId, detail);
-        result.detailsFetched++;
-      }
-      if ((index + 1) % 25 === 0) log(`  detail ${index + 1}/${pending.length}`);
+    log(`  fetching detail for ${pendingDetails(database).length} rides`);
+    const details = await fetchDetails((step) => {
+      if (step.done > 0 && step.done % 25 === 0) log(`  detail ${step.done}/${step.total}`);
+      onStep(step);
+    }, database);
+    result.detailsFetched = details.fetched;
+    if (details.skipped > 0) {
+      log(`  ${details.skipped} rides without detail: Garmin gave an error, the next sync asks again`);
     }
 
     const coverage = database

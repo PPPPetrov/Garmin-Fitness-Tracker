@@ -37,6 +37,8 @@ describe('isStale', () => {
 describe('freshness', () => {
   const synced = {
     syncing: false,
+    progress: null,
+    key: 'ok' as const,
     syncedOn: TODAY,
     lastSync: { finished_at: '2026-12-31T09:20:00Z', status: 'ok' },
   };
@@ -70,8 +72,30 @@ describe('freshness', () => {
   });
 
   it('says so before the first sync', () => {
-    const never = { syncing: false, syncedOn: null, lastSync: null };
+    const never = { ...synced, syncedOn: null, lastSync: null };
     assert.deepEqual(freshness(never, TODAY), { text: 'Never synced', warn: false });
+    assert.equal(freshness({ ...never, key: 'missing' }, TODAY).text, 'Not connected');
+  });
+
+  it('counts a long sync, and does not flash a count for a short one', () => {
+    const at = (step: 'list' | 'rides' | 'files', done: number, total: number | null) =>
+      freshness({ ...synced, syncing: true, progress: { step, done, total, waitSeconds: null } }, TODAY)
+        .text;
+    assert.equal(at('rides', 142, 423), '142 of 423 rides');
+    assert.equal(at('files', 12, 60), 'Power files 12 of 60');
+    assert.equal(at('rides', 0, 1), 'Syncing…');
+    assert.equal(at('list', 50, null), 'Syncing…');
+  });
+
+  it('says when Garmin has stopped taking the key', () => {
+    assert.deepEqual(freshness({ ...synced, key: 'refused' }, TODAY), {
+      text: 'Garmin key expired',
+      warn: true,
+    });
+  });
+
+  it('does not ask for a key where rides are only looked at', () => {
+    assert.match(freshness({ ...synced, key: 'missing' }, TODAY).text, /^Synced /);
   });
 });
 

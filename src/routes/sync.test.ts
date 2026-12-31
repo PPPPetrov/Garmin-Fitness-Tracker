@@ -9,7 +9,7 @@ const MINUTE = 60_000;
 /** The routes over one recorded attempt, and a runner that only counts how often it is started. */
 function routes(
   attempt: { minutesAgo: number; status: 'ok' | 'failed' | 'running' } | null,
-  options: { enabled?: boolean; hasKey?: boolean; running?: boolean } = {},
+  options: { enabled?: boolean; keyWorks?: boolean; running?: boolean } = {},
 ) {
   const database = openDatabase(':memory:');
   if (attempt) {
@@ -17,7 +17,7 @@ function routes(
       .prepare(`INSERT INTO sync_run (started_at, mode, status) VALUES (?, 'incremental', ?)`)
       .run(new Date(NOW.getTime() - attempt.minutesAgo * MINUTE).toISOString(), attempt.status);
   }
-  const { enabled = true, hasKey = true, running = false } = options;
+  const { enabled = true, keyWorks = true, running = false } = options;
   let starts = 0;
   const app = syncRoutes({
     runner: {
@@ -31,7 +31,7 @@ function routes(
     getDb: () => database,
     getNow: () => NOW,
     enabled,
-    hasKey,
+    keyWorks: () => keyWorks,
   });
   return { app, starts: () => starts };
 }
@@ -61,8 +61,8 @@ describe('POST /api/sync/auto', () => {
     assert.equal(starts(), 1);
   });
 
-  it('starts nothing without a key, when turned off, or beside a sync already running', async () => {
-    for (const options of [{ hasKey: false }, { enabled: false }, { running: true }]) {
+  it('starts nothing without a key that works, when turned off, or beside a sync already running', async () => {
+    for (const options of [{ keyWorks: false }, { enabled: false }, { running: true }]) {
       const { app, starts } = routes({ minutesAgo: 120, status: 'ok' }, options);
       const response = await app.request('/auto', { method: 'POST' });
       assert.equal(response.status, 200);
@@ -70,6 +70,22 @@ describe('POST /api/sync/auto', () => {
       assert.equal(starts(), 0, JSON.stringify(options));
     }
   });
+});
+
+it('starts by itself once a key is there, without a restart', async () => {
+  let works = false;
+  let starts = 0;
+  const app = syncRoutes({
+    runner: { isRunning: () => false, start: () => ((starts += 1), Promise.resolve()) },
+    getDb: () => openDatabase(':memory:'),
+    enabled: true,
+    keyWorks: () => works,
+  });
+  await app.request('/auto', { method: 'POST' });
+  assert.equal(starts, 0);
+  works = true;
+  await app.request('/auto', { method: 'POST' });
+  assert.equal(starts, 1);
 });
 
 describe('POST /api/sync', () => {

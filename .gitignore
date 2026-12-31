@@ -5,6 +5,7 @@
 *.key
 token.txt
 *-bearer-token.json
+garmin-key.json
 
 # --- data ---
 data/

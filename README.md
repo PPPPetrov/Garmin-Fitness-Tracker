@@ -13,9 +13,8 @@ You need:
 
 - **Node 22, 24 or 26.** The SQLite library comes ready-made for these. Another version may need a
   C++ compiler.
-- **A Garmin Personal API key**, from
-  <https://connect.garmin.com/app/settings/personalApiToken>. Garmin shows it only once, so copy it
-  right away.
+- **[Git](https://git-scm.com/downloads)**, to get the code.
+- **A Garmin account** with your rides in it. The app asks for a key that Garmin makes for you.
 
 **1. Get the code**
 
@@ -25,38 +24,35 @@ cd Garmin-Fitness-Tracker
 npm install
 ```
 
-**2. Make your settings file**
-
-```bash
-cp .env.example .env
-```
-
-**3. Open `.env` and put your key in it**
-
-```
-GARMIN_PERSONAL_API_KEY=your-key
-```
-
-**4. Start it**
+**2. Start it**
 
 ```bash
 npm run dev
 ```
 
-Open <http://localhost:5273>. The first import starts by itself. Garmin limits how fast it can go,
-so a few hundred rides take several minutes. The header says "Syncing…" until it is done, and then
-the screens fill in.
+**3. Make your Garmin key**
+
+Open <http://localhost:5273>. The first screen has a link to the page where Garmin makes the key.
+Garmin shows it only once, so copy it right away.
+
+**4. Paste it in the app and press Connect**
+
+The import starts by itself. Garmin limits how fast it can go, so a few hundred rides take several
+minutes. The app counts them, and then the screens fill in.
 
 From then on it syncs when you open it, at most once an hour. The **Sync** button does it at any
-time. The other settings are explained in [`.env.example`](.env.example).
+time. No settings file is needed. What can be changed is explained in
+[`.env.example`](.env.example): copy it to `.env`, and restart the app after a change.
 
 ### If something goes wrong
 
 | You see | What to do |
 | --- | --- |
-| "Last sync failed" | The reason is in the terminal. A 401 means the key is wrong or has expired: put a new one in `.env`, restart `npm run dev` and press **Sync**. |
+| "Garmin key expired" | Press **Sync**, make a new key and paste it. |
+| "Last sync failed" | The reason is in the terminal. Mostly Garmin or the internet was away: press **Sync** again. |
 | A ride you corrected in Garmin is still wrong here | **Sync** looks back 30 days. `npm run sync` reads your whole history again. |
 | "Port 5273 is already in use" | Set `WEB_PORT` in `.env` to a free port. `API_PORT` does the same for 8787. |
+| "npm.ps1 cannot be loaded because running scripts is disabled" | Windows blocks scripts in PowerShell. Use Command Prompt instead. |
 | `npm install` fails on `better-sqlite3` | Check `node --version` and use Node 22, 24 or 26. |
 
 ## The screens
@@ -91,11 +87,11 @@ ride, so keep it private.
 
 To restore a backup:
 
-1. Stop the app. On a new computer, do steps 1 to 3 of [Setup](#setup) and make a folder `data`.
+1. Stop the app. On a new computer, do step 1 of [Setup](#setup) and make a folder `data`.
 2. Move `garmin.db`, `garmin.db-wal` and `garmin.db-shm` out of `data`, whichever are there.
    **Leave none behind:** an old `garmin.db-wal` silently undoes the backup.
 3. Copy the backup into `data` and name it `garmin.db`.
-4. Start the app.
+4. Start the app. On a new computer, press **Sync** and paste a Garmin key.
 
 ## Commands
 
@@ -109,7 +105,8 @@ To restore a backup:
 
 ## Privacy
 
-Your rides, the Garmin token and your key are in `data/` and `.env`. Git ignores both. The app has
+Your rides, the Garmin token and your key are in `data/`, or the key in `.env` if you put it there.
+Git ignores both. The app has
 no password and answers only on this computer, so do not expose its ports.
 
 ## Licence

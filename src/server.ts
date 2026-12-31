@@ -24,7 +24,10 @@ import { zonesInRange } from './calc/zones.js';
 import { config } from './config.js';
 import { activityFilter } from './db/activityFilter.js';
 import { db } from './db/index.js';
+import { garminKeys } from './garmin/auth.js';
+import { setThrottleListener } from './garmin/client.js';
 import { exportRoutes } from './routes/export.js';
+import { keyRoutes } from './routes/key.js';
 import { ownNamesOnly, ownWritesOnly } from './routes/ownNames.js';
 import { planningRoutes } from './routes/planning.js';
 import { syncRoutes } from './routes/sync.js';
@@ -44,8 +47,10 @@ app.use('/api/*', async (c, next) => {
 
 app.route('/api/planning', planningRoutes());
 app.route('/api/export', exportRoutes());
+app.route('/api/key', keyRoutes());
 
 const syncRunner = createSyncRunner();
+setThrottleListener(syncRunner.waiting);
 app.route('/api/sync', syncRoutes({ runner: syncRunner }));
 
 app.get('/api/status', (c) => {
@@ -64,6 +69,8 @@ app.get('/api/status', (c) => {
     lastSync: lastRun ?? null,
     syncedOn: lastSyncedOn(),
     syncing: syncRunner.isRunning(),
+    progress: syncRunner.progress(),
+    key: garminKeys.state(),
     timeZone: config.displayTimeZone,
   });
 });

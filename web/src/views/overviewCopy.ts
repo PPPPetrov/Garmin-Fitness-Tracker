@@ -41,6 +41,15 @@ export function isStale(syncedOn: string | null, today: string): boolean {
   return syncedOn != null && daysBetween(syncedOn, today) >= STALE_AFTER_DAYS;
 }
 
+/** Fewer than this are over before a count could be read. */
+const WORTH_COUNTING = 10;
+
+function syncText(progress: Status['progress']): string {
+  if (progress?.total == null || progress.total < WORTH_COUNTING) return 'Syncing…';
+  const count = `${num(progress.done)} of ${num(progress.total)}`;
+  return progress.step === 'files' ? `Power files ${count}` : `${count} rides`;
+}
+
 /**
  * How far the header can vouch for the data. A failed sync also has a finishing time, so its
  * status is read first; and the rides are in before the power files, so a sync still running
@@ -48,15 +57,24 @@ export function isStale(syncedOn: string | null, today: string): boolean {
  * off, or belongs to the command line; the last one that did finish still says how far it goes.
  */
 export function freshness(
-  { syncing, syncedOn, lastSync }: Pick<Status, 'syncing' | 'syncedOn' | 'lastSync'>,
+  {
+    syncing,
+    progress,
+    key,
+    syncedOn,
+    lastSync,
+  }: Pick<Status, 'syncing' | 'progress' | 'key' | 'syncedOn' | 'lastSync'>,
   today: string,
 ): { text: string; warn: boolean } {
-  if (syncing) return { text: 'Syncing…', warn: false };
+  if (syncing) return { text: syncText(progress), warn: false };
+  if (key === 'refused') return { text: 'Garmin key expired', warn: true };
   if (lastSync?.status === 'failed') return { text: 'Last sync failed', warn: true };
   if (syncedOn != null && (isStale(syncedOn, today) || lastSync?.finished_at == null)) {
     return { text: `Data to ${longDate(syncedOn)}`, warn: true };
   }
-  if (!lastSync?.finished_at) return { text: 'Never synced', warn: false };
+  if (!lastSync?.finished_at) {
+    return { text: key === 'missing' ? 'Not connected' : 'Never synced', warn: false };
+  }
   return { text: `Synced ${stamp(lastSync.finished_at)}`, warn: false };
 }
 

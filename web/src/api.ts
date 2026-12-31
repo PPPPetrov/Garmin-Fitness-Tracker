@@ -146,8 +146,27 @@ export interface Status {
   /** The local day of the last sync that finished. Days after it are unknown, not rested. */
   syncedOn: string | null;
   syncing: boolean;
+  /** How far the running sync has come. Null between syncs, and until it has something to count. */
+  progress: SyncProgress | null;
+  /** The Garmin key: never the key itself, only whether there is one that works. */
+  key: 'missing' | 'refused' | 'ok';
   timeZone: string;
 }
+
+/** Mirrors `SyncProgress` in src/sync/runner.ts. */
+export interface SyncProgress {
+  step: 'list' | 'rides' | 'files';
+  done: number;
+  total: number | null;
+  /** What is left of a break Garmin asked for. */
+  waitSeconds: number | null;
+}
+
+/** What Garmin said of a pasted key. Mirrors `ConnectResult` in src/garmin/auth.ts. */
+export type ConnectResult =
+  | { result: 'accepted' }
+  | { result: 'refused' }
+  | { result: 'no-answer'; status: number | null };
 
 export interface RideType {
   activity_type: string;
@@ -285,6 +304,17 @@ export const syncApi: SyncApi = {
   },
   readStatus: () => get<Status>('/api/status'),
 };
+
+/** Try a pasted key. In the body, never in the address, which browsers and servers write down. */
+export async function connectKey(key: string): Promise<ConnectResult> {
+  const response = await fetch('/api/key', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key }),
+  });
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+  return (await response.json()) as ConnectResult;
+}
 
 /** The Performance screen's figures. Mirrors `PerformanceReport` in src/calc/performance.ts. */
 export interface EfficiencyMonth {

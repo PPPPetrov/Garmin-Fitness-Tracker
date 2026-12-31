@@ -6,6 +6,7 @@ import { inflateRawSync } from 'node:zlib';
 import { config } from '../config.js';
 import { db } from '../db/index.js';
 import { downloadActivityFile } from '../garmin/client.js';
+import type { StepListener } from './progress.js';
 import { verifyPowerCurves, type PowerCheckResult } from './powerCheck.js';
 
 /**
@@ -247,7 +248,11 @@ export function pendingFiles(
  * one that disagrees goes back to `pending`.
  */
 export async function syncFitFiles(
-  options: { onProgress?: (message: string) => void; keepFiles?: boolean } = {},
+  options: {
+    onProgress?: (message: string) => void;
+    onStep?: StepListener;
+    keepFiles?: boolean;
+  } = {},
 ): Promise<FitSyncResult> {
   const database = db();
   const log = options.onProgress ?? (() => {});
@@ -273,6 +278,7 @@ export async function syncFitFiles(
   );
 
   for (const [index, row] of withPower.entries()) {
+    options.onStep?.({ step: 'files', done: index, total: withPower.length });
     try {
       const cached = join(config.fitCachePath, `${row.activity_id}.fit`);
       const onDisk = existsSync(cached);

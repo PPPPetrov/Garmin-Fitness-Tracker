@@ -12,8 +12,12 @@ function recorded(overrides: Partial<SyncSteps> = {}) {
     importPower: async () => void ran.push('power'),
     ...overrides,
   };
-  return { ran, problems, runner: createSyncRunner(steps, (message) => problems.push(message)) };
+  const clock = { now: 0 };
+  const runner = createSyncRunner(steps, (message) => problems.push(message), () => clock.now);
+  return { ran, problems, clock, runner };
 }
+
+const turn = () => new Promise((resolve) => setImmediate(resolve));
 
 describe('createSyncRunner', () => {
   it('brings the power files after the rides, with the load model ready before the slow part', async () => {
@@ -62,5 +66,73 @@ describe('createSyncRunner', () => {
     await runner.start();
     assert.deepEqual(ran, ['rides', 'load']);
     assert.deepEqual(problems, ['Sync failed: disk full']);
+  });
+});
+
+describe('how far a sync has come', () => {
+  it('is what the step under way last said, and nothing between syncs', async () => {
+    let tell: Parameters<SyncSteps['importRides']>[0] = () => {};
+    let finish = () => {};
+    const { runner } = recorded({
+      importRides: (onStep) => {
+        tell = onStep;
+        return new Promise<void>((resolve) => (finish = resolve));
+      },
+    });
+    assert.equal(runner.progress(), null);
+
+    const sync = runner.start();
+    assert.equal(runner.progress(), null);
+    tell({ step: 'rides', done: 142, total: 423 });
+    assert.deepEqual(runner.progress(), { step: 'rides', done: 142, total: 423, waitSeconds: null });
+
+    finish();
+    await sync;
+    assert.equal(runner.progress(), null);
+  });
+
+  it('counts the power files after the rides', async () => {
+    let finish = () => {};
+    const { runner } = recorded({
+      importRides: async (onStep) => onStep({ step: 'rides', done: 5, total: 5 }),
+      importPower: (onStep) => {
+        onStep({ step: 'files', done: 1, total: 3 });
+        return new Promise<void>((resolve) => (finish = resolve));
+      },
+    });
+    const sync = runner.start();
+    await turn();
+    assert.deepEqual(runner.progress(), { step: 'files', done: 1, total: 3, waitSeconds: null });
+    finish();
+    await sync;
+  });
+
+  it('says how long Garmin asked to wait, until it is over', async () => {
+    let tell: Parameters<SyncSteps['importRides']>[0] = () => {};
+    const { runner, clock } = recorded({
+      importRides: (onStep) => {
+        tell = onStep;
+        return new Promise<void>(() => {});
+      },
+    });
+    void runner.start();
+    tell({ step: 'rides', done: 99, total: 423 });
+    runner.waiting(33);
+    assert.equal(runner.progress()?.waitSeconds, 33);
+    clock.now = 12_500;
+    assert.equal(runner.progress()?.waitSeconds, 21);
+    clock.now = 33_000;
+    assert.equal(runner.progress()?.waitSeconds, null);
+
+    runner.waiting(33);
+    tell({ step: 'rides', done: 100, total: 423 });
+    assert.equal(runner.progress()?.waitSeconds, null);
+  });
+
+  it('says so too when the very first request has to wait', () => {
+    const { runner } = recorded({ importRides: () => new Promise<void>(() => {}) });
+    void runner.start();
+    runner.waiting(33);
+    assert.deepEqual(runner.progress(), { step: 'list', done: 0, total: null, waitSeconds: 33 });
   });
 });

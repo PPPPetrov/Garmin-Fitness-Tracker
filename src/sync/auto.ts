@@ -17,8 +17,8 @@ export function lastAttemptAt(database: Database.Database): string | null {
 /**
  * Whether a sync nobody asked for should start now.
  *
- * Without a key it never does: an imported database can be browsed without one, and an attempt
- * would only leave "Last sync failed" on the screen. An attempt dated in the future comes from a
+ * Without a key that works it never does: an imported database can be browsed without one, and an
+ * attempt would only leave "Last sync failed" on the screen. An attempt dated in the future comes from a
  * clock that was wrong, and is no reason to wait for that day.
  */
 export function autoSyncDue({

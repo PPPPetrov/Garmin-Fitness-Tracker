@@ -2,6 +2,7 @@ import type Database from 'better-sqlite3';
 import { Hono } from 'hono';
 import { config } from '../config.js';
 import { db } from '../db/index.js';
+import { garminKeys } from '../garmin/auth.js';
 import { autoSyncDue, lastAttemptAt } from '../sync/auto.js';
 import type { SyncRunner } from '../sync/runner.js';
 
@@ -16,13 +17,14 @@ export function syncRoutes({
   getDb = db,
   getNow = () => new Date(),
   enabled = config.autoSync,
-  hasKey = config.hasApiKey,
+  keyWorks = () => garminKeys.state() === 'ok',
 }: {
   runner: Pick<SyncRunner, 'isRunning' | 'start'>;
   getDb?: () => Database.Database;
   getNow?: () => Date;
   enabled?: boolean;
-  hasKey?: boolean;
+  /** Asked each time: a key can be pasted, or stop working, while the server runs. */
+  keyWorks?: () => boolean;
 }): Hono {
   const app = new Hono();
 
@@ -34,7 +36,7 @@ export function syncRoutes({
   app.post('/auto', (c) => {
     const due = autoSyncDue({
       enabled,
-      hasKey,
+      hasKey: keyWorks(),
       running: runner.isRunning(),
       lastAttempt: lastAttemptAt(getDb()),
       now: getNow(),
