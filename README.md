@@ -62,7 +62,7 @@ marked as less sure. It also knows how old its data is: the figures
 are always for today, and when the last sync is days behind, Overview says so before anything
 else.
 
-**Serves five screens** on `localhost`:
+**Serves five screens** on `localhost`, and one for each ride:
 
 | Screen | The question it answers |
 | --- | --- |
@@ -71,6 +71,7 @@ else.
 | Performance | Is my body getting stronger, not just busier? |
 | Planning | Where would my form be on the day, if I rode this much until then? |
 | Activities | Find the ride I am thinking of. |
+| One ride | Was this ride hard or easy for me? |
 
 ## Requirements
 

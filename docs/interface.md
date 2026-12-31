@@ -106,8 +106,17 @@ Each answers one question, and the biggest block on it is the answer.
 | Performance | Is my body getting stronger, not just busier? | Three KPI cards (critical power, efficiency, ramp rate); critical power beside Garmin's FTP, next to power by season; efficiency by month beside the efforts and rides these rest on. No range control |
 | Planning | Where would my form be on the day, if I rode this much until then? | Three KPI cards (form and fitness on the day, what is left to go); the projection chart beside the scenario controls; what happens along the way beside what the figures rest on. One saved plan, picked as Rest, Usual, Taper or Custom and saved as it changes |
 | Activities | Find the ride I am thinking of. | A type filter in the title row, one card holding the table, paging in its footer with the range stated |
+| One ride | Was this ride hard or easy for me? | Four cards (time, distance, climb, load), each beside the usual ride of its kind; time in zone and best power beside the effort and what the day did to fitness and form |
 
-On the four screens after Overview the finding is the line under the title.
+On the screens after Overview the finding is the line under the title.
+
+One ride has no button of its own. It opens from a row of either table, at `#ride/<id>`, and the
+rail keeps Activities marked. "All rides" and the browser's back button return to the list as it was
+left: the same filter, the same page, the same place on it.
+
+"Usual" is the middle ride of the same type in the year before this one, and only earlier rides
+count, so what the screen says of a ride does not change later. With fewer than five of them there
+is nothing to call usual: the line under the title says so and the figures stand alone.
 
 The search finds rides by name or place, so it always answers on Activities: typing anywhere
 moves there and filters as you type.
@@ -163,9 +172,14 @@ Hand-drawn SVG in `web/src/charts/`, measured in real pixels with a `ResizeObser
 - **A period still in progress is in the accent**: this week's bar, this year's.
 - On a phone a plot is no taller than 200–220px, so the next card starts on the same screen.
 
-`Mini.tsx` holds Overview's small pictures: two lines, a column per week, a column per zone.
-They carry the shape and no axes. The figure is beside them, the card links to the full chart,
-and each has a text alternative with its values. The **gauge** is 41 ticks lit to today's form
+`Mini.tsx` holds the small pictures: two lines, a column per week, a column per zone, and the range
+line. They carry the shape and no axes. The figure is beside them, on Overview the card links to the
+full chart, and each has a text alternative with its values. On the ride screen the zone columns are
+taller, with the time over each.
+
+The **range line** places one ride among the others: the line runs from their lowest to their
+highest, the orange dot is this ride and the grey mark the usual one. A ride outside the others
+stretches the line. It says where the ride stands, not whether that is good. The **gauge** is 41 ticks lit to today's form
 percentile, the last one in the accent. The **ring** is one share of a whole.
 
 ## Tables and rows
@@ -173,14 +187,19 @@ percentile, the last one in the accent. The **ring** is one share of a whole.
 12px grey sentence-case headers with a 1px rule under them. No zebra striping. Rows 48px, with a
 faint hover. Numbers right-aligned in tabular figures with fixed decimals per metric, never
 wrapping. The identity column gets the most width: long ride names are shortened editorially
-once, in `format.ts`, and the same short name is used at every width. The ride type is a neutral
-pill.
+once, in `format.ts`, and the same short name is used at every width; the ride's own screen has the
+name in full. The ride type is a neutral pill.
+
+A row that opens a ride is one link, on the name, stretched over the row (`RideLink`). So the whole
+row can be clicked, opened in a new tab or reached with Tab, and the focus ring is around the row.
 
 ## Data states
 
 - **A real zero prints as a zero.**
 - **A missing value is a grey dash** at label size, never a zero and never `--`. One constant,
-  `DASH`, in `format.ts`.
+  `DASH`, in `format.ts`. That is for tables, where the column is there for the other rows.
+- **On the ride screen what is missing is not drawn**: no dash, no empty card. A trainer ride without
+  a strap and a mountain bike ride without power are both whole screens.
 - **Days after the last sync are unknown.** The header says how far the data goes, and an empty
   week says it was not synced rather than that nobody rode.
 - **An estimate says so.** An estimated load is printed with a `~`, from one function,
