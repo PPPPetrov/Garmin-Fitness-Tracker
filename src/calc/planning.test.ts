@@ -8,6 +8,7 @@ import {
   defaultScenario,
   phasesOf,
   planningReport,
+  planProgress,
   project,
   readPlan,
   savePlan,
@@ -207,6 +208,126 @@ describe('usualLoad', () => {
     assert.equal(usual.to, addDays(TODAY, -1));
     const sparse = usualLoad(history({ [addDays(TODAY, -1)]: 100 }), from, TODAY);
     assert.equal(sparse.perDay, 10);
+  });
+});
+
+describe('project / usual as of the start', () => {
+  it('takes the usual load from the days before the plan began, not from the days since', () => {
+    const from = addDays(TODAY, -100);
+    const begun = addDays(TODAY, -14);
+    const perDay = history(steady(from, addDays(begun, -1), 60));
+    const projection = project(perDay, from, TODAY, scenario(), [], begun);
+    assert.equal(projection.usual.perDay, 60);
+    assert.equal(projection.usual.to, addDays(begun, -1));
+    assert.equal(project(perDay, from, TODAY, scenario(), []).usual.perDay, 30);
+  });
+});
+
+describe('planProgress', () => {
+  const from = addDays(TODAY, -100);
+  const BEGUN = addDays(TODAY, -10);
+  const before = steady(from, addDays(BEGUN, -1), 40);
+  const stored = (overrides: Partial<Scenario> = {}, begun = BEGUN) => {
+    const plan = { name: null, ...scenario(overrides) };
+    return { ...plan, phases: phasesOf(plan, begun) };
+  };
+
+  it('is level when the plan was ridden as planned', () => {
+    const perDay = history({ ...before, ...steady(BEGUN, addDays(TODAY, -1), 40) });
+    const progress = planProgress(perDay, from, TODAY, stored())!;
+    assert.equal(progress.from, BEGUN);
+    assert.equal(progress.to, addDays(TODAY, -1));
+    assert.equal(progress.eventDate, addDays(TODAY, 30));
+    assert.equal(progress.finished, false);
+    assert.deepEqual(progress.load, { planned: 400, actual: 400 });
+    assert.equal(progress.fitness.actual, progress.fitness.planned);
+    assert.equal(progress.form.actual, progress.form.planned);
+    assert.equal(progress.unmeasured, 0);
+  });
+
+  it('adds up both sides by day, from nothing on the eve to the event day', () => {
+    const perDay = history({ ...before, [addDays(BEGUN, 1)]: 90, [addDays(BEGUN, 4)]: 30 });
+    const s = { eventDate: addDays(TODAY, 3), switchDate: addDays(TODAY, 1), afterPct: 50 };
+    const { days, load } = planProgress(perDay, from, TODAY, stored(s))!;
+    assert.deepEqual(days.slice(0, 3), [
+      { date: addDays(BEGUN, -1), planned: 0, actual: 0 },
+      { date: BEGUN, planned: 40, actual: 0 },
+      { date: addDays(BEGUN, 1), planned: 80, actual: 90 },
+    ]);
+    assert.deepEqual(days.slice(-5), [
+      { date: addDays(TODAY, -1), planned: 400, actual: 120 },
+      { date: TODAY, planned: 440, actual: null },
+      { date: addDays(TODAY, 1), planned: 460, actual: null },
+      { date: addDays(TODAY, 2), planned: 480, actual: null },
+      /* The event day is fed nothing, as in the projection. */
+      { date: addDays(TODAY, 3), planned: 480, actual: null },
+    ]);
+    assert.deepEqual(load, { planned: 400, actual: 120 });
+  });
+
+  it('counts today once it has a ride, on both sides', () => {
+    const progress = planProgress(history({ ...before, [TODAY]: 70 }), from, TODAY, stored())!;
+    assert.equal(progress.to, TODAY);
+    assert.deepEqual(progress.load, { planned: 440, actual: 70 });
+  });
+
+  it('waits for a first day to count', () => {
+    assert.equal(planProgress(history(before), from, TODAY, stored({}, TODAY)), null);
+    const ridden = planProgress(history({ ...before, [TODAY]: 70 }), from, TODAY, stored({}, TODAY))!;
+    assert.equal(ridden.from, TODAY);
+    assert.equal(ridden.to, TODAY);
+  });
+
+  it('is null when the history starts after the plan, with no usual load to plan from', () => {
+    const perDay = history(steady(BEGUN, addDays(TODAY, -1), 40));
+    assert.equal(planProgress(perDay, BEGUN, TODAY, stored()), null);
+  });
+
+  it('plans each day at the share it had, not at the one on the controls now', () => {
+    const plan = { name: null, ...scenario({ beforePct: 0, afterPct: 0 }) };
+    const phases = [
+      { from: BEGUN, pct: 100 },
+      { from: addDays(BEGUN, 4), pct: 50 },
+      { from: TODAY, pct: 0 },
+    ];
+    const progress = planProgress(history(before), from, TODAY, { ...plan, phases })!;
+    assert.equal(progress.load.planned, 4 * 40 + 6 * 20);
+    assert.equal(progress.days.at(-1)!.planned, 280);
+  });
+
+  it('is under the plan in fitness and over it in form when less was ridden', () => {
+    const progress = planProgress(history(before), from, TODAY, stored({ eventDate: addDays(TODAY, 5) }))!;
+    assert.ok(progress.fitness.actual < progress.fitness.planned);
+    assert.ok(progress.form.actual > progress.form.planned);
+  });
+
+  it('plans nothing under rest', () => {
+    const perDay = history({ ...before, [addDays(BEGUN, 2)]: 25 });
+    const progress = planProgress(perDay, from, TODAY, stored({ beforePct: 0, afterPct: 0 }))!;
+    assert.deepEqual(progress.load, { planned: 0, actual: 25 });
+  });
+
+  it('counts the rides since the start that have no load', () => {
+    const perDay = history(before);
+    perDay.set(addDays(BEGUN, -2), { load: 0, rides: 1, unmeasured: 1, estimated: 0 });
+    perDay.set(addDays(BEGUN, 2), { load: 0, rides: 2, unmeasured: 2, estimated: 0 });
+    assert.equal(planProgress(perDay, from, TODAY, stored())!.unmeasured, 2);
+  });
+
+  it('ends on the eve of the event once the event has come', () => {
+    const event = addDays(TODAY, -4);
+    const perDay = history({ ...before, ...steady(BEGUN, addDays(TODAY, -1), 50) });
+    const progress = planProgress(perDay, from, TODAY, stored({ eventDate: event, switchDate: event }))!;
+    assert.equal(progress.finished, true);
+    assert.equal(progress.to, addDays(event, -1));
+    assert.deepEqual(progress.load, { planned: 240, actual: 300 });
+    assert.equal(progress.days.at(-1)!.date, event);
+    const onTheDay = computeLoadSeries(perDay, from, event).at(-1)!;
+    assert.equal(progress.form.actual, onTheDay.form);
+
+    const today = planProgress(perDay, from, event, stored({ eventDate: event, switchDate: event }))!;
+    assert.equal(today.finished, true);
+    assert.equal(today.to, addDays(event, -1));
   });
 });
 
@@ -549,6 +670,47 @@ describe('plan storage and planningReport', () => {
     const { plan: _agedPlan, ...agedRest } = aged;
     const { plan: _currentPlan, ...currentRest } = current;
     assert.deepEqual(agedRest, currentRest);
+    database.close();
+  });
+
+  it('compares a saved plan with what was ridden, against the usual load at its start', () => {
+    const database = seeded();
+    const begun = addDays(TODAY, -10);
+    database.prepare(`DELETE FROM activity WHERE local_date >= ?`).run(begun);
+    savePlan(saved(), database, begun);
+    const report = planningReport(null, database, TODAY)!;
+    assert.equal(report.usual.perDay, 40);
+    assert.equal(report.usual.to, addDays(begun, -1));
+    assert.deepEqual(report.progress!.load, { planned: 400, actual: 0 });
+    assert.equal(report.progress!.form.actual, report.event.form);
+
+    /* A scenario only tried out, and the default, are counted from today. */
+    assert.equal(planningReport(scenario(), database, TODAY)!.usual.to, addDays(TODAY, -1));
+    clearPlan(database);
+    const none = planningReport(null, database, TODAY)!;
+    assert.equal(none.usual.to, addDays(TODAY, -1));
+    assert.equal(none.progress, null);
+    database.close();
+  });
+
+  it('keeps the result of a plan whose event has been, beside the default', () => {
+    const database = seeded();
+    const plan = saved({ eventDate: addDays(TODAY, -2), switchDate: addDays(TODAY, -5) });
+    savePlan(plan, database, addDays(TODAY, -12));
+    const report = planningReport(null, database, TODAY)!;
+    assert.equal(report.scenario.source, 'default');
+    assert.equal(report.usual.to, addDays(TODAY, -1));
+    assert.equal(report.progress!.finished, true);
+    assert.deepEqual(report.progress!.load, { planned: 400, actual: 400 });
+    database.close();
+  });
+
+  it('projects a plan made before there was any history from today', () => {
+    const database = seeded(addDays(TODAY, -5));
+    savePlan(saved(), database, addDays(TODAY, -8));
+    const report = planningReport(null, database, TODAY)!;
+    assert.equal(report.usual.to, addDays(TODAY, -1));
+    assert.equal(report.progress, null);
     database.close();
   });
 
