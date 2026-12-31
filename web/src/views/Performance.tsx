@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useApi, type Async, type PerformanceReport, type PowerCurve } from '../api';
 import { LineChart, LineLegend } from '../charts/Line';
+import { MiniLines } from '../charts/Mini';
 import {
   DASH,
   durationLabel,
@@ -16,7 +17,14 @@ import {
 } from '../format';
 import { Card, Delta } from '../ui';
 import { EfficiencyCaption } from './EfficiencyCaption';
-import { efficiencyEmptyText, noEstimateReason, noFindingText, spanLabel } from './performanceCopy';
+import {
+  efficiencyEmptyText,
+  noEstimateReason,
+  noFindingText,
+  spanLabel,
+  vo2maxReading,
+  type Vo2maxReading,
+} from './performanceCopy';
 
 /** The screen's question: is my body getting stronger, not just busier? */
 export function Performance() {
@@ -25,7 +33,8 @@ export function Performance() {
   if (report.state === 'error') return <Failed message={report.message} />;
   if (report.state === 'loading') return <Loading />;
 
-  const { efficiency, criticalPower, ramp, heldBack } = report.data;
+  const { efficiency, criticalPower, ramp, vo2max, heldBack } = report.data;
+  const vo2maxNow = vo2maxReading(vo2max);
   const cpMonths = criticalPower.months;
   const latest = cpMonths[cpMonths.length - 1] ?? null;
   const currentMonth = latest?.month;
@@ -41,7 +50,7 @@ export function Performance() {
       </div>
 
       <div className="stack">
-        <div className="grid grid-1-1-1">
+        <div className={vo2maxNow ? 'grid grid-1-1-1-1' : 'grid grid-1-1-1'}>
           <Card
             title="Critical power"
             info="The power you could in principle hold indefinitely, fitted from your best 2, 5, 10 and 20 minutes of the last 90 days. W′ is the store of work above it."
@@ -85,6 +94,40 @@ export function Performance() {
                   }`}
             </div>
           </Card>
+
+          {vo2maxNow && (
+            <Card
+              title="VO2 max"
+              info="Garmin's own estimate, which it gives on rides with both power and heart rate. Each month is the median of its rides, and needs 3 of them."
+              aside={vo2maxNow.month}
+            >
+              <div className="figure-line">
+                <div>
+                  <div className="figure">
+                    {vo2maxNow.figure}
+                    <span className="unit"> ml/kg/min</span>
+                  </div>
+                  <div className="caption">
+                    <Vo2maxCaption change={vo2maxNow.change} />
+                  </div>
+                </div>
+                {vo2maxNow.change && (
+                  <MiniLines
+                    height={52}
+                    includeZero={false}
+                    label={vo2maxNow.label}
+                    series={[
+                      {
+                        name: 'VO2 max',
+                        colour: 'var(--chart-1)',
+                        values: vo2max.map((m) => m.median),
+                      },
+                    ]}
+                  />
+                )}
+              </div>
+            </Card>
+          )}
         </div>
 
         <div className="grid grid-2-1">
@@ -332,7 +375,16 @@ function criticalPowerCaption(
   );
 }
 
-/** "Apr–Jun" for a span of months. */
+function Vo2maxCaption({ change }: { change: Vo2maxReading['change'] }) {
+  if (change == null) return <>Nothing earlier to compare</>;
+  return (
+    <>
+      <Delta value={change.value} text={change.text} tone={change.value < 0 ? 'bad' : 'good'} />{' '}
+      {change.value === 0 ? 'with' : 'on'} {change.on}
+    </>
+  );
+}
+
 /** The six durations a rider actually talks about. */
 const PEAK_DURATIONS = [5, 60, 300, 600, 1200, 3600];
 
@@ -453,8 +505,8 @@ function Loading() {
         </div>
       </div>
       <div className="stack">
-        <div className="grid grid-1-1-1">
-          {['Critical power', 'Efficiency', 'Ramp rate'].map((label) => (
+        <div className="grid grid-1-1-1-1">
+          {['Critical power', 'Efficiency', 'Ramp rate', 'VO2 max'].map((label) => (
             <Card title={label} key={label}>
               <div className="skeleton skeleton-value" />
               <div className="caption">&nbsp;</div>

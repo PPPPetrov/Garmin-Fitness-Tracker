@@ -708,6 +708,10 @@ h1 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.grid-1-1-1-1 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .grid-1-1 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -1307,6 +1311,30 @@ code {
 
 .mini svg {
   display: block;
+}
+
+/* A figure with a small line at its side, where the card has the room for one. */
+.figure-line {
+  container-type: inline-size;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.figure-line > :first-child {
+  flex: none;
+}
+
+.figure-line .mini {
+  flex: 0 1 116px;
+  min-width: 0;
+}
+
+@container (max-width: 219px) {
+  .figure-line .mini {
+    display: none;
+  }
 }
 
 .mini-bars {
@@ -1925,6 +1953,10 @@ code {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .grid-1-1-1-1 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   /* Two to a row, and an odd last one takes the row it is alone in. */
   .ride-figures {
     grid-auto-flow: row;
@@ -2013,6 +2045,7 @@ code {
   }
 
   .grid-1-1-1,
+  .grid-1-1-1-1,
   .bento {
     grid-template-columns: minmax(0, 1fr);
   }

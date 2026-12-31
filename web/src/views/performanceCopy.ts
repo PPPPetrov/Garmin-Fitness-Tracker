@@ -1,5 +1,5 @@
-import type { EfficiencyMonth } from '../api';
-import { DASH, monthYear } from '../format';
+import type { EfficiencyMonth, Vo2maxMonth } from '../api';
+import { DASH, monthYear, num } from '../format';
 
 /**
  * Why there is no critical power for now. A window can hold powered rides and still give no
@@ -27,6 +27,43 @@ export function efficiencyEmptyText(thisMonth: EfficiencyMonth): string {
   const median = thisMonth.median == null ? DASH : thisMonth.median.toFixed(2);
   const rides = thisMonth.rides === 1 ? 'ride' : 'rides';
   return `No complete month yet. ${month} so far: ${median} from ${thisMonth.rides} ${rides}.`;
+}
+
+export interface Vo2maxReading {
+  figure: string;
+  /** Always with its year: after a winter without values it is not a recent month. */
+  month: string;
+  change: { value: number; text: string; on: string } | null;
+  /** The line in words. */
+  label: string;
+}
+
+/** The latest month of VO2 max, held against the one before it that has a figure. */
+export function vo2maxReading(months: readonly Vo2maxMonth[]): Vo2maxReading | null {
+  /* Garmin gives whole numbers, and a median can fall halfway between two. */
+  const print = (value: number) => num(value, Number.isInteger(value) ? 0 : 1);
+  const name = (month: string) => monthYear(`${month}-01`, true);
+
+  const known = months.flatMap(({ month, median }) => (median == null ? [] : [{ month, median }]));
+  const latest = known.at(-1);
+  if (latest == null) return null;
+
+  const before = known.at(-2);
+  const value = before == null ? 0 : latest.median - before.median;
+  const sameYear = before?.month.slice(0, 4) === latest.month.slice(0, 4);
+  return {
+    figure: print(latest.median),
+    month: name(latest.month),
+    change:
+      before == null
+        ? null
+        : {
+            value,
+            text: value === 0 ? 'level' : print(Math.abs(value)),
+            on: sameYear ? name(before.month).split(' ')[0]! : name(before.month),
+          },
+    label: `VO2 max by month: ${known.map((m) => `${name(m.month)} ${print(m.median)}`).join(', ')}`,
+  };
 }
 
 /**

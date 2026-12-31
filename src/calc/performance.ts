@@ -337,13 +337,55 @@ export function rampPosition(days: readonly RampDay[]): RampPosition | null {
   };
 }
 
+export const VO2MAX_MIN_MONTH_RIDES = 3;
+
+export interface Vo2maxMonth {
+  month: string;
+  /** Null when the month has fewer than VO2MAX_MIN_MONTH_RIDES. */
+  median: number | null;
+  rides: number;
+}
+
+/**
+ * Garmin's VO2 max by month, from the first month that holds enough of its values to the last,
+ * the months between included. Its figure moves on most rides that have one, so one ride is not
+ * a month. The month in progress counts as soon as it holds enough: a median is a level, and a
+ * part of a month does not make it smaller.
+ */
+export function vo2maxMonths(rides: readonly { date: string; value: number }[]): Vo2maxMonth[] {
+  const byMonth = new Map<string, number[]>();
+  for (const r of rides) {
+    const month = monthOf(r.date);
+    byMonth.set(month, [...(byMonth.get(month) ?? []), r.value]);
+  }
+  const enough = [...byMonth]
+    .filter(([, values]) => values.length >= VO2MAX_MIN_MONTH_RIDES)
+    .map(([month]) => month)
+    .sort();
+  const last = enough.at(-1);
+  if (last == null) return [];
+
+  const months: Vo2maxMonth[] = [];
+  for (let month = enough[0]!; month <= last; month = addMonths(month, 1)) {
+    const values = byMonth.get(month) ?? [];
+    months.push({
+      month,
+      median: values.length >= VO2MAX_MIN_MONTH_RIDES ? median(values) : null,
+      rides: values.length,
+    });
+  }
+  return months;
+}
+
 export interface PerformanceReport {
   efficiency: EfficiencyReading;
   criticalPower: CriticalPowerReading;
   ramp: RampPosition | null;
+  /** Empty while no month holds enough values. */
+  vo2max: Vo2maxMonth[];
   /** Rides with a curve on file that the Garmin cross-check holds out of the records. */
   heldBack: number;
-  formula: { efficiency: string; criticalPower: string; ramp: string };
+  formula: { efficiency: string; criticalPower: string; ramp: string; vo2max: string };
 }
 
 /** Everything the Performance screen shows, read from the database and computed on request. */
@@ -385,6 +427,10 @@ export function performanceReport(
     .prepare(`SELECT local_date, fitness, is_warmup, is_estimated FROM daily_load ORDER BY local_date`)
     .all() as { local_date: string; fitness: number; is_warmup: number; is_estimated: number }[];
 
+  const vo2max = database
+    .prepare(`SELECT local_date AS date, vo2max AS value FROM activity WHERE vo2max > 0`)
+    .all() as { date: string; value: number }[];
+
   return {
     efficiency: efficiencyReading(
       rides.map((r) => ({
@@ -414,12 +460,14 @@ export function performanceReport(
         isEstimated: d.is_estimated === 1,
       })),
     ),
+    vo2max: vo2maxMonths(vo2max),
     heldBack: powerCurveHeldBack(undefined, undefined, database),
     formula: {
       efficiency:
         'median of normalized power / average heart rate, road rides with at least 30 min moving, by month',
       criticalPower: 'least-squares fit of work = CP·t + W′ to the 90-day bests at 2, 5, 10 and 20 min',
       ramp: 'fitness(d) − fitness(d − 7), ranked against every measured day',
+      vo2max: `median of Garmin's own VO2 max, months with at least ${VO2MAX_MIN_MONTH_RIDES} rides that carry one`,
     },
   };
 }

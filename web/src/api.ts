@@ -299,6 +299,12 @@ export interface CriticalPowerMonth {
   garminFtp: number | null;
 }
 
+export interface Vo2maxMonth {
+  month: string;
+  median: number | null;
+  rides: number;
+}
+
 export interface PerformanceReport {
   efficiency: {
     months: EfficiencyMonth[];
@@ -325,8 +331,10 @@ export interface PerformanceReport {
     lastInBand: string | null;
     estimated: boolean;
   } | null;
+  /** From the first month with a median to the last one. Empty when there is none. */
+  vo2max: Vo2maxMonth[];
   heldBack: number;
-  formula: { efficiency: string; criticalPower: string; ramp: string };
+  formula: { efficiency: string; criticalPower: string; ramp: string; vo2max: string };
 }
 
 /** The Planning screen figures. Mirrors `PlanningReport` in src/calc/planning.ts. */
