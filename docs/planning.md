@@ -21,6 +21,9 @@ ending yesterday. Today is left out because it is not over. A history shorter th
 divides by the days there are. On 25 October 2026 that is 72.0 points a day, 504 a week, over
 14 rides, 5 of them estimated from power, from 27 September to 24 October.
 
+**A saved plan keeps the usual load it began with**: the 28 days before its first day, worked out
+from the history and not stored. Otherwise a plan would ask for less each time less was ridden.
+
 **The share** is one of 0, 25, 50, 75, 100, 125 or 150 percent. 0 is rest and 100 is the
 usual. The screen offers 0, 50, 100 and 125, and a saved share outside them as well, and shows
 the chosen one beside its weekly points, so "50%" reads as "252 a week".
@@ -71,8 +74,37 @@ is no Save button. The code is
 [`web/src/views/planningScenario.ts`](../web/src/views/planningScenario.ts).
 
 Only one plan can be saved, with an optional name of up to 60 characters. It is kept in the
-`plan` table and nothing else is stored: the projection is recomputed on every request and
-never written to `daily_load`.
+`plan` table, with the share of every day since it began, and nothing else is stored: the projection
+is recomputed on every request and never written to `daily_load`.
+
+## The plan against what was ridden
+
+A saved plan is also held against what was ridden since it began, in two cards below the projection:
+the load of both added up day by day, and three figures with the planned one under each.
+
+| Figure | Planned | Actual |
+| --- | --- | --- |
+| Load ridden | The plan's shares of the usual load, added up | The load of the rides, added up |
+| Fitness | On the last day counted, had the plan been ridden | On that day |
+| Form on the day | On the event day, had the plan been ridden | Projected from what was ridden, or measured once the event has come |
+
+- **The plan begins on the day it is first saved.** The controls speak only of the days ahead, so a
+  later change leaves the days gone by with the share they had, and the same first day. A new name
+  in the last week of a taper changes nothing else. The plan begins again only when it is cleared, or
+  saved after its event has come.
+- **Both sides are counted to the same day**: yesterday, or today once today has a ride. Until there
+  is one such day there are no cards.
+- **A load without heart rate counts as the model counts it**, estimated from power. A ride with no
+  load at all cannot be added up, and is named in a row of its own when there is one.
+- **More than planned is not better**, so nothing is green or red, and a plan of rest has points and
+  no percentages.
+- **After the event the cards stay**, closed on its eve, until another plan is saved or this one is
+  cleared.
+
+The plan spreads its load evenly over the days and riding does not (see
+[The even-spread assumption](#the-even-spread-assumption)), so the two lines cross back and forth in
+a week ridden exactly as planned. The cards are
+[`web/src/views/PlanProgress.tsx`](../web/src/views/PlanProgress.tsx).
 
 ## The arithmetic
 
@@ -166,6 +198,11 @@ of unmeasured rides is shown under "What this rests on".
   rides over the window, and divides by the days there are when the history is short;
 - `turnsPositive` is null when form is already non-negative, names the first day a tired
   state crosses zero under rest, and is null when it never crosses;
+- a plan's usual load is the one at its start, and a scenario not saved uses the one as of today;
+- ridden as planned, both sides are equal; each day is planned at the share it had, today counts
+  once it has a ride, and the event day is fed nothing;
+- there is no comparison before a first day can be counted, or when the history starts after the
+  plan; one whose event has come ends on its eve;
 - the peak takes the earliest day on a plateau, and fitness is the eve's at both the peak and
   the switch;
 - the event form is placed among the measured forms only;
@@ -182,7 +219,10 @@ of unmeasured rides is shown under "What this rests on".
   is neither past nor current;
 - a saved plan whose switch has gone by is projected and reported with its switch at today,
   the same as that plan saved with its switch at today, and its stored row is unchanged;
-- a query overrides the saved plan without touching it, and a cleared plan is forgotten.
+- a query overrides the saved plan without touching it, and a cleared plan is forgotten;
+- a later save keeps the first day and the shares of the days gone by, through a third share and a
+  rename after the switch; a share tried and taken back the same day leaves no trace;
+- a plan stored without its shares by date is read from the day it was last saved.
 
 [`web/src/views/planningScenario.test.ts`](../web/src/views/planningScenario.test.ts):
 

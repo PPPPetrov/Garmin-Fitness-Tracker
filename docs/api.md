@@ -485,7 +485,17 @@ rider tries things out.
 ```json
 {
   "plan": { "name": "Gran fondo", "eventDate": "2026-11-15", "switchDate": "2026-11-01",
-            "beforePct": 50, "afterPct": 0 },
+            "beforePct": 50, "afterPct": 0,
+            "phases": [ { "from": "2026-10-20", "pct": 50 }, { "from": "2026-11-01", "pct": 0 } ] },
+  "progress": {
+    "from": "2026-10-20", "to": "2026-10-24", "eventDate": "2026-11-15", "finished": false,
+    "load": { "planned": 100, "actual": 120 },
+    "fitness": { "planned": 40.0, "actual": 40.4 },
+    "form": { "planned": 12.0, "actual": 12.2 },
+    "unmeasured": 0,
+    "days": [ { "date": "2026-10-19", "planned": 0, "actual": 0 },
+              { "date": "2026-10-20", "planned": 20, "actual": 60 } ]
+  },
   "scenario": { "eventDate": "2026-11-15", "switchDate": "2026-11-01",
                 "beforePct": 50, "afterPct": 0, "source": "saved" },
   "past": null,
@@ -504,8 +514,14 @@ rider tries things out.
 }
 ```
 
-- `plan` is the saved row as stored, or `null`. `scenario` is what was projected, and
-  `source` says which it was: `saved`, `query` or `default`.
+- `plan` is the saved row as stored, or `null`; its `phases` are the share by date since it began.
+  `scenario` is what was projected, and `source` says which it was: `saved`, `query` or `default`.
+- `progress` holds the saved plan against what was ridden, or `null` with no plan or no day of it to
+  count yet. `load` and `fitness` are as of `to`; `form` is on the event day. `days` is the load added
+  up by the end of each day, from the eve of `from` to the event day, with `actual` `null` after `to`.
+  See [`planning.md`](planning.md#the-plan-against-what-was-ridden).
+- `usual` is taken from the 28 days before the saved plan began, or before today when the scenario is
+  not the saved plan.
 - `past` is the saved event's date when that date has gone by, otherwise `null`. `plan` still
   carries it and the default scenario is projected.
 - `series` holds 42 days of history, then today up to the event date. `projected` is true on
@@ -533,6 +549,9 @@ The fields are checked against the same rules as the query. `name` is optional, 
 characters; it is trimmed, and an empty name is stored as `null`. One rule is softer: a switch
 date that has gone by is saved as today, because a page left open overnight still counts from the
 day before.
+
+The fields speak of the days from today on. When the event of the plan being replaced is still ahead,
+the days gone by keep the share they had, and the plan the day it began.
 
 - 200 with the report.
 - 400 with `{ "error": "…" }` for a body that is not a JSON object, a field of the wrong type,
