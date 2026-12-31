@@ -38,8 +38,8 @@ export interface FormReading {
   windows: { change: number; confidence: number };
 }
 
+/** A week by its Monday. */
 export interface Week {
-  week: string;
   week_start: string;
   rides: number;
   hours: number;
@@ -176,6 +176,47 @@ export interface Season {
   km: number;
   elevation_m: number;
   load_points: number;
+}
+
+export type SeasonTotals = Omit<Season, 'load_points'>;
+
+/** The best ride of a season at one thing. `value` is in metres or seconds, as it is stored. */
+export interface RideBest {
+  activity_id: number;
+  activity_name: string | null;
+  activity_type: string;
+  local_date: string;
+  value: number;
+}
+
+export interface SeasonRecords {
+  /** Null for the records among every ride. */
+  type: string | null;
+  distance: RideBest | null;
+  time: RideBest | null;
+  climb: RideBest | null;
+  week: { week_start: string; rides: number; hours: number } | null;
+}
+
+export interface Eddington {
+  number: number;
+  was: number | null;
+  next: { km: number; days: number } | null;
+}
+
+/** One season in full, or the whole history when `season` is null. */
+export interface SeasonReview {
+  season: number | null;
+  /** The day a season in progress is read to; null for a finished one. */
+  through: string | null;
+  since: string;
+  /** Every season with a ride, whole, newest first. */
+  seasons: SeasonTotals[];
+  totals: Omit<SeasonTotals, 'year'>;
+  before: SeasonTotals | null;
+  months: { hours: number; before: number | null }[] | null;
+  records: SeasonRecords[];
+  eddington: Eddington;
 }
 
 /** A 400 or a 404 carries the server's one sentence about the request; anything else, its status. */

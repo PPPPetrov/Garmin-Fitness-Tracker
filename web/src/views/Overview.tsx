@@ -39,6 +39,7 @@ import {
   watts,
 } from '../format';
 import { BikeIcon, HeartIcon, PowerIcon, TrendIcon } from '../icons';
+import { seasonHref } from '../route';
 import { Card, Delta, More, RideLink } from '../ui';
 import { EfficiencyCaption } from './EfficiencyCaption';
 import { BAND_NAME, noRidesNote, overviewHeadline, seasonPair } from './overviewCopy';
@@ -157,18 +158,14 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
 
   /* Monday-weeks, including the ones without a ride, which the rollup leaves out. */
   const monday = mondayOf(todayIso);
-  const weekHours = new Map<string, number>();
-  for (const w of weeks) {
-    const key = mondayOf(w.week_start);
-    weekHours.set(key, (weekHours.get(key) ?? 0) + w.hours);
-  }
+  const weekHours = new Map(weeks.map((w) => [w.week_start, w.hours]));
   const mondays = Array.from({ length: WEEKS_SHOWN }, (_, k) =>
     addDays(monday, -7 * (WEEKS_SHOWN - 1 - k)),
   );
   const hoursByWeek = mondays.map((m) => weekHours.get(m) ?? 0);
   const fullWeeks = hoursByWeek.slice(0, -1);
   const averageHours = fullWeeks.reduce((sum, h) => sum + h, 0) / Math.max(1, fullWeeks.length);
-  const thisWeek = weeks.find((w) => mondayOf(w.week_start) === monday) ?? null;
+  const thisWeek = weeks.find((w) => w.week_start === monday) ?? null;
 
   /* The calendar's thirteen weeks, totalled from the same rows it draws. */
   const calendarStart = addDays(monday, -7 * 12);
@@ -599,7 +596,7 @@ function SeasonCard({
       className="half"
       title={`Season ${year}`}
       info="Each year counted only as far into it as today, so this one is not measured against twelve months of the last."
-      aside={<More href="#trends">All seasons</More>}
+      aside={<More href={seasonHref('latest')}>Season review</More>}
     >
       {seasons.state === 'loading' && (
         <div className="skeleton skeleton-plot" style={{ height: 180 }} />

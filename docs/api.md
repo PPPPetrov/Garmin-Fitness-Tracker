@@ -80,13 +80,13 @@ Everything the Overview screen needs, in one request.
 ```json
 {
   "today":  { "local_date": "2026-10-22", "fitness": 73.33, "fatigue": 30.16, "form": 39.93, "...": "..." },
-  "weeks":  [ { "week": "2026-17", "week_start": "2026-04-23", "rides": 3, "hours": 6.42, "km": 128.4, "elevation_m": 1820, "load_points": 412 } ],
+  "weeks":  [ { "week_start": "2026-04-20", "rides": 3, "hours": 6, "km": 120, "elevation_m": 1500, "load_points": 300 } ],
   "recent": [ { "activity_id": 123, "activity_name": "Sofia Road Cycling", "...": "..." } ]
 }
 ```
 
 - `today` — the `daily_load` row for today, or `null` if nothing is imported.
-- `weeks` — weekly rollups over the last 182 days, oldest first.
+- `weeks` — weekly rollups over the last 182 days, oldest first, as in [`/api/weeks`](#get-apiweeks).
 - `recent` — the ten newest rides.
 
 ---
@@ -177,11 +177,11 @@ they mean something for this rider and nothing for anyone else.
 Weekly rollups over an arbitrary range. Same `from` / `to` as `/api/load`.
 
 ```json
-{ "rows": [ { "week": "2026-29", "week_start": "2026-07-20", "rides": 5, "hours": 25.1, "km": 486.2, "elevation_m": 7420, "load_points": 1384 } ] }
+{ "rows": [ { "week_start": "2026-04-20", "rides": 3, "hours": 6, "km": 120, "elevation_m": 1500, "load_points": 300 } ] }
 ```
 
-`week` is SQLite's `%Y-%W`. `week_start` is the first day in the range that fell in that week,
-so the first and last weeks of a range may be partial.
+`week_start` is the week's Monday, so the week around New Year is one week. Only the rides inside
+the range count, so the first and last weeks of a range may be partial.
 
 ---
 
@@ -381,13 +381,58 @@ each request; nothing is stored. The maths is in [`performance.md`](performance.
 Each calendar year, counted only as far into it as today is.
 
 ```json
-{ "rows": [ { "year": 2026, "rides": 147, "hours": 406.8, "km": 8054, "elevation_m": 105716, "load_points": 23442 } ] }
+{ "rows": [ { "year": 2026, "rides": 100, "hours": 200, "km": 5000, "elevation_m": 50000, "load_points": 9000 } ] }
 ```
 
 Newest year first. The cutoff is today's month and day, so a season in progress is held
 against the same span of the ones before it rather than against their full twelve months.
 The first year of the history is short for the same honest reason: it begins on the day
 the account does.
+
+---
+
+## `GET /api/seasons/:season`
+
+One season in full: a year, `all` for the whole history, or `latest` for the newest season with a
+ride, which on 1 January is still the old one.
+
+```json
+{
+  "season":  2026,
+  "through": "2026-06-15",
+  "since":   "2023-01-05",
+  "seasons": [ { "year": 2026, "rides": 60, "hours": 120, "km": 3000, "elevation_m": 30000 } ],
+  "totals":  { "rides": 60, "hours": 120, "km": 3000, "elevation_m": 30000 },
+  "before":  { "year": 2025, "rides": 50, "hours": 100, "km": 2500, "elevation_m": 25000 },
+  "months":  [ { "hours": 10, "before": 8 } ],
+  "records": [
+    {
+      "type": null,
+      "distance": { "activity_id": 123, "activity_name": "Morning ride", "activity_type": "road_biking", "local_date": "2026-05-03", "value": 100000 },
+      "time":     { "...": "in seconds" },
+      "climb":    { "...": "in metres" },
+      "week":     { "week_start": "2026-05-04", "rides": 4, "hours": 12.5 }
+    }
+  ],
+  "eddington": { "number": 40, "was": 30, "next": { "km": 41, "days": 3 } }
+}
+```
+
+`404 { "error": "No rides in 1999." }` for a year without a ride.
+
+- `through` is today for the season in progress and `null` for a finished one. `before` is the year
+  before up to the same day, or the whole of it when the season is finished. It is `null` when that
+  year has no ride by then, and when the history starts in it later than January.
+- `seasons` are whole years, newest first, unlike in `/api/seasons`.
+- `months` are twelve; `before` is the whole month a year earlier, also while that year has no ride by
+  this day yet, and `null` when it is no yardstick at all. `null` for `all`.
+- `records` come for every ride first (`type` is `null`), then for `road_biking` and
+  `mountain_biking` where the season has such rides and others too. A distance or a climb of zero is no
+  record, and a tie stays with the earlier ride.
+- `week` is the one with the most hours, whole, and belongs to the year of its Monday.
+- `eddington.number` is the most days that were each at least as many kilometres long, over the whole
+  history up to the end of the season. `was` is the same number when the season began, and `next`
+  how many days of `km` or more are missing for one more, `null` once a season is over.
 
 ---
 
