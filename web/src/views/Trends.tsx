@@ -427,7 +427,7 @@ export function Trends() {
                 </thead>
                 <tbody>
                   {biggest.map((w) => (
-                    <tr key={w.week}>
+                    <tr key={w.week_start}>
                       <td className="fig" style={{ fontWeight: 500 }}>
                         {longDate(w.week_start)}
                       </td>

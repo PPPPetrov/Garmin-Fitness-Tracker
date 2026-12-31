@@ -38,8 +38,8 @@ export interface FormReading {
   windows: { change: number; confidence: number };
 }
 
+/** A week by its Monday. */
 export interface Week {
-  week: string;
   week_start: string;
   rides: number;
   hours: number;
