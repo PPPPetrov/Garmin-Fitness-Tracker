@@ -156,5 +156,7 @@ CREATE TABLE IF NOT EXISTS plan (
   switch_date TEXT NOT NULL,
   before_pct  INTEGER NOT NULL,
   after_pct   INTEGER NOT NULL,
+  -- The share by date from the day the plan began: [{"from": "2026-12-03", "pct": 100}, ...].
+  phases_json TEXT,
   updated_at  TEXT NOT NULL
 );

@@ -118,6 +118,24 @@ describe('openDatabase', () => {
     }
   });
 
+  it('adds the phases to a plan already saved, and leaves the plan as it was', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'garmin-db-'));
+    try {
+      const path = join(folder, 'old.db');
+      const old = openDatabase(path);
+      old.exec('ALTER TABLE plan DROP COLUMN phases_json');
+      old.exec(`INSERT INTO plan VALUES (1, 'Gran fondo', '2026-11-29', '2026-11-22', 100, 50, '2026-10-25T09:00:00.000Z')`);
+      const before = old.prepare('SELECT * FROM plan').get() as object;
+      old.close();
+
+      const database = openDatabase(path);
+      assert.deepEqual(database.prepare('SELECT * FROM plan').get(), { ...before, phases_json: null });
+      database.close();
+    } finally {
+      rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+    }
+  });
+
   it('fills the column on the next opening when the first one was cut off', () => {
     const folder = mkdtempSync(join(tmpdir(), 'garmin-db-'));
     try {

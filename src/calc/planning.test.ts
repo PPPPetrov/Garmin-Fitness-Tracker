@@ -6,6 +6,7 @@ import { addDays, computeLoadSeries, dailyInputs, type DayInput } from './load.j
 import {
   clearPlan,
   defaultScenario,
+  phasesOf,
   planningReport,
   project,
   readPlan,
@@ -346,6 +347,103 @@ describe('defaultScenario', () => {
   });
 });
 
+describe('phasesOf', () => {
+  it('names each stretch of days with its share, from the day given', () => {
+    const s = scenario({ switchDate: addDays(TODAY, 5), beforePct: 100, afterPct: 50 });
+    assert.deepEqual(phasesOf(s, TODAY), [
+      { from: TODAY, pct: 100 },
+      { from: addDays(TODAY, 5), pct: 50 },
+    ]);
+    assert.deepEqual(phasesOf(s, addDays(TODAY, 8)), [{ from: addDays(TODAY, 8), pct: 50 }]);
+  });
+
+  it('leaves out a stretch with no day in it, and joins two of the same share', () => {
+    const event = addDays(TODAY, 30);
+    assert.deepEqual(phasesOf(scenario({ switchDate: event, beforePct: 75, afterPct: 0 }), TODAY), [
+      { from: TODAY, pct: 75 },
+    ]);
+    assert.deepEqual(phasesOf(scenario({ switchDate: addDays(TODAY, 5) }), TODAY), [{ from: TODAY, pct: 100 }]);
+  });
+});
+
+describe('savePlan / the days gone by', () => {
+  const BEGUN = addDays(TODAY, -20);
+  const usual = { name: null, ...scenario() };
+  const taper = {
+    name: null,
+    ...scenario({ eventDate: addDays(TODAY, 4), switchDate: addDays(TODAY, -3), afterPct: 50 }),
+  };
+
+  /** The phases stored after saving each plan on its day, in order. */
+  function phasesAfter(...saves: [plan: Parameters<typeof savePlan>[0], day: string][]) {
+    const database = openDatabase(':memory:');
+    for (const [plan, day] of saves) savePlan(plan, database, day);
+    const { phases } = readPlan(database)!;
+    database.close();
+    return phases;
+  }
+
+  it('keeps the start when the name, the event or the days ahead change', () => {
+    assert.deepEqual(phasesAfter([usual, BEGUN], [{ ...usual, name: 'Vitosha' }, TODAY]), [
+      { from: BEGUN, pct: 100 },
+    ]);
+    assert.deepEqual(
+      phasesAfter([usual, BEGUN], [{ ...usual, eventDate: addDays(TODAY, 60) }, TODAY]),
+      [{ from: BEGUN, pct: 100 }],
+    );
+    assert.deepEqual(phasesAfter([usual, BEGUN], [{ ...usual, beforePct: 0, afterPct: 0 }, TODAY]), [
+      { from: BEGUN, pct: 100 },
+      { from: TODAY, pct: 0 },
+    ]);
+  });
+
+  it('keeps it through a third share', () => {
+    const harder = { ...usual, switchDate: addDays(TODAY, 23), beforePct: 125, afterPct: 50 };
+    assert.deepEqual(phasesAfter([usual, BEGUN], [harder, TODAY]), [
+      { from: BEGUN, pct: 100 },
+      { from: TODAY, pct: 125 },
+      { from: addDays(TODAY, 23), pct: 50 },
+    ]);
+  });
+
+  it('forgets a share tried and taken back on the same day', () => {
+    const rest = { ...usual, beforePct: 0, afterPct: 0 };
+    assert.deepEqual(phasesAfter([usual, BEGUN], [rest, TODAY], [usual, TODAY]), [{ from: BEGUN, pct: 100 }]);
+  });
+
+  it('leaves the ridden part of a taper alone when it is renamed after its switch', () => {
+    /* The page shows a switch that has gone by as today, and saves it so. */
+    const renamed = { ...taper, name: 'Vitosha', switchDate: TODAY };
+    assert.deepEqual(phasesAfter([taper, BEGUN], [renamed, TODAY]), [
+      { from: BEGUN, pct: 100 },
+      { from: addDays(TODAY, -3), pct: 50 },
+    ]);
+  });
+
+  it('starts over once the event has been, and after a clear', () => {
+    const past = { ...usual, eventDate: TODAY, switchDate: BEGUN };
+    assert.deepEqual(phasesAfter([past, BEGUN], [usual, TODAY]), [{ from: TODAY, pct: 100 }]);
+
+    const database = openDatabase(':memory:');
+    savePlan(usual, database, BEGUN);
+    clearPlan(database);
+    savePlan(usual, database, TODAY);
+    assert.deepEqual(readPlan(database)!.phases, [{ from: TODAY, pct: 100 }]);
+    database.close();
+  });
+
+  it('reads a plan stored without phases from the day it was last saved', () => {
+    const database = openDatabase(':memory:');
+    savePlan(taper, database, BEGUN);
+    database.exec(`UPDATE plan SET phases_json = NULL, updated_at = '${addDays(TODAY, -9)}T12:00:00.000Z'`);
+    assert.deepEqual(readPlan(database)!.phases, [
+      { from: addDays(TODAY, -9), pct: 100 },
+      { from: addDays(TODAY, -3), pct: 50 },
+    ]);
+    database.close();
+  });
+});
+
 describe('plan storage and planningReport', () => {
   /** An in-memory database with one ride a day from `from` to yesterday, and daily_load filled. */
   function seeded(from: string | null = addDays(TODAY, -100)) {
@@ -413,12 +511,12 @@ describe('plan storage and planningReport', () => {
   it('round-trips a saved plan, name null included, and keeps one row', () => {
     const database = seeded();
     const first = saved({ switchDate: addDays(TODAY, 5), beforePct: 50, afterPct: 125 });
-    savePlan(first, database);
-    assert.deepEqual(readPlan(database), first);
+    savePlan(first, database, TODAY);
+    assert.deepEqual(readPlan(database), { ...first, phases: phasesOf(first, TODAY) });
 
     const second = { ...saved({ afterPct: 25 }), name: null };
-    savePlan(second, database);
-    assert.deepEqual(readPlan(database), second);
+    savePlan(second, database, TODAY);
+    assert.deepEqual(readPlan(database), { ...second, phases: phasesOf(second, TODAY) });
     const count = database.prepare(`SELECT COUNT(*) AS n FROM plan`).get() as { n: number };
     assert.equal(count.n, 1);
     database.close();
@@ -426,7 +524,7 @@ describe('plan storage and planningReport', () => {
 
   it('projects a saved future plan', () => {
     const database = seeded();
-    savePlan(saved(), database);
+    savePlan(saved(), database, TODAY);
     const report = planningReport(null, database, TODAY)!;
     assert.equal(report.scenario.source, 'saved');
     assert.equal(report.scenario.eventDate, addDays(TODAY, 30));
@@ -436,15 +534,17 @@ describe('plan storage and planningReport', () => {
 
   it('projects a saved plan whose switch has passed from today, and leaves the row alone', () => {
     const database = seeded();
+    const begun = addDays(TODAY, -10);
     const plan = saved({ switchDate: addDays(TODAY, -3), beforePct: 50, afterPct: 25 });
-    savePlan(plan, database);
+    const stored = { ...plan, phases: phasesOf(plan, begun) };
+    savePlan(plan, database, begun);
     const aged = planningReport(null, database, TODAY)!;
     assert.equal(aged.scenario.source, 'saved');
     assert.equal(aged.scenario.switchDate, TODAY);
-    assert.deepEqual(aged.plan, plan);
-    assert.deepEqual(readPlan(database), plan);
+    assert.deepEqual(aged.plan, stored);
+    assert.deepEqual(readPlan(database), stored);
 
-    savePlan({ ...plan, switchDate: TODAY }, database);
+    savePlan({ ...plan, switchDate: TODAY }, database, TODAY);
     const current = planningReport(null, database, TODAY)!;
     const { plan: _agedPlan, ...agedRest } = aged;
     const { plan: _currentPlan, ...currentRest } = current;
@@ -455,7 +555,7 @@ describe('plan storage and planningReport', () => {
   it('falls back to the default for a plan in the past, and names it', () => {
     const database = seeded();
     const yesterday = addDays(TODAY, -1);
-    savePlan(saved({ eventDate: yesterday, switchDate: addDays(TODAY, -10) }), database);
+    savePlan(saved({ eventDate: yesterday, switchDate: addDays(TODAY, -10) }), database, addDays(TODAY, -20));
     const report = planningReport(null, database, TODAY)!;
     assert.equal(report.past, yesterday);
     assert.equal(report.scenario.source, 'default');
@@ -464,7 +564,7 @@ describe('plan storage and planningReport', () => {
 
   it('treats a plan whose event is today as neither past nor current', () => {
     const database = seeded();
-    savePlan(saved({ eventDate: TODAY, switchDate: addDays(TODAY, -10) }), database);
+    savePlan(saved({ eventDate: TODAY, switchDate: addDays(TODAY, -10) }), database, addDays(TODAY, -20));
     const report = planningReport(null, database, TODAY)!;
     assert.equal(report.past, null);
     assert.equal(report.scenario.source, 'default');
@@ -474,17 +574,17 @@ describe('plan storage and planningReport', () => {
   it('lets a query override the saved plan without touching it', () => {
     const database = seeded();
     const plan = saved();
-    savePlan(plan, database);
+    savePlan(plan, database, TODAY);
     const report = planningReport(scenario({ afterPct: 50 }), database, TODAY)!;
     assert.equal(report.scenario.source, 'query');
     assert.equal(report.scenario.afterPct, 50);
-    assert.deepEqual(report.plan, plan);
+    assert.deepEqual(report.plan, { ...plan, phases: phasesOf(plan, TODAY) });
     database.close();
   });
 
   it('forgets the plan once cleared', () => {
     const database = seeded();
-    savePlan(saved(), database);
+    savePlan(saved(), database, TODAY);
     clearPlan(database);
     assert.equal(readPlan(database), null);
     database.close();

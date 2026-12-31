@@ -134,6 +134,27 @@ export function scenarioLoad(scenario: Scenario, usualPerDay: number, date: stri
   return (pct / 100) * usualPerDay;
 }
 
+/** One stretch of a plan: this share of the usual load from this day on. */
+export interface Phase {
+  from: string;
+  pct: number;
+}
+
+/** The shares a scenario gives the days from `from` up to its event. A stretch with no day is left out. */
+export function phasesOf(scenario: Scenario, from: string): Phase[] {
+  const { eventDate, switchDate, beforePct, afterPct } = scenario;
+  const phases: Phase[] = [];
+  if (from < switchDate) phases.push({ from, pct: beforePct });
+  const second = from < switchDate ? switchDate : from;
+  if (second < eventDate) phases.push({ from: second, pct: afterPct });
+  return joined(phases);
+}
+
+/** The same shares by date, with neighbours of one share made into one. */
+function joined(phases: Phase[]): Phase[] {
+  return phases.filter((phase, i) => phase.pct !== phases[i - 1]?.pct);
+}
+
 /** Rest from today, for the length of the default window. */
 export function defaultScenario(today: string): Scenario {
   return {
@@ -309,18 +330,27 @@ export interface SavedPlan extends Scenario {
   name: string | null;
 }
 
+/** The plan as it is kept: what was typed, and the share of every day since it began. */
+export interface StoredPlan extends SavedPlan {
+  /** In order. The first one starts on the day the plan began. */
+  phases: Phase[];
+}
+
 export interface PlanningReport extends Projection {
   /** The saved plan, whether or not it is the one projected. */
-  plan: SavedPlan | null;
+  plan: StoredPlan | null;
   scenario: Scenario & { source: 'saved' | 'query' | 'default' };
   /** The saved event date when that date has already gone by, otherwise null. */
   past: string | null;
   formula: string;
 }
 
-export function readPlan(database: Database.Database = db()): SavedPlan | null {
+export function readPlan(database: Database.Database = db()): StoredPlan | null {
   const row = database
-    .prepare(`SELECT name, event_date, switch_date, before_pct, after_pct FROM plan WHERE id = 1`)
+    .prepare(
+      `SELECT name, event_date, switch_date, before_pct, after_pct, phases_json, updated_at
+         FROM plan WHERE id = 1`,
+    )
     .get() as
     | {
         name: string | null;
@@ -328,28 +358,48 @@ export function readPlan(database: Database.Database = db()): SavedPlan | null {
         switch_date: string;
         before_pct: number;
         after_pct: number;
+        phases_json: string | null;
+        updated_at: string;
       }
     | undefined;
   if (!row) return null;
-  return {
+  const plan = {
     name: row.name,
     eventDate: row.event_date,
     switchDate: row.switch_date,
     beforePct: row.before_pct,
     afterPct: row.after_pct,
   };
+  /* A plan saved before the phases were kept has not changed since the day it was last saved. */
+  const phases = row.phases_json
+    ? (JSON.parse(row.phases_json) as Phase[])
+    : phasesOf(plan, todayLocal(new Date(row.updated_at)));
+  return { ...plan, phases };
 }
 
-/** Replace the one plan. */
-export function savePlan(plan: SavedPlan, database: Database.Database = db()): void {
+/**
+ * Replace the one plan. What is typed speaks only of the days from `today` on, so the days gone
+ * by keep the share they had, and the day the plan began, until its event has been.
+ */
+export function savePlan(
+  plan: SavedPlan,
+  database: Database.Database = db(),
+  today: string = todayLocal(),
+): void {
+  const stored = readPlan(database);
+  const gone =
+    stored && stored.eventDate > today ? stored.phases.filter((phase) => phase.from < today) : [];
+  const phases = joined([...gone, ...phasesOf(plan, today)]);
+
   database
     .prepare(
-      `INSERT INTO plan (id, name, event_date, switch_date, before_pct, after_pct, updated_at)
-       VALUES (1, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO plan (id, name, event_date, switch_date, before_pct, after_pct, phases_json, updated_at)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          name = excluded.name, event_date = excluded.event_date,
          switch_date = excluded.switch_date, before_pct = excluded.before_pct,
-         after_pct = excluded.after_pct, updated_at = excluded.updated_at`,
+         after_pct = excluded.after_pct, phases_json = excluded.phases_json,
+         updated_at = excluded.updated_at`,
     )
     .run(
       plan.name,
@@ -357,6 +407,7 @@ export function savePlan(plan: SavedPlan, database: Database.Database = db()): v
       plan.switchDate,
       plan.beforePct,
       plan.afterPct,
+      JSON.stringify(phases),
       new Date().toISOString(),
     );
 }

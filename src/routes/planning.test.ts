@@ -140,6 +140,20 @@ describe('planning routes', () => {
     assert.equal(readPlan(database)?.switchDate, TODAY);
   });
 
+  it('PUT begins a plan on the day of the route, and keeps that day on a later save', async () => {
+    let day = TODAY;
+    const app = planningRoutes(() => database, () => day);
+    const database = seeded();
+    await app.request('/', put(plan()));
+    day = addDays(TODAY, 2);
+    const res = await app.request('/', put(plan({ name: 'Vitosha' })));
+    const body = (await res.json()) as { plan: { phases: { from: string; pct: number }[] } };
+    assert.deepEqual(body.plan.phases, [
+      { from: TODAY, pct: 50 },
+      { from: SWITCH, pct: 0 },
+    ]);
+  });
+
   it('PUT still refuses a switch that is no date, and an event that has gone by', async () => {
     const { app } = setup();
     assert.equal((await app.request('/', put(plan({ switchDate: '1' })))).status, 400);

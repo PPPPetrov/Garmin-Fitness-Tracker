@@ -55,6 +55,7 @@ function migrate(database: Database.Database): void {
       'estimated_load REAL',
       'vo2max REAL',
     ],
+    plan: ['phases_json TEXT'],
   };
 
   const promoted = new Set(LIST_FIELDS.map(([column]) => column));
