@@ -5,6 +5,7 @@ import {
   planningReport,
   savePlan,
   scenarioError,
+  switchedByToday,
   type SavedPlan,
   type Scenario,
 } from '../calc/planning.js';
@@ -82,14 +83,13 @@ export function planningRoutes(
     }
 
     const trimmed = typeof name === 'string' ? name.trim() : '';
-    const plan: SavedPlan = {
-      name: trimmed === '' ? null : trimmed,
-      eventDate,
-      switchDate,
-      beforePct,
-      afterPct,
-    };
     const today = getToday();
+    /* A page left open overnight still counts from yesterday, and its rider cannot see why a
+       switch on that day would be refused. */
+    const plan: SavedPlan = switchedByToday(
+      { name: trimmed === '' ? null : trimmed, eventDate, switchDate, beforePct, afterPct },
+      today,
+    );
     const error = scenarioError(plan, today, plan.name);
     if (error) return c.json({ error }, 400);
 

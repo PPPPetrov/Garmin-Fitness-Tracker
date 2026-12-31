@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  isAnotherPlan,
   lastDays,
   levelsWith,
   moveEvent,
@@ -89,6 +90,34 @@ describe('levelsWith', () => {
   it('offers the levels, and a share outside them in its place', () => {
     assert.deepEqual(levelsWith(50), [0, 50, 100, 125]);
     assert.deepEqual(levelsWith(75), [0, 50, 75, 100, 125]);
+  });
+});
+
+describe('isAnotherPlan', () => {
+  const draft = { name: 'Gran fondo', eventDate: EVENT, switchDate: TODAY, beforePct: 0, afterPct: 0 };
+  const report = (changes: Partial<typeof draft> = {}, source: 'saved' | 'default' = 'saved') => {
+    const plan = { ...draft, ...changes };
+    const { name: _, ...scenario } = plan;
+    return { plan: source === 'saved' ? plan : null, scenario: { ...scenario, source } };
+  };
+
+  it('is the same plan when the controls hold what was saved', () => {
+    assert.equal(isAnotherPlan(draft, report(), TODAY), false);
+  });
+
+  it('is another when a window saved a different one, or cleared it', () => {
+    assert.equal(isAnotherPlan(draft, report({ eventDate: '2026-12-20' }), TODAY), true);
+    assert.equal(isAnotherPlan(draft, report({ switchDate: '2026-11-22' }), TODAY), true);
+    assert.equal(isAnotherPlan(draft, report({ beforePct: 100 }), TODAY), true);
+    assert.equal(isAnotherPlan(draft, report({ afterPct: 50 }), TODAY), true);
+    assert.equal(isAnotherPlan(draft, report({ name: 'Vitosha' }), TODAY), true);
+    assert.equal(isAnotherPlan(draft, report({}, 'default'), TODAY), true);
+  });
+
+  it('does not take a space still being typed, or a switch that has gone by, for a change', () => {
+    assert.equal(isAnotherPlan({ ...draft, name: 'Gran fondo ' }, report(), TODAY), false);
+    assert.equal(isAnotherPlan({ ...draft, name: ' ' }, report({ name: null as never }), TODAY), false);
+    assert.equal(isAnotherPlan({ ...draft, switchDate: '2026-10-24' }, report(), TODAY), false);
   });
 });
 

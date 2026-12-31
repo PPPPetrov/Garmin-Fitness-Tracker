@@ -13,6 +13,8 @@ import { addDays, DASH, dayDate, num, shortDate, signed } from '../format';
 import { Card } from '../ui';
 import { formCaption, planningFinding, pointsText } from './planningCopy';
 import {
+  cleanName,
+  isAnotherPlan,
   ISO_DATE,
   lastDays,
   levelsWith,
@@ -60,7 +62,8 @@ export function Planning() {
      match a preset and must still show its controls. */
   const [preset, setPreset] = useState<Preset>('rest');
   /* What the next report is for. 'replace' puts it on the controls: the first load, and a clear.
-     'refresh' only brings the figures up to date, after a sync. */
+     'refresh' brings the figures up to date after a sync, and leaves the controls alone unless
+     they no longer show the plan the figures are of. */
   const awaited = useRef<'replace' | 'refresh' | null>('replace');
   const version = useContext(DataVersion);
   const shownVersion = useRef(version);
@@ -75,14 +78,16 @@ export function Planning() {
 
   useEffect(() => {
     if (latest.state !== 'ready' || !awaited.current) return;
+    const report = latest.data;
+    const day = report ? addDays(report.start.date, 1) : '';
     /* The controls hold dates counted from today, so on a new day they are set again too. */
-    const sameDay = shown != null && shown.start.date === latest.data?.start.date;
-    const figuresOnly = awaited.current === 'refresh' && sameDay;
+    const sameDay = report != null && shown?.start.date === report.start.date;
+    const figuresOnly =
+      awaited.current === 'refresh' && sameDay && draft != null && !isAnotherPlan(draft, report, day);
     awaited.current = null;
-    setShown(latest.data);
+    setShown(report);
     if (figuresOnly) return;
-    const day = latest.data ? addDays(latest.data.start.date, 1) : '';
-    const next = latest.data ? draftFrom(latest.data, day) : null;
+    const next = report ? draftFrom(report, day) : null;
     setDraft(next);
     if (next) setPreset(presetOf(next, day));
     setClearing(false);
@@ -419,12 +424,6 @@ function draftFrom(report: PlanningReport, today: string): SavedPlan {
     return { ...draft, beforePct: afterPct, switchDate: eventDate };
   }
   return draft;
-}
-
-/** A blank name is no name. */
-function cleanName(name: string | null): string | null {
-  const trimmed = name?.trim() ?? '';
-  return trimmed === '' ? null : trimmed;
 }
 
 /** What a preset rides, in points. */

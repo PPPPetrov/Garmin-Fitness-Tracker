@@ -112,6 +112,18 @@ describe('createSyncFollower, opening the app', () => {
   });
 });
 
+describe('createSyncFollower, opening the app before the server is up', () => {
+  it('has the screens read again once it answers, and only once', async () => {
+    const { follower, log } = page({ auto: [DOWN], statuses: [DOWN, DONE] });
+    await follower.open();
+    assert.deepEqual(log, ['auto?']);
+    await follower.open();
+    assert.deepEqual(log, ['auto?', 'auto?', 'at rest', 'new data']);
+    await follower.open();
+    assert.deepEqual(log, ['auto?', 'auto?', 'at rest', 'new data', 'auto?', 'at rest']);
+  });
+});
+
 describe('createSyncFollower, the button', () => {
   it('follows the sync to its end', async () => {
     const { follower, log } = page({ statuses: [SYNCING, DONE] });

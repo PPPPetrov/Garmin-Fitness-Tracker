@@ -448,7 +448,9 @@ parameters.
 ```
 
 The fields are checked against the same rules as the query. `name` is optional, at most 60
-characters; it is trimmed, and an empty name is stored as `null`.
+characters; it is trimmed, and an empty name is stored as `null`. One rule is softer: a switch
+date that has gone by is saved as today, because a page left open overnight still counts from the
+day before.
 
 - 200 with the report.
 - 400 with `{ "error": "…" }` for a body that is not a JSON object, a field of the wrong type,

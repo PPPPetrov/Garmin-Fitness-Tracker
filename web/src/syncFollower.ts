@@ -29,6 +29,8 @@ export function createSyncFollower(api: SyncApi, hooks: SyncHooks) {
   let following = 0;
   /* The finishing time the screens were read after. Undefined until the first status. */
   let seen: string | null | undefined;
+  /* The server did not answer when the app was opened, so the screens may have nothing to show. */
+  let missed = false;
 
   async function follow(started: boolean): Promise<void> {
     let running = started;
@@ -38,7 +40,10 @@ export function createSyncFollower(api: SyncApi, hooks: SyncHooks) {
         status = await api.readStatus();
       } catch {
         /* With a sync under way the server is only away for a moment: ask until it is back. */
-        if (!running) return;
+        if (!running) {
+          missed = true;
+          return;
+        }
         await hooks.pause();
         continue;
       }
@@ -49,8 +54,9 @@ export function createSyncFollower(api: SyncApi, hooks: SyncHooks) {
         continue;
       }
       const finished = status.lastSync?.finished_at ?? null;
-      const news = running || (seen !== undefined && finished !== seen);
+      const news = running || missed || (seen !== undefined && finished !== seen);
       seen = finished;
+      missed = false;
       if (news) hooks.onNewData();
       return;
     }

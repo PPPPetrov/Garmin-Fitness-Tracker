@@ -154,6 +154,15 @@ function isStep(pct: number): boolean {
   return (PERCENT_STEPS as readonly number[]).includes(pct);
 }
 
+/**
+ * The scenario as it reads today. A switch that has gone by is today: every day left already
+ * takes the after share, so the projection is the same and the scenario is one that can be saved.
+ */
+export function switchedByToday<T extends Scenario>(scenario: T, today: string): T {
+  const gone = isCalendarDate(scenario.switchDate) && scenario.switchDate < today;
+  return gone ? { ...scenario, switchDate: today } : scenario;
+}
+
 /** One sentence naming the first thing wrong, or null. `name` is checked when given. */
 export function scenarioError(
   scenario: Scenario,
@@ -377,15 +386,9 @@ export function planningReport(
     scenario = query;
     source = 'query';
   } else if (plan && plan.eventDate > today) {
-    /* A switch that has gone by is today: every day left already takes the after share,
-       so the projection is the same, and the scenario stays one the rider could save. The
-       stored row keeps the date as typed. */
-    scenario = {
-      eventDate: plan.eventDate,
-      switchDate: plan.switchDate < today ? today : plan.switchDate,
-      beforePct: plan.beforePct,
-      afterPct: plan.afterPct,
-    };
+    /* Only what is projected moves on with the day. The stored row keeps its date. */
+    const { eventDate, switchDate, beforePct, afterPct } = plan;
+    scenario = switchedByToday({ eventDate, switchDate, beforePct, afterPct }, today);
     source = 'saved';
   } else {
     scenario = defaultScenario(today);
