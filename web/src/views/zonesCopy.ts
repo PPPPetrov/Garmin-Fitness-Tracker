@@ -28,7 +28,10 @@ export function mainZones(zones: ZonesData): ZoneKind {
 }
 
 /** The share of the recorded time spent in the hard zones, or null when none was recorded. */
-export function hardShare({ seconds, zoneSeconds }: ZoneTotals): number | null {
+export function hardShare({
+  seconds,
+  zoneSeconds,
+}: Pick<ZoneTotals, 'seconds' | 'zoneSeconds'>): number | null {
   if (zoneSeconds <= 0) return null;
   return seconds.slice(HARD_FROM - 1).reduce((a, b) => a + b, 0) / zoneSeconds;
 }

@@ -14,6 +14,7 @@ import {
   today,
 } from './calc/load.js';
 import { performanceReport } from './calc/performance.js';
+import { rideDetail } from './calc/ride.js';
 import { LOAD_SQL, UNMEASURED_LOAD_SQL } from './calc/rideLoad.js';
 import { zonesInRange } from './calc/zones.js';
 import { config } from './config.js';
@@ -186,17 +187,8 @@ app.get('/api/activities', (c) => {
 });
 
 app.get('/api/activities/:id', (c) => {
-  const id = Number(c.req.param('id'));
-  const database = db();
-  const activity = database.prepare('SELECT * FROM activity WHERE activity_id = ?').get(id);
-  if (!activity) return c.json({ error: 'Not found' }, 404);
-
-  const curve = database
-    .prepare('SELECT duration_s, watts FROM power_curve WHERE activity_id = ? ORDER BY duration_s')
-    .all(id);
-  const fit = database.prepare('SELECT * FROM fit_file WHERE activity_id = ?').get(id);
-
-  return c.json({ activity, powerCurve: curve, fit: fit ?? null });
+  const ride = rideDetail(Number(c.req.param('id')));
+  return ride ? c.json(ride) : c.json({ error: 'No ride with this id.' }, 404);
 });
 
 app.get('/api/performance', (c) => c.json(performanceReport()));

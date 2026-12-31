@@ -9,7 +9,6 @@ import {
   type LoadDay,
   type PerformanceReport,
   type PowerCurve,
-  type PowerPoint,
   type Season,
   type Status,
   type Week,
@@ -32,6 +31,7 @@ import {
   monthYear,
   num,
   pct,
+  pickDurations,
   rideName,
   shortDate,
   signed,
@@ -39,7 +39,7 @@ import {
   watts,
 } from '../format';
 import { BikeIcon, HeartIcon, PowerIcon, TrendIcon } from '../icons';
-import { Card, Delta, More } from '../ui';
+import { Card, Delta, More, RideLink } from '../ui';
 import { EfficiencyCaption } from './EfficiencyCaption';
 import { BAND_NAME, noRidesNote, overviewHeadline, seasonPair } from './overviewCopy';
 import { rideLoad } from './rideLoad';
@@ -508,11 +508,13 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
                   {recent.slice(0, RECENT_ROWS).map((a) => {
                     const load = rideLoad(a);
                     return (
-                      <tr key={a.activity_id}>
+                      <tr key={a.activity_id} className="linked">
                         <td className="date hide-phone fig">{shortDate(a.local_date)}</td>
                         <td className="name">
                           <div className="cell-name">
-                            {rideName(a.activity_name, typeName(a.activity_type))}
+                            <RideLink id={a.activity_id}>
+                              {rideName(a.activity_name, typeName(a.activity_type))}
+                            </RideLink>
                           </div>
                           {load.note && <div className="sub hide-phone">{load.note}</div>}
                           <div className="sub phone-only">
@@ -747,14 +749,6 @@ function efficiencyLabel(months: PerformanceReport['efficiency']['months']): str
 
 /* As many rides as the two cards beside them are tall, so the row ends on one line. */
 const RECENT_ROWS = 10;
-
-/** Six durations a rider actually talks about, from whatever the curve holds. */
-function pickDurations(rows: PowerPoint[]): PowerPoint[] {
-  const wanted = [5, 60, 300, 600, 1200, 3600];
-  return wanted
-    .map((d) => rows.find((r) => r.duration_s === d))
-    .filter((r): r is PowerPoint => r != null);
-}
 
 function ordinal(n: number): string {
   const rest = n % 100;

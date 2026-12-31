@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { rideHref } from './route';
 
 /**
  * A card: a pane of dark glass with a title and its info mark, a body, and a footer link only
@@ -63,10 +64,30 @@ function Info({ children }: { children: ReactNode }) {
   );
 }
 
-/** The way out of a card, to the screen that has the rest. */
-export function More({ href, children }: { href: string; children: ReactNode }) {
+/**
+ * A ride's name in a table, as the link to its own screen. Its row carries the class `linked`,
+ * and the link's hit area covers all of it.
+ */
+export function RideLink({ id, children }: { id: number; children: ReactNode }) {
   return (
-    <a className="more" href={href}>
+    <a className="row-link" href={rideHref(id)}>
+      {children}
+    </a>
+  );
+}
+
+/** The way out of a card, to the screen that has the rest; `back` points the other way. */
+export function More({
+  href,
+  back,
+  children,
+}: {
+  href: string;
+  back?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <a className={back ? 'more more-back' : 'more'} href={href}>
       {children}
       <svg
         width="14"

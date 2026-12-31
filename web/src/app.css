@@ -393,6 +393,11 @@ a {
   min-width: 0;
 }
 
+/* A ride's name is whatever Garmin holds, one endless word included. */
+.ride-name {
+  overflow-wrap: anywhere;
+}
+
 h1 {
   font-size: var(--fs-title);
   font-weight: 500;
@@ -623,6 +628,18 @@ h1 {
   transform: translateX(2px);
 }
 
+.more-back {
+  flex-direction: row-reverse;
+}
+
+.more-back svg {
+  transform: rotate(180deg);
+}
+
+.more-back:hover svg {
+  transform: rotate(180deg) translateX(2px);
+}
+
 /* ---------------- grids ---------------- */
 
 .stack {
@@ -666,6 +683,36 @@ h1 {
 
 .grid-1-1 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* A ride's main figures: as many columns as it has figures. */
+.ride-figures {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+/* The shorter of a ride's two columns shares out among its cards, and among the rows in them, what
+   the other one is taller by. */
+.ride-column > .card,
+.ride-column .bars,
+.ride-column .rows,
+.ride-column .row {
+  flex: 1 0 auto;
+}
+
+.ride-column .bars {
+  justify-content: space-between;
+}
+
+/* On the narrowest phone a note beside the title goes under it instead of cutting it short. */
+.ride-figures .card-head {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+/* What is left of a ride with neither zones nor power: one card, or two side by side. */
+.ride-facts {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
 }
 
 /* Overview's opening block: three cards, two wider ones under them, the form gauge beside. */
@@ -1044,6 +1091,29 @@ tbody tr:hover td {
   color: var(--muted);
 }
 
+/* A row that opens a ride: the link is around the name and its hit area covers the row, over the
+   date column that stays in place on a phone. */
+.linked {
+  position: relative;
+}
+
+.row-link {
+  text-decoration: none;
+  outline: none;
+}
+
+.row-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.row-link:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 /* A missing value is a grey dash, never a zero. */
 .dash {
   color: var(--muted);
@@ -1058,7 +1128,7 @@ tbody tr:hover td {
 .table-scroll thead th {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 3;
   background: var(--surface);
 }
 
@@ -1137,6 +1207,11 @@ code {
 
 .row-figure .unit {
   font-size: var(--fs-small);
+}
+
+.row-before {
+  font-weight: 400;
+  color: var(--muted);
 }
 
 /* ---------------- bar rows: a label, a track, a figure ---------------- */
@@ -1261,6 +1336,67 @@ code {
 .zone-columns i {
   width: 100%;
   border-radius: 6px;
+}
+
+/* The same picture as the main one of its card, with each zone's time over its column. */
+.zone-columns-tall {
+  flex: 1;
+  height: auto;
+  min-height: 200px;
+  gap: 12px;
+  font-size: var(--fs-small);
+}
+
+.zone-columns-tall > span {
+  min-width: 0;
+}
+
+.zone-columns-tall em {
+  font-size: 13px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* One ride among the others: the line is their span, the grey mark the usual one. */
+.range {
+  margin-top: 10px;
+  padding: 10px 7px;
+}
+
+.range-line {
+  position: relative;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--control);
+}
+
+.range-mark,
+.range-dot {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+/* Taller than the dot and its ring, so a ride like the usual one does not hide it. */
+.range-mark {
+  width: 2px;
+  height: 22px;
+  border-radius: 1px;
+  background: var(--chart-2);
+}
+
+.range-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.range + .caption {
+  margin-top: 0;
 }
 
 /* Two seasons as two bars, the longer one the full width. */
@@ -1718,6 +1854,16 @@ code {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Two to a row, and an odd last one takes the row it is alone in. */
+  .ride-figures {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ride-figures > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
   /* Three across leaves room for the title or the period, and the title says more. */
   .bento > .third .card-aside {
     display: none;
@@ -1793,6 +1939,15 @@ code {
 
   .form-card {
     display: flex;
+  }
+
+  /* Seven columns, each just wide enough for the time over it. */
+  .zone-columns-tall {
+    gap: 6px;
+  }
+
+  .zone-columns-tall em {
+    font-size: 11px;
   }
 
   .hide-phone {

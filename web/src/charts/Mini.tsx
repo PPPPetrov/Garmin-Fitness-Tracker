@@ -69,6 +69,21 @@ export function MiniLines({
   );
 }
 
+/**
+ * Where one ride stands among the others: a line from the lowest of them to the highest, a grey
+ * mark at the usual one, and this one as a dot. `dot` and `mark` are shares of the line, 0 to 1.
+ */
+export function RangeTrack({ dot, mark, label }: { dot: number; mark: number; label: string }) {
+  return (
+    <div className="range" role="img" aria-label={label} title={label}>
+      <div className="range-line">
+        <i className="range-mark" style={{ left: `${mark * 100}%` }} />
+        <i className="range-dot" style={{ left: `${dot * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
 /** A column per period on its own track, the last one, still in progress, in the accent. */
 export function MiniBars({
   values,
@@ -91,14 +106,24 @@ export function MiniBars({
   );
 }
 
-/** A column per zone, filled to its share of the recorded time. */
-export function ZoneColumns({ shares }: { shares: number[] }) {
+/**
+ * A column per zone, filled to its share of the recorded time. With `values` it is the picture of
+ * a whole card, tall, each column with its own time over it.
+ */
+export function ZoneColumns({ shares, values }: { shares: number[]; values?: string[] }) {
   const top = Math.max(0.01, ...shares);
-  const said = shares.map((s, i) => `zone ${i + 1} ${Math.round(s * 100)}%`).join(', ');
+  const said = shares
+    .map((s, i) => [`zone ${i + 1}`, values?.[i], `${Math.round(s * 100)}%`].filter(Boolean).join(' '))
+    .join(', ');
   return (
-    <div className="zone-columns" role="img" aria-label={`Share of recorded time: ${said}`}>
+    <div
+      className={values ? 'zone-columns zone-columns-tall' : 'zone-columns'}
+      role="img"
+      aria-label={`${values ? 'Time in each zone' : 'Share of recorded time'}: ${said}`}
+    >
       {shares.map((s, i) => (
         <span key={i} title={`Zone ${i + 1} · ${Math.round(s * 100)}% of recorded time`}>
+          {values && <em>{values[i]}</em>}
           <b>
             <i style={{ height: `${(s / top) * 100}%`, background: `var(--zone-${i + 1})` }} />
           </b>

@@ -45,6 +45,7 @@ src/
     load.ts     the fitness/fatigue model, kept up to today, and the power-curve queries
     form.ts     where today's form sits in the rider's own history
     performance.ts  efficiency, critical power, ramp rate
+    ride.ts     one ride beside the usual one of its kind
     planning.ts the projection to an event
   routes/
     planning.ts the planning endpoints
@@ -54,12 +55,13 @@ src/
 web/src/
   api.ts        fetch helpers and every response type
   syncFollower.ts  asks for a sync, follows it to its end, and says when there is new data
+  route.ts      which screen an address asks for, and where on the page it opens
   format.ts     every number, date and name that reaches the screen
   charts/       Line, LoadCalendar, Gauge, Ring, Mini — hand-drawn SVG, no chart library
-  views/        Overview, Trends, Performance, Planning, Activities, and the copy they compute
+  views/        Overview, Trends, Performance, Planning, Activities, Ride, and the copy they compute
   Scene.tsx     the mountains behind the screen
   icons.tsx     every icon, in one drawing style
-  ui.tsx        Card, More, Delta
+  ui.tsx        Card, More, Delta, RideLink
   app.css       the design system; see interface.md
 data/           SQLite database, token cache, FIT scratch (git-ignored)
 ```
@@ -162,7 +164,9 @@ React 18 with Vite, and deliberately little else:
 - **No chart library.** The charts are hand-drawn SVG in `web/src/charts/`, measured in
   real pixels with a `ResizeObserver` so axis labels stay at a readable size instead of being
   scaled with a fixed `viewBox`.
-- **No router.** Five screens behind `location.hash`.
+- **No router.** Five screens and one for each ride behind `location.hash`, read in
+  `web/src/route.ts`. Activities stays mounted while a ride is open, so its filter, page and place
+  are there to come back to.
 - **One formatting module.** Everything that reaches the screen goes through
   `web/src/format.ts`, which is why a missing value is always a grey dash and never a zero.
 

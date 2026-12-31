@@ -45,6 +45,7 @@ its months, and intensity is read from power instead.
 | Time in zone, by heart rate and by power | [`api.md`](api.md#get-apizones) |
 | Efficiency, critical power and ramp rate | [`performance.md`](performance.md) |
 | Projection to an event | [`planning.md`](planning.md) |
+| One ride, beside the usual one of its kind | [`interface.md`](interface.md#the-screens), [`api.md`](api.md#get-apiactivitiesid) |
 | The five screens | [`interface.md`](interface.md) |
 
 ## Compared with similar products
@@ -57,15 +58,15 @@ A dash means those pages do not mention it, not that the product lacks it.
 | Fitness, fatigue and form | yes | yes | yes | yes | — | yes |
 | Best power by duration | yes | yes | yes | yes | — | yes |
 | Form projected ahead | yes | — | — | yes | — | — |
-| One ride in detail | **no** | yes | yes | yes | yes | yes |
+| One ride in detail | yes | yes | yes | yes | yes | yes |
 | Goals | **no** | yes | — | — | — | — |
 | The same route over time | **no** | yes | — | yes | — | — |
 | A summary of a week, month or year | **no** | month | week | — | year | — |
 | Distance per bike or part | **no** | — | — | yes | — | — |
 | Data stays on the rider's machine | yes | no | no | no | no | yes |
 
-**What to take from them:** the four gaps that need nothing but the rides already stored: one ride
-in detail, goals, the same route over time, and a summary.
+**What to take from them:** the three gaps that need nothing but the rides already stored: goals, the
+same route over time, and a summary.
 
 **What to keep:** form placed against the rider's own history, and estimates marked as estimates.
 None of the pages read describes either.
@@ -79,24 +80,23 @@ Ranked by reach, impact and confidence against effort (S, M or L). Each needs on
 in the database unless it says otherwise. Counts are from 471 rides on 31 December 2026.
 
 1. **Yearly goals** for distance, hours and climb, against the pace needed to reach them (M).
-2. **A screen for one ride** (M). `GET /api/activities/:id` already returns everything it needs.
-3. **The same route over time** (M). The only candidate that measures progress on the mountain bike,
+2. **The same route over time** (M). The only candidate that measures progress on the mountain bike,
    which has no power meter: 18 routes were ridden three times or more, 65 rides in all, matched on
    start, end, distance and climb. No road route repeats that often.
-4. **Records and a season review** (M): longest ride, biggest climb, best week, Eddington number.
-5. **VO2 max by month** (S). Garmin has sent it with the ride list since July 2026, on 28 rides so
+3. **Records and a season review** (M): longest ride, biggest climb, best week, Eddington number.
+4. **VO2 max by month** (S). Garmin has sent it with the ride list since July 2026, on 28 rides so
    far. It needs heart rate, so it says nothing about a winter on the trainer.
-6. **The plan against what was ridden** (M). The projection always starts from today, so nothing
+5. **The plan against what was ridden** (M). The projection always starts from today, so nothing
    shows whether the days since the plan was made followed it. Needs the plan's own start stored.
-7. **Backup and export** of the database and of the rides as CSV (S).
-8. **A weekly summary** (S).
-9. **Service reminders** (M): distance on the mountain bike and on the road bike since a date the
-    rider types in.
-10. **Beats per minute on the heart-rate zones** (S), from `/biometric-service/heartRateZones/v2`.
-    Never probed; needs one request.
-11. **Durability** (L): best power after 1,500 kJ of work against best power when fresh. 28 rides are
+6. **Backup and export** of the database and of the rides as CSV (S).
+7. **A weekly summary** (S).
+8. **Service reminders** (M): distance on the mountain bike and on the road bike since a date the
+   rider types in.
+9. **Beats per minute on the heart-rate zones** (S), from `/biometric-service/heartRateZones/v2`.
+   Never probed; needs one request.
+10. **Durability** (L): best power after 1,500 kJ of work against best power when fresh. 28 rides are
     long enough. Needs most of their FIT files downloaded again.
-12. **A route map** for one ride (L). Needs the FIT file of every ride, not only the powered ones.
+11. **A route map** for one ride (L). Needs the FIT file of every ride, not only the powered ones.
 
 Further out: phone access, which needs authentication first; and W/kg, which needs a weight.
 
