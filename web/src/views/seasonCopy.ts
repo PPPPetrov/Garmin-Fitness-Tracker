@@ -9,6 +9,7 @@ import {
   pct,
   rideName,
   shortDate,
+  thisYear,
   typeName,
 } from '../format';
 
@@ -18,57 +19,66 @@ export function seasonTitle(season: number | null): string {
   return season == null ? 'All time' : `Season ${season}`;
 }
 
-/** The line under the title: how this season went, held against the one before it. */
-export function seasonFinding(review: SeasonReview): string {
-  const { season, through, since, seasons, totals, before } = review;
-  if (season == null) return `${rides(totals.rides)} since ${longDate(since)}.`;
+/** " by this day", while the season is held against the same days of the one before it. */
+function byThisDay({ through }: SeasonReview): string {
   /* On the last day of the year the same days are the whole of both. */
-  const byThisDay = through != null && !through.endsWith('-12-31') ? ' by this day' : '';
+  return through != null && !through.endsWith('-12-31') ? ' by this day' : '';
+}
 
+/** What is worth knowing beside the title, in a few words: a best, or why nothing is compared. */
+export function seasonFact(review: SeasonReview): string | null {
+  const { season, since, seasons, totals, before } = review;
+  if (season == null) return `Since ${longDate(since)}`;
   if (before == null) {
-    if (since.startsWith(`${season}-`)) {
-      return `Your first season on record, from ${shortDate(since)}.`;
-    }
+    if (since.startsWith(`${season}-`)) return `First on record, from ${shortDate(since)}`;
     if (since.startsWith(`${season - 1}-`) && since.slice(5, 7) !== '01') {
-      return 'No whole season before it to compare with.';
+      return 'No whole season before it';
     }
     const ridden = seasons.some((s) => s.year === season - 1);
-    return `No rides in ${season - 1}${ridden ? byThisDay : ''} to compare it with.`;
+    return `No rides in ${season - 1}${ridden ? byThisDay(review) : ''}`;
   }
-  /* No distance is one that was not measured, and says nothing about the other. */
-  if (before.km === 0 || totals.km === 0) {
-    return `${rides(totals.rides)}, against ${num(before.rides)} in ${before.year}${byThisDay}.`;
-  }
-
-  const gap = totals.km - before.km;
-  const share = pct(Math.abs(gap), before.km);
-  if (share === '0%') return `Level with ${before.year} in km${byThisDay}.`;
-  const against = `${share} ${gap > 0 ? 'more' : 'fewer'} km than ${before.year}${byThisDay}.`;
-  const biggest = seasons.every((s) => s.year === season || s.km < totals.km);
-  return biggest ? `Your biggest season yet: ${against}` : against;
+  const biggest =
+    before.km > 0 && totals.km > 0 && seasons.every((s) => s.year === season || s.km < totals.km);
+  return biggest ? 'Biggest season yet' : null;
 }
 
 export interface SeasonFigure {
   title: string;
   figure: string;
   unit: string | null;
-  before: string | null;
+  /** Null when there is nothing to hold it against, or it was not measured then. */
+  before: { change: number; text: string; on: string } | null;
 }
 
+/** Under this many rides on either side a percentage says more than there is. */
+const MIN_COMPARED = 5;
+
 /** The season's totals. One that was never measured is left out, as on the ride screen. */
-export function seasonFigures({ totals, before }: SeasonReview): SeasonFigure[] {
+export function seasonFigures(review: SeasonReview): SeasonFigure[] {
+  const { totals, before } = review;
+  const against = (
+    now: number,
+    then: number | undefined,
+    print: (value: number) => string,
+  ): SeasonFigure['before'] => {
+    if (!then) return null;
+    const when = `${before!.year}${byThisDay(review)}`;
+    if (Math.min(totals.rides, before!.rides) < MIN_COMPARED) {
+      return { change: 0, text: print(then), on: `in ${when}` };
+    }
+    const change = now - then;
+    const share = pct(Math.abs(change), then);
+    return share === '0%'
+      ? { change: 0, text: 'level', on: `with ${when}` }
+      : { change, text: share, on: `on ${when}` };
+  };
   const figure = (
     title: string,
     unit: string | null,
     now: number,
     then: number | undefined,
     print: (value: number) => string = num,
-  ): SeasonFigure => ({
-    title,
-    figure: print(now),
-    unit,
-    before: then ? `${print(then)} in ${before!.year}` : null,
-  });
+  ): SeasonFigure => ({ title, figure: print(now), unit, before: against(now, then, print) });
   /* In the first days of a year one short ride would round to no hours at all. */
   const hours = (value: number) => num(value, value < 10 ? 1 : 0);
   return [
@@ -90,6 +100,8 @@ export interface SeasonColumns {
   /** Null for a month still to come: no column, rather than one of nothing. */
   values: (number | null)[];
   behind: { name: string; values: number[] } | null;
+  /** The one still in progress, by its place in the row. */
+  current: number | undefined;
 }
 
 /** The hours of a season by month, or of the whole history by year. */
@@ -108,6 +120,7 @@ export function seasonColumns({
       short: oldestFirst.map((s) => `'${String(s.year).slice(2)}`),
       values: oldestFirst.map((s) => s.hours),
       behind: null,
+      current: indexOrNone(oldestFirst.findIndex((s) => s.year === thisYear())),
     };
   }
   const reached = through == null ? 12 : Number(through.slice(5, 7));
@@ -121,8 +134,11 @@ export function seasonColumns({
     behind: months.every((m) => m.before == null)
       ? null
       : { name: String(season - 1), values: months.map((m) => m.before ?? 0) },
+    current: through == null ? undefined : reached - 1,
   };
 }
+
+const indexOrNone = (i: number) => (i < 0 ? undefined : i);
 
 /** "20–26 Jul": a week by its first and last day, each month and year named once. */
 export function weekSpan(monday: string, withYear: boolean): string {
@@ -177,18 +193,10 @@ export function eddingtonLines(
   season: number | null,
 ): { meaning: string; next: string | null; done: number | null } {
   const days = (n: number) => `${num(n)} day${n === 1 ? '' : 's'}`;
-  const change =
-    was == null || season == null
-      ? ''
-      : was === number
-        ? `, the same as when ${season} began`
-        : `, up from ${num(was)} when ${season} began`;
+  const began = was == null || season == null ? '' : ` · ${num(was)} when ${season} began`;
   return {
-    meaning: `${days(number)} of at least ${num(number)} km${change}`,
-    next:
-      next == null
-        ? null
-        : `${num(next.days)} more day${next.days === 1 ? '' : 's'} of ${num(next.km)} km or more ${next.days === 1 ? 'makes' : 'make'} it ${num(next.km)}`,
+    meaning: `${days(number)} of ${num(number)} km or more${began}`,
+    next: next == null ? null : `${num(next.days)} more day${next.days === 1 ? '' : 's'} of ${num(next.km)} km to reach ${num(next.km)}`,
     done: next == null ? null : (next.km - next.days) / next.km,
   };
 }

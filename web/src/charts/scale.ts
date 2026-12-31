@@ -25,3 +25,23 @@ export function niceScale(min: number, max: number): { lo: number; hi: number; t
   for (let v = lo; v <= hi + step / 2; v += step) ticks.push(Math.round(v * 1000) / 1000);
   return { lo, hi, ticks };
 }
+
+/** A tick on the scale: thousands as "10k", so that the widest of them fits beside the plot. */
+export function tickText(value: number): string {
+  const text = Math.abs(value) >= 1000 ? `${Math.round(value / 100) / 10}k` : String(value);
+  return text.replace('-', '−');
+}
+
+/** The room the ticks need left of the plot: the same for most charts, more for a long one. */
+export function axisWidth(ticks: readonly number[]): number {
+  return Math.max(40, 12 + 7 * Math.max(0, ...ticks.map((t) => tickText(t).length)));
+}
+
+/**
+ * Which columns to name along the axis: every one where there is room, otherwise every so many,
+ * counted back from the last, which is the one a rider looks for first.
+ */
+export function namedColumns(count: number, band: number, labelWidth: number): number[] {
+  const every = Math.max(1, Math.ceil(labelWidth / band));
+  return Array.from({ length: count }, (_, i) => i).filter((i) => (count - 1 - i) % every === 0);
+}

@@ -10,6 +10,7 @@ import {
   powerRows,
   rideFigures,
   rideWhen,
+  tooFew,
   zoneKinds,
   zoneTime,
 } from './rideCopy';
@@ -70,7 +71,7 @@ describe('comparedWith', () => {
   it('says what the usual ride is taken from', () => {
     assert.equal(
       comparedWith('virtual_ride', 21),
-      'Against your 21 virtual rides in the year before. The mark on each line is the usual one.',
+      'Against your 21 virtual rides in the year before. The line goes from the lowest of them to the highest, the mark on it is the usual one, and the dot is this ride.',
     );
     assert.match(comparedWith('mountain_biking', 5), /^Against your 5 mountain rides/);
   });
@@ -88,6 +89,12 @@ describe('comparedWith', () => {
       comparedWith('virtual_ride', 0),
       'No virtual ride in the year before to compare it with.',
     );
+  });
+
+  it('says it beside the date only when there is nothing usual to draw', () => {
+    assert.equal(tooFew('virtual_ride', 5), null);
+    assert.equal(tooFew('virtual_ride', 4), 'Few virtual rides to compare');
+    assert.equal(tooFew('virtual_ride', 0), 'No virtual rides to compare');
   });
 });
 
@@ -269,12 +276,12 @@ describe('the day of the ride', () => {
   it('says so when it held more than one ride, or a ride with no load', () => {
     const two = { ...DETAIL, day: { ...DETAIL.day!, rides: 2 } };
     const noLoad = { ...DETAIL.measures, load: NOTHING };
-    const rides = '2 rides that day, counted together.';
-    const load = 'This ride has no load to count, so its work is missing here.';
+    const rides = '2 rides that day, together';
+    const load = 'This ride has no load, so it is not in here';
 
     assert.equal(dayNote(DETAIL), null);
     assert.equal(dayNote(two), rides);
     assert.equal(dayNote({ ...DETAIL, measures: noLoad }), load);
-    assert.equal(dayNote({ ...two, measures: noLoad }), `${rides} ${load}`);
+    assert.equal(dayNote({ ...two, measures: noLoad }), `${rides} · ${load}`);
   });
 });

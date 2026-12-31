@@ -7,19 +7,35 @@ import {
   type SeasonTotals,
 } from '../api';
 import { ColumnLegend, Columns } from '../charts/Columns';
-import { num, thisYear, typeName } from '../format';
+import { num, typeName } from '../format';
 import { seasonHref, type SeasonId } from '../route';
-import { Card, LoadError, RideLink } from '../ui';
+import {
+  Card,
+  Delta,
+  LoadError,
+  LoadingStrip,
+  MetricStrip,
+  RideLink,
+  ScreenTitle,
+  Segments,
+  type Metric,
+} from '../ui';
 import {
   eddingtonLines,
   recordRows,
   seasonColumns,
+  seasonFact,
   seasonFigures,
-  seasonFinding,
   seasonTitle,
 } from './seasonCopy';
 
-/** The screen's question: how did the season go, and what is there to beat? */
+/* The screen's question: how did the season go, and what is there to beat?
+
+   Built on the dashboard-design skill, with the same differences as Overview.tsx. The strip picks
+   no chart here: by month a season is known only in hours. */
+
+const CHART_HEIGHT = 300;
+
 export function Season({
   season,
   recordType,
@@ -55,37 +71,26 @@ export function Season({
 
   return (
     <>
-      <div className="title-row season-title">
-        <div className="title-block">
-          <h1>
-            {open === 'latest' ? 'Season' : seasonTitle(open === 'all' ? null : open)}
-          </h1>
-          <p className="subtitle">{ready ? seasonFinding(ready) : ' '}</p>
-        </div>
-        <nav ref={track} className="seg seg-scroll" aria-label="Season">
-          {years.map((id) => (
-            <a key={id} href={seasonHref(id)} aria-current={id === open ? 'page' : undefined}>
-              {id === 'all' ? 'All time' : id}
-            </a>
-          ))}
-        </nav>
-      </div>
+      <ScreenTitle
+        fact={ready && seasonFact(ready)}
+        beside={
+          <nav ref={track} className="seg seg-scroll" aria-label="Season">
+            {years.map((id) => (
+              <a key={id} href={seasonHref(id)} aria-current={id === open ? 'page' : undefined}>
+                {id === 'all' ? 'All time' : id}
+              </a>
+            ))}
+          </nav>
+        }
+      >
+        {open === 'latest' ? 'Season' : seasonTitle(open === 'all' ? null : open)}
+      </ScreenTitle>
 
       {review.state === 'loading' && <Loading allTime={season === 'all'} />}
-      {review.state === 'error' && <LoadError message={review.message} />}
+      {review.state === 'error' && <LoadError what="the season" message={review.message} />}
       {ready && (
         <div className="stack">
-          <div className="grid ride-figures">
-            {seasonFigures(ready).map((f) => (
-              <Card key={f.title} title={f.title}>
-                <div className="figure">
-                  {f.figure}
-                  {f.unit != null && <span className="unit">{f.unit}</span>}
-                </div>
-                {f.before != null && <div className="caption fig">{f.before}</div>}
-              </Card>
-            ))}
-          </div>
+          <MetricStrip metrics={figuresOf(ready)} label="Totals" />
 
           <div className="grid grid-2-1">
             <div className="column">
@@ -107,13 +112,25 @@ export function Season({
   );
 }
 
+/** More riding is neither better nor worse, so every change stays grey. */
+function figuresOf(review: SeasonReview): Metric[] {
+  return seasonFigures(review).map(({ title, figure, unit, before }) => ({
+    id: title,
+    name: title,
+    figure,
+    unit: unit ?? undefined,
+    base: before && (
+      <>
+        <Delta value={before.change} text={before.text} tone="even" /> {before.on}
+      </>
+    ),
+  }));
+}
+
 function HoursCard({ review }: { review: SeasonReview }) {
-  const { title, name, labels, short, values, behind } = seasonColumns(review);
-  /* A season in progress is in the accent, as this week is on Overview. */
-  const colour = review.through == null ? 'var(--chart-1)' : 'var(--accent)';
+  const { title, name, labels, short, values, behind, current } = seasonColumns(review);
   return (
     <Card
-      className="season-hours"
       title={title}
       info={
         behind == null
@@ -124,7 +141,8 @@ function HoursCard({ review }: { review: SeasonReview }) {
         behind != null && (
           <ColumnLegend
             marks={[
-              { name, colour },
+              { name, colour: 'var(--chart-1)' },
+              ...(current == null ? [] : [{ name: 'This month', colour: 'var(--accent)' }]),
               { name: behind.name, colour: 'var(--chart-2-dim)' },
             ]}
           />
@@ -136,10 +154,11 @@ function HoursCard({ review }: { review: SeasonReview }) {
         short={short}
         name={name}
         values={values}
-        colour={colour}
-        current={review.season == null ? labels.indexOf(String(thisYear())) : undefined}
+        colour="var(--chart-1)"
+        current={current}
         behind={behind}
         unit="h"
+        height={CHART_HEIGHT}
       />
     </Card>
   );
@@ -188,18 +207,16 @@ function RecordsCard({
       info="Time is Garmin ride time. The best week is the one with the most hours, Monday to Sunday, and counts for the year its Monday is in."
     >
       {records.length > 1 && (
-        <div className="seg seg-fill" role="group" aria-label="Records on">
-          {records.map((r) => (
-            <button
-              key={r.type}
-              type="button"
-              aria-pressed={r === shown}
-              onClick={() => onType(r.type)}
-            >
-              {r.type == null ? 'All' : typeName(r.type)}
-            </button>
-          ))}
-        </div>
+        <Segments
+          options={records.map((r) => ({
+            id: r.type ?? '',
+            label: r.type == null ? 'All' : typeName(r.type),
+          }))}
+          value={shown.type ?? ''}
+          onChange={(id) => onType(id || null)}
+          label="Records on"
+          fill
+        />
       )}
       <div className="rows records">
         {recordRows(shown, withYear).map((r) => (
@@ -225,18 +242,11 @@ function RecordsCard({
 function Loading({ allTime }: { allTime: boolean }) {
   return (
     <div className="stack">
-      <div className="grid ride-figures">
-        {['Distance', 'Time', 'Climb', 'Rides'].map((title) => (
-          <Card title={title} key={title}>
-            <div className="skeleton skeleton-value" />
-            <div className="skeleton skeleton-row" />
-          </Card>
-        ))}
-      </div>
+      <LoadingStrip names={['Distance', 'Time', 'Climb', 'Rides']} />
       <div className="grid grid-2-1">
         <div className="column">
           <Card title={allTime ? 'Hours by year' : 'Hours by month'}>
-            <div className="skeleton skeleton-plot" style={{ height: 300 }} />
+            <div className="skeleton skeleton-plot" style={{ height: CHART_HEIGHT }} />
           </Card>
           <Card title="Eddington number">
             <div className="skeleton skeleton-value" />

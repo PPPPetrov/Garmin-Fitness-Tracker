@@ -31,7 +31,7 @@ export function PlanProgressCards({ progress, name }: { progress: PlanProgress; 
           <LineLegend
             series={[
               { name: 'Ridden', colour: 'var(--chart-1)' },
-              { name: 'Planned', colour: 'var(--chart-2)' },
+              { name: 'Planned', colour: 'var(--chart-2)', dashed: true },
             ]}
           />
         }
@@ -48,6 +48,7 @@ export function PlanProgressCards({ progress, name }: { progress: PlanProgress; 
               name: 'Planned',
               colour: 'var(--chart-2)',
               width: 1.5,
+              dashed: true,
               values: days.map((day) => day.planned),
               dimFrom: counted,
               dimColour: 'var(--chart-2-dim)',
@@ -56,6 +57,7 @@ export function PlanProgressCards({ progress, name }: { progress: PlanProgress; 
               name: 'Ridden',
               colour: 'var(--chart-1)',
               width: 2.5,
+              lead: true,
               values: days.map((day) => day.actual),
             },
           ]}
@@ -63,7 +65,7 @@ export function PlanProgressCards({ progress, name }: { progress: PlanProgress; 
       </Card>
 
       <Card title="Against the plan" aside={progressSpan(progress)}>
-        <div className="rows">
+        <div className="rows fill rows-top">
           {progressRows(progress).map((row) => (
             <Row key={row.name} {...row} />
           ))}

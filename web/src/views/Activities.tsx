@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApi, type Activity, type RideType } from '../api';
-import { DASH, duration, km, num, rideName, typeName, watts } from '../format';
-import { Card, LoadError, RideLink } from '../ui';
+import { DASH, duration, km, longDate, num, rideName, typeName, watts } from '../format';
+import { Card, LoadError, RideLink, ScreenTitle } from '../ui';
 import { rideLoad } from './rideLoad';
 
 interface Page {
@@ -13,10 +13,11 @@ interface Page {
 
 const PAGE = 50;
 
-/**
- * The screen's question: find the ride I am thinking of. The search lives at the top of the
- * app, so it is the same field on every screen.
- */
+/* The screen's question: which was the ride I am thinking of? The search lives at the top of the
+   app, so it is the same field on every screen.
+
+   Built on the dashboard-design skill, with the same differences as Overview.tsx, and no strip of
+   figures: here the list itself is the answer. */
 export function Activities({ search }: { search: string }) {
   const [type, setType] = useState('');
   const [offset, setOffset] = useState(0);
@@ -48,55 +49,53 @@ export function Activities({ search }: { search: string }) {
 
   return (
     <>
-      <div className="title-row">
-        <div className="title-block">
-          <h1>Activities</h1>
-          <p className="subtitle">
-            Every ride imported from Garmin, newest first. A dash means the sensor was not there,
-            never a zero, and ~ a load estimated from power.
-          </p>
-        </div>
-        <div className="title-actions">
-          <select
-            className="field"
-            value={type}
-            aria-label="Ride type"
-            onChange={(e) => {
-              setOffset(0);
-              setType(e.target.value);
-            }}
-          >
-            <option value="">All types</option>
-            {types.state === 'ready' &&
-              types.data.rows.map((t) => (
-                <option key={t.activity_type} value={t.activity_type}>
-                  {typeName(t.activity_type)} ({t.n})
-                </option>
-              ))}
-          </select>
-          {lastTotal !== 0 && (
+      <ScreenTitle
+        beside={
+          <div className="title-actions">
+            <select
+              className="field"
+              value={type}
+              aria-label="Ride type"
+              onChange={(e) => {
+                setOffset(0);
+                setType(e.target.value);
+              }}
+            >
+              <option value="">All types</option>
+              {types.state === 'ready' &&
+                types.data.rows.map((t) => (
+                  <option key={t.activity_type} value={t.activity_type}>
+                    {typeName(t.activity_type)} ({t.n})
+                  </option>
+                ))}
+            </select>
+            {lastTotal !== 0 && (
+              <a
+                className="btn-quiet"
+                href={`/api/export/rides.csv?${filter}`}
+                title="These rides, on every page, for a spreadsheet"
+                download
+              >
+                Export CSV
+              </a>
+            )}
             <a
               className="btn-quiet"
-              href={`/api/export/rides.csv?${filter}`}
-              title="These rides, on every page, for a spreadsheet"
+              href="/api/export/database"
+              title="A copy of everything, whatever the filter"
               download
             >
-              Export CSV
+              Back up
             </a>
-          )}
-          <a
-            className="btn-quiet"
-            href="/api/export/database"
-            title="A copy of everything, whatever the filter"
-            download
-          >
-            Back up
-          </a>
-        </div>
-      </div>
+          </div>
+        }
+      >
+        Activities
+      </ScreenTitle>
 
       <Card
         title={filtered ? 'Matching rides' : 'All rides'}
+        info="Every ride imported from Garmin, newest first. A dash means the sensor was not there, never a zero. A load marked ~ is estimated from power."
         aside={
           total == null ? (
             'Counting…'
@@ -178,7 +177,7 @@ export function Activities({ search }: { search: string }) {
                     const load = rideLoad(a);
                     return (
                       <tr key={a.activity_id} className="linked">
-                        <td className="date fig">{a.local_date}</td>
+                        <td className="date fig">{longDate(a.local_date)}</td>
                         <td className="name">
                           <div className="cell-name">
                             <RideLink id={a.activity_id}>

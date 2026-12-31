@@ -26,3 +26,15 @@ export function lonePoints(points: readonly (Point | null)[]): Point[] {
     (p, i): p is Point => p != null && points[i - 1] == null && points[i + 1] == null,
   );
 }
+
+/** The area between the line and a level, closed separately on each side of a gap. */
+export function areaPath(points: readonly (Point | null)[], level: number): string {
+  let d = '';
+  points.forEach((p, i) => {
+    if (p == null) return;
+    if (points[i - 1] == null) d += `M${p.x.toFixed(1)} ${level.toFixed(1)}`;
+    d += `L${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+    if (points[i + 1] == null) d += `L${p.x.toFixed(1)} ${level.toFixed(1)}Z`;
+  });
+  return d;
+}

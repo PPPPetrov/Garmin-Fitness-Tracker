@@ -1,8 +1,8 @@
 import { useId, useState } from 'react';
 import { DASH } from '../format';
 import { ChartTip, YAxis } from './frame';
-import { linePath, lonePoints } from './linePath';
-import { niceScale } from './scale';
+import { areaPath, linePath, lonePoints } from './linePath';
+import { axisWidth, niceScale } from './scale';
 import { useWidth } from './useWidth';
 
 export interface Series {
@@ -10,6 +10,13 @@ export interface Series {
   colour: string;
   width?: number;
   values: (number | null)[];
+  /** The line this one is read against: dashed, so it is not told apart by colour alone. */
+  dashed?: boolean;
+  /**
+   * The line the chart is about: a dot on its last value and, on a scale that reaches zero, a
+   * soft fill down to it. Over a cut scale a fill would make a small change look like a big one.
+   */
+  lead?: boolean;
   /**
    * From this index on the series is a projection and is drawn in `dimColour`. The two
    * parts share the point at this index, so the line stays continuous.
@@ -45,6 +52,22 @@ interface Props {
    * movement would flatten into a line against it.
    */
   includeZero?: boolean;
+  /** Points resting on an estimate, marked by a thin band along the foot of the plot. */
+  lessSure?: boolean[];
+  /** The chart in words, for a screen reader. */
+  summary?: string;
+}
+
+/** The runs of marked points, each by its first and last index. */
+function runs(marks: readonly boolean[]): [number, number][] {
+  const found: [number, number][] = [];
+  marks.forEach((on, i) => {
+    if (!on) return;
+    const last = found.at(-1);
+    if (last && last[1] === i - 1) last[1] = i;
+    else found.push([i, i]);
+  });
+  return found;
 }
 
 export function LineChart({
@@ -58,13 +81,15 @@ export function LineChart({
   tipLabels,
   format = (v) => String(Math.round(v)),
   includeZero = true,
+  lessSure,
+  summary,
 }: Props) {
   const clipId = useId();
+  const fillId = useId();
   const [ref, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
   /* A phone gets a shorter plot, so the next card starts on the same screen. */
   const height = width < 520 ? Math.min(tallest, 220) : tallest;
-  const padLeft = 40;
   const padRight = 8;
   /* The label row is reserved only when there is a label, so a chart without one has no
      dead band above it. */
@@ -79,6 +104,7 @@ export function LineChart({
   const dataMin = Math.min(...all, reference ? reference.value : Infinity);
   const dataMax = Math.max(...all, reference ? reference.value : -Infinity);
   const { lo, hi, ticks } = niceScale(includeZero ? Math.min(dataMin, 0) : dataMin, dataMax);
+  const padLeft = axisWidth(ticks);
   /* The heavy line is zero wherever zero is on the scale, not the lowest tick: a form
      chart that crosses zero reads from it, not from its floor. */
   const baseline = lo < 0 && hi > 0 ? 0 : lo;
@@ -121,14 +147,26 @@ export function LineChart({
         height={height}
         style={{ display: 'block', touchAction: 'pan-y' }}
         role="img"
-        aria-label={`${series.map((s) => s.name).join(', ')}${yUnit ? ` in ${yUnit}` : ''}`}
+        aria-label={
+          summary ?? `${series.map((s) => s.name).join(', ')}${yUnit ? ` in ${yUnit}` : ''}`
+        }
         onPointerMove={onMove}
         onPointerLeave={() => setHover(null)}
       >
         <defs>
           <clipPath id={clipId}>
-            <rect x={padLeft} y={padTop - 2} width={plotW} height={plotH + 4} />
+            {/* Wide enough for the dot of a point that stands alone at either end. */}
+            <rect x={padLeft - 4} y={padTop - 2} width={plotW + 8} height={plotH + 4} />
           </clipPath>
+          {series.map(
+            (s, k) =>
+              s.lead && (
+                <linearGradient key={s.name} id={`${fillId}-${k}`} x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stopColor={s.colour} stopOpacity="0.2" />
+                  <stop offset="1" stopColor={s.colour} stopOpacity="0" />
+                </linearGradient>
+              ),
+          )}
         </defs>
 
         <YAxis ticks={ticks} baseline={baseline} y={y} left={padLeft} right={width - padRight} />
@@ -188,7 +226,31 @@ export function LineChart({
           );
         })}
 
+        {lessSure &&
+          runs(lessSure).map(([from, to]) => (
+            <rect
+              key={from}
+              x={x(from) - 1}
+              y={padTop + plotH + 4}
+              width={Math.max(3, x(to) - x(from) + 2)}
+              height="3"
+              rx="1.5"
+              fill="var(--chart-1-dim)"
+            />
+          ))}
+
         <g clipPath={`url(#${clipId})`}>
+          {series.map(
+            (s, k) =>
+              s.lead &&
+              includeZero && (
+                <path
+                  key={s.name}
+                  d={areaPath(place(s.values), y(baseline))}
+                  fill={`url(#${fillId}-${k})`}
+                />
+              ),
+          )}
           {series.map((s) => {
             const line = (d: string, stroke: string, part: string) => (
               <path
@@ -197,6 +259,7 @@ export function LineChart({
                 fill="none"
                 stroke={stroke}
                 strokeWidth={s.width ?? 2}
+                strokeDasharray={s.dashed ? '4 4' : undefined}
                 strokeLinejoin="round"
                 strokeLinecap="round"
                 vectorEffect="non-scaling-stroke"
@@ -219,6 +282,12 @@ export function LineChart({
             )),
           )}
         </g>
+
+        {hover == null &&
+          series.map((s) => {
+            const last = s.lead ? place(s.values).filter((p) => p != null).at(-1) : null;
+            return last && <circle key={s.name} cx={last.x} cy={last.y} r="4.5" fill={s.colour} />;
+          })}
 
         {hover != null && (
           <g pointerEvents="none">
@@ -270,7 +339,7 @@ export function LineChart({
           x={hx}
           top={padTop}
           onLeft={hx > padLeft + plotW * 0.62}
-          title={(tipLabels ?? labels)[hover]!}
+          title={`${(tipLabels ?? labels)[hover]!}${lessSure?.[hover] ? ' · less sure' : ''}`}
           rows={[...series].reverse().map((s) => {
             const v = s.values[hover];
             return { name: s.name, colour: s.colour, text: v == null ? DASH : format(v) };
@@ -282,13 +351,26 @@ export function LineChart({
 }
 
 /** A legend for the card header; each swatch is the line it explains. */
-export function LineLegend({ series }: { series: { name: string; colour: string }[] }) {
+export function LineLegend({
+  series,
+}: {
+  series: { name: string; colour: string; dashed?: boolean; title?: string }[];
+}) {
   return (
     <div className="legend">
       {series.map((s) => (
-        <span key={s.name}>
-          <svg width="14" height="12" aria-hidden="true">
-            <rect y="5" width="14" height="2.5" rx="1.25" fill={s.colour} />
+        <span key={s.name} title={s.title}>
+          <svg width="16" height="12" aria-hidden="true">
+            <line
+              x1="1.25"
+              x2="14.75"
+              y1="6"
+              y2="6"
+              stroke={s.colour}
+              strokeWidth="2.5"
+              strokeLinecap={s.dashed ? 'butt' : 'round'}
+              strokeDasharray={s.dashed ? '3.5 2' : undefined}
+            />
           </svg>
           {s.name}
         </span>
@@ -296,3 +378,10 @@ export function LineLegend({ series }: { series: { name: string; colour: string 
     </div>
   );
 }
+
+/** The mark along the foot of a chart, for its legend. */
+export const LESS_SURE = {
+  name: 'Less sure',
+  colour: 'var(--chart-1-dim)',
+  title: 'A ride in the six weeks before was estimated from power, or not measured at all',
+};

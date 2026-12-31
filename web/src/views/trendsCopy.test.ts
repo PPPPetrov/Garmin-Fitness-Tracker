@@ -1,39 +1,60 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { Async } from '../api.js';
-import { emptyText, trendsSubtitle } from './trendsCopy.js';
+import { biggestWeeks, loadSources, onYearBefore } from './trendsCopy';
 
-const loading: Async<{ rows: number[] }> = { state: 'loading' };
-const failed: Async<{ rows: number[] }> = { state: 'error', message: 'It stopped.' };
-const read = (rows: number[]): Async<{ rows: number[] }> => ({ state: 'ready', data: { rows } });
+const total = (hours: number, rides = 20) => ({
+  hours,
+  rides,
+  km: hours * 25,
+  elevation_m: 0,
+  load_points: hours * 40,
+});
 
-describe('emptyText', () => {
-  it('says a list is empty once it has been read', () => {
-    assert.equal(emptyText(read([]), 'No rides imported yet.'), 'No rides imported yet.');
+describe('onYearBefore', () => {
+  it('gives the change as a share, with its direction apart', () => {
+    assert.deepEqual(onYearBefore(total(130), total(100), 'hours'), { value: 30, text: '30%' });
+    assert.deepEqual(onYearBefore(total(70), total(100), 'hours'), { value: -30, text: '30%' });
+    assert.deepEqual(onYearBefore(total(100.2), total(100), 'hours'), { value: 0, text: 'level' });
   });
 
-  it('says nothing about a list that could not be read', () => {
-    /* Years of rides may be behind it, and the rider would take them for gone. */
-    assert.equal(emptyText(failed, 'No rides imported yet.'), null);
-    assert.equal(emptyText(loading, 'No rides imported yet.'), null);
+  it('claims no share of a handful of rides, or of nothing', () => {
+    assert.equal(onYearBefore(total(100), total(3, 4), 'hours'), null);
+    assert.equal(onYearBefore(total(100), total(100), 'elevation_m'), null);
   });
 
-  it('says nothing about a list with something in it', () => {
-    assert.equal(emptyText(read([1]), 'No rides imported yet.'), null);
+  it('does not print a share that has stopped meaning anything', () => {
+    assert.equal(onYearBefore(total(2000), total(100), 'hours')?.text, 'over 10×');
   });
 });
 
-describe('trendsSubtitle', () => {
-  it('names the range the figures are from', () => {
-    assert.equal(trendsSubtitle(read([1]), 'the last year'), 'Training load over the last year.');
+describe('biggestWeeks', () => {
+  it('has the longest first and no empty one', () => {
+    const week = (week_start: string, hours: number) => ({
+      week_start,
+      ...total(hours, hours > 0 ? 3 : 0),
+    });
+    const rows = [week('2026-01-05', 4), week('2026-01-12', 0), week('2026-01-19', 9)];
+    assert.deepEqual(
+      biggestWeeks(rows, 5).map((w) => w.week_start),
+      ['2026-01-19', '2026-01-05'],
+    );
   });
+});
 
-  it('does not call a range empty before it has been read', () => {
-    assert.equal(trendsSubtitle(loading, 'the last year'), 'Training load over the last year.');
-    assert.equal(trendsSubtitle(failed, 'the last year'), 'Your figures could not be loaded.');
-  });
-
-  it('says so when there are no days in it', () => {
-    assert.equal(trendsSubtitle(read([]), 'the last year'), 'No days in this range yet.');
+describe('loadSources', () => {
+  it('splits every ride into one of the three', () => {
+    const type = (n: number, estimated: number, unmeasured: number) => ({
+      activity_type: 'road_biking',
+      n,
+      powered: 0,
+      estimated,
+      unmeasured,
+    });
+    assert.deepEqual(loadSources([type(10, 2, 1), type(5, 0, 5)]), {
+      total: 15,
+      measured: 7,
+      estimated: 2,
+      unmeasured: 6,
+    });
   });
 });

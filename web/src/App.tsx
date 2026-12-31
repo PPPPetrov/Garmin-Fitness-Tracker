@@ -77,9 +77,6 @@ export function App() {
       pause: () => new Promise((resolve) => setTimeout(resolve, SYNC_POLL_MS)),
     }),
   );
-  /* Where Overview puts its headline. It belongs above the search, and the search has to stay
-     mounted across screens or it would lose the caret on the first letter typed. */
-  const [headlineSlot, setHeadlineSlot] = useState<HTMLElement | null>(null);
 
   /* The list of rides keeps its filter, its page and its place while one of them is open. */
   const open = useRef(place);
@@ -224,11 +221,10 @@ export function App() {
     <>
       <Scene />
       <div className="app">
-        <header className={place.screen === 'overview' ? 'top top-hero' : 'top'}>
+        <header className="top">
           {brand}
 
           <div className="top-centre">
-            <div ref={setHeadlineSlot} />
             <label className="search">
               <SearchIcon />
               <input
@@ -274,7 +270,7 @@ export function App() {
 
         <main className="page">
           <DataVersion.Provider value={version}>
-            {place.screen === 'overview' && <Overview headlineSlot={headlineSlot} syncing={syncing} />}
+            {place.screen === 'overview' && <Overview onSync={pressSync} syncing={syncing} />}
             {place.screen === 'trends' && <Trends />}
             {place.screen === 'season' && (
               <Season

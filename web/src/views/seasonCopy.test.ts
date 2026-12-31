@@ -5,8 +5,8 @@ import {
   eddingtonLines,
   recordRows,
   seasonColumns,
+  seasonFact,
   seasonFigures,
-  seasonFinding,
   seasonTitle,
   weekSpan,
 } from './seasonCopy';
@@ -36,98 +36,70 @@ describe('seasonTitle', () => {
   });
 });
 
-describe('seasonFinding', () => {
-  it('says when a season is the biggest of all', () => {
-    assert.equal(seasonFinding(review()), 'Your biggest season yet: 50% more km than 2024.');
+describe('seasonFact', () => {
+  it('says when a season is the biggest of all, and nothing when another was as big', () => {
+    assert.equal(seasonFact(review()), 'Biggest season yet');
+    assert.equal(seasonFact(review({ totals: totals(1500) })), null);
+    const equal = review({ seasons: [year(2025, 3000), year(2024, 2000), year(2023, 3000)] });
+    assert.equal(seasonFact(equal), null);
   });
 
-  it('gives the difference alone when another season was bigger', () => {
-    const smaller = review({ totals: totals(1500) });
-    assert.equal(seasonFinding(smaller), '25% fewer km than 2024.');
+  it('calls no season the biggest while either year has no distance', () => {
+    assert.equal(seasonFact(review({ before: year(2024, 0, 60) })), null);
+    assert.equal(seasonFact(review({ totals: totals(0, 1) })), null);
   });
 
-  it('says a season in progress is held against the same days', () => {
-    const now = review({
-      season: 2026,
-      through: '2026-06-15',
-      totals: totals(900),
-      before: year(2025, 1000),
-    });
-    assert.equal(seasonFinding(now), '10% fewer km than 2025 by this day.');
-  });
-
-  it('drops the day on the last one of the year, when both sides are whole', () => {
-    const last = review({ season: 2025, through: '2025-12-31' });
-    assert.equal(seasonFinding(last), 'Your biggest season yet: 50% more km than 2024.');
-  });
-
-  it('calls a difference that rounds to nothing level', () => {
-    const level = review({ totals: totals(2005), before: year(2024, 2000) });
-    assert.equal(seasonFinding(level), 'Level with 2024 in km.');
-  });
-
-  it('claims nothing for a season with no other to be held against', () => {
+  it('says why a season is held against nothing', () => {
     assert.equal(
-      seasonFinding(review({ season: 2023, before: null, since: '2023-09-03' })),
-      'Your first season on record, from 3 Sep.',
+      seasonFact(review({ season: 2023, before: null, since: '2023-09-03' })),
+      'First on record, from 3 Sep',
     );
     assert.equal(
-      seasonFinding(review({ season: 2025, before: null, since: '2024-09-03' })),
-      'No whole season before it to compare with.',
+      seasonFact(review({ season: 2025, before: null, since: '2024-09-03' })),
+      'No whole season before it',
     );
     assert.equal(
-      seasonFinding(
+      seasonFact(
         review({ season: 2025, before: null, seasons: [year(2025, 3000), year(2023, 1000)] }),
       ),
-      'No rides in 2024 to compare it with.',
+      'No rides in 2024',
     );
   });
 
   it('says when the year before had only started later', () => {
     const early = review({ season: 2026, through: '2026-03-01', before: null });
-    assert.equal(seasonFinding(early), 'No rides in 2025 by this day to compare it with.');
+    assert.equal(seasonFact(early), 'No rides in 2025 by this day');
     /* A history from January is a whole season, only not one with a ride this early in it. */
-    assert.equal(
-      seasonFinding({ ...early, since: '2025-01-20' }),
-      'No rides in 2025 by this day to compare it with.',
-    );
-  });
-
-  it('counts rides when either year has no distance', () => {
-    const outdoors = review({ totals: totals(500, 80), before: year(2024, 0, 60) });
-    assert.equal(seasonFinding(outdoors), '80 rides, against 60 in 2024.');
-    const indoors = review({ totals: totals(0, 1), before: year(2024, 500, 60) });
-    assert.equal(seasonFinding(indoors), '1 ride, against 60 in 2024.');
-  });
-
-  it('is not the biggest beside one just as big', () => {
-    const equal = review({ seasons: [year(2025, 3000), year(2024, 2000), year(2023, 3000)] });
-    assert.equal(seasonFinding(equal), '50% more km than 2024.');
+    assert.equal(seasonFact({ ...early, since: '2025-01-20' }), 'No rides in 2025 by this day');
   });
 
   it('says how far the whole history goes', () => {
-    assert.equal(
-      seasonFinding(review({ season: null, before: null, totals: totals(6900, 1234) })),
-      '1,234 rides since 5 Jan 2023.',
-    );
-    assert.equal(
-      seasonFinding(review({ season: null, before: null, totals: totals(30, 1) })),
-      '1 ride since 5 Jan 2023.',
-    );
+    assert.equal(seasonFact(review({ season: null, before: null })), 'Since 5 Jan 2023');
   });
 });
 
 describe('seasonFigures', () => {
-  it('puts the year before under each figure', () => {
+  it('holds each figure against the year before', () => {
     assert.deepEqual(
       seasonFigures(review()).map((f) => [f.title, f.figure, f.unit, f.before]),
       [
-        ['Distance', '3,000', 'km', '2,000 in 2024'],
-        ['Time', '200', 'h', '200 in 2024'],
-        ['Climb', '30,000', 'm', '30,000 in 2024'],
-        ['Rides', '100', null, '100 in 2024'],
+        ['Distance', '3,000', 'km', { change: 1000, text: '50%', on: 'on 2024' }],
+        ['Time', '200', 'h', { change: 0, text: 'level', on: 'with 2024' }],
+        ['Climb', '30,000', 'm', { change: 0, text: 'level', on: 'with 2024' }],
+        ['Rides', '100', null, { change: 0, text: 'level', on: 'with 2024' }],
       ],
     );
+  });
+
+  it('says a season in progress is held against the same days, but not on its last one', () => {
+    const now = { season: 2026, totals: totals(900), before: year(2025, 1000) };
+    const distance = (through: string) => seasonFigures(review({ ...now, through }))[0]?.before;
+    assert.deepEqual(distance('2026-06-15'), {
+      change: -100,
+      text: '10%',
+      on: 'on 2025 by this day',
+    });
+    assert.equal(distance('2026-12-31')?.on, 'on 2025');
   });
 
   it('leaves out what was not measured, and the comparison there is none for', () => {
@@ -141,8 +113,8 @@ describe('seasonFigures', () => {
   it('holds nothing against a year that never measured it', () => {
     const before = { ...year(2024, 0), elevation_m: 0 };
     assert.deepEqual(
-      seasonFigures(review({ before })).map((f) => f.before),
-      [null, '200 in 2024', null, '100 in 2024'],
+      seasonFigures(review({ before })).map((f) => f.before?.on),
+      [undefined, 'with 2024', undefined, 'with 2024'],
     );
   });
 
@@ -152,7 +124,9 @@ describe('seasonFigures', () => {
       before: { ...year(2024, 20, 1), hours: 9.6 },
     });
     const time = seasonFigures(early).find((f) => f.title === 'Time')!;
-    assert.deepEqual([time.figure, time.before], ['0.4', '9.6 in 2024']);
+    /* And no percentage of a single ride. */
+    assert.equal(time.figure, '0.4');
+    assert.deepEqual(time.before, { change: 0, text: '9.6', on: 'in 2024' });
   });
 });
 
@@ -165,6 +139,7 @@ describe('seasonColumns', () => {
     assert.equal(labels.length, 12);
     assert.deepEqual(values, Array(12).fill(10));
     assert.deepEqual(behind, { name: '2024', values: Array(12).fill(5) });
+    assert.equal(seasonColumns(review()).current, undefined);
   });
 
   it('draws no column for a month still to come', () => {
@@ -260,15 +235,15 @@ describe('recordRows', () => {
 describe('eddingtonLines', () => {
   it('says what the number means and what the next one takes', () => {
     assert.deepEqual(eddingtonLines({ number: 40, was: 30, next: { km: 41, days: 3 } }, 2026), {
-      meaning: '40 days of at least 40 km, up from 30 when 2026 began',
-      next: '3 more days of 41 km or more make it 41',
+      meaning: '40 days of 40 km or more · 30 when 2026 began',
+      next: '3 more days of 41 km to reach 41',
       done: 38 / 41,
     });
   });
 
   it('says a season left it where it was', () => {
     assert.deepEqual(eddingtonLines({ number: 30, was: 30, next: null }, 2024), {
-      meaning: '30 days of at least 30 km, the same as when 2024 began',
+      meaning: '30 days of 30 km or more · 30 when 2024 began',
       next: null,
       done: null,
     });
@@ -276,8 +251,8 @@ describe('eddingtonLines', () => {
 
   it('keeps to the number without a season before, and counts one day as one', () => {
     assert.deepEqual(eddingtonLines({ number: 1, was: null, next: { km: 2, days: 1 } }, null), {
-      meaning: '1 day of at least 1 km',
-      next: '1 more day of 2 km or more makes it 2',
+      meaning: '1 day of 1 km or more',
+      next: '1 more day of 2 km to reach 2',
       done: 0.5,
     });
   });
