@@ -24,7 +24,7 @@ import { config } from './config.js';
 import { activityFilter } from './db/activityFilter.js';
 import { db } from './db/index.js';
 import { exportRoutes } from './routes/export.js';
-import { ownNamesOnly } from './routes/ownNames.js';
+import { ownNamesOnly, ownWritesOnly } from './routes/ownNames.js';
 import { planningRoutes } from './routes/planning.js';
 import { syncRoutes } from './routes/sync.js';
 import { createSyncRunner } from './sync/runner.js';
@@ -32,7 +32,7 @@ import { createSyncRunner } from './sync/runner.js';
 const app = new Hono();
 
 // First, so that a refused request runs nothing at all, not even the refresh below.
-app.use('/api/*', ownNamesOnly);
+app.use('/api/*', ownNamesOnly, ownWritesOnly);
 
 // Before any screen reads the model: a server left running overnight, or a history not synced
 // for weeks, would otherwise answer with the last computed day as if it were today.
@@ -202,8 +202,8 @@ app.get('/api/types', (c) => {
 });
 
 // Loopback only: the API has no authentication, and POST /api/sync spends the Garmin key.
-// Without a hostname, Node listens on every interface and the LAN can reach it. A web page
-// that points its own name here gets past that, and ownNamesOnly above stops it.
+// Without a hostname, Node listens on every interface and the LAN can reach it. A web page open
+// on this computer gets past that, and the two checks at the top stop it.
 serve({ fetch: app.fetch, port: config.apiPort, hostname: '127.0.0.1' }, (info) => {
   process.stdout.write(`API listening on http://127.0.0.1:${info.port}\n`);
 });

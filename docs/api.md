@@ -11,6 +11,10 @@ than `localhost`, `127.0.0.1` or `[::1]` gets 403 and runs nothing, so that no w
 own name at this computer and read the rides, change the plan or start a sync. The port does not
 matter, and the Vite proxy passes on the name the browser used.
 
+**Only this computer's own pages change anything.** A request other than `GET` or `HEAD` whose
+`Origin` is not one of those names, on any port, gets 403 and runs nothing, so that a page of another
+site cannot start a sync. A request with no `Origin`, such as one from `curl`, is let in.
+
 Dates are `YYYY-MM-DD` strings in Garmin's own local calendar (`local_date`). Timestamps are
 ISO 8601 instants. A field that is `null` means the sensor or the value was absent — never
 zero.
