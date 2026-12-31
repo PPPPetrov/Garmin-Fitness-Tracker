@@ -379,8 +379,7 @@ function Vo2maxCaption({ change }: { change: Vo2maxReading['change'] }) {
   if (change == null) return <>Nothing earlier to compare</>;
   return (
     <>
-      <Delta value={change.value} text={change.text} tone={change.value < 0 ? 'bad' : 'good'} />{' '}
-      {change.value === 0 ? 'with' : 'on'} {change.on}
+      <Delta value={change.value} text={change.text} tone={change.tone} /> {change.on}
     </>
   );
 }

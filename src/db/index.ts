@@ -15,8 +15,14 @@ let instance: Database.Database | null = null;
 export function openDatabase(path: string): Database.Database {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const database = new Database(path);
-  database.exec(readFileSync(join(here, 'schema.sql'), 'utf8'));
-  migrate(database);
+  try {
+    database.exec(readFileSync(join(here, 'schema.sql'), 'utf8'));
+    /* In one piece: a column added but not filled would never be filled by the next opening. */
+    database.transaction(migrate)(database);
+  } catch (error) {
+    database.close();
+    throw error;
+  }
   return database;
 }
 
@@ -88,7 +94,7 @@ export function promoteFields(database: Database.Database, activityId: number | 
     .prepare(
       `UPDATE activity SET ${columns}
          FROM activity_raw AS raw
-        WHERE raw.activity_id = activity.activity_id AND raw.list_json IS NOT NULL
+        WHERE raw.activity_id = activity.activity_id AND json_valid(raw.list_json)
           AND (@id IS NULL OR activity.activity_id = @id)`,
     )
     .run({ id: activityId }).changes;

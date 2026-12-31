@@ -1313,9 +1313,8 @@ code {
   display: block;
 }
 
-/* A figure with a small line at its side, where the card has the room for one. */
+/* A figure with a small line at its side, in the room a card has left there. */
 .figure-line {
-  container-type: inline-size;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -1329,12 +1328,6 @@ code {
 .figure-line .mini {
   flex: 0 1 116px;
   min-width: 0;
-}
-
-@container (max-width: 219px) {
-  .figure-line .mini {
-    display: none;
-  }
 }
 
 .mini-bars {
@@ -1865,6 +1858,13 @@ code {
   }
 }
 
+/* Narrower than this, four in a row cut their titles short. */
+@media (max-width: 1200px) {
+  .grid-1-1-1-1 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* ---------------- tablet and phone: the rail becomes a bar at the foot ---------------- */
 
 @media (max-width: 900px) {
@@ -1951,10 +1951,6 @@ code {
   .grid-1-2,
   .grid-1-1 {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .grid-1-1-1-1 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   /* Two to a row, and an odd last one takes the row it is alone in. */

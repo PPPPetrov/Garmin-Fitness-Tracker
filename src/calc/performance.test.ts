@@ -330,6 +330,11 @@ describe('vo2maxMonths', () => {
     ]);
   });
 
+  it('puts the months in order whatever order the rides come in', () => {
+    const months = vo2maxMonths([...values('2026-05', 41, 41, 41), ...values('2026-04', 40, 40, 40)]);
+    assert.deepEqual(months.map((m) => m.month), ['2026-04', '2026-05']);
+  });
+
   it('is empty while no month has 3 values', () => {
     assert.deepEqual(vo2maxMonths([]), []);
     assert.deepEqual(vo2maxMonths(values('2026-04', 40, 41)), []);

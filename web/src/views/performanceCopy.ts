@@ -33,7 +33,7 @@ export interface Vo2maxReading {
   figure: string;
   /** Always with its year: after a winter without values it is not a recent month. */
   month: string;
-  change: { value: number; text: string; on: string } | null;
+  change: { value: number; text: string; tone: 'good' | 'bad' | 'even'; on: string } | null;
   /** The line in words. */
   label: string;
 }
@@ -51,6 +51,7 @@ export function vo2maxReading(months: readonly Vo2maxMonth[]): Vo2maxReading | n
   const before = known.at(-2);
   const value = before == null ? 0 : latest.median - before.median;
   const sameYear = before?.month.slice(0, 4) === latest.month.slice(0, 4);
+  const against = before == null ? '' : sameYear ? name(before.month).split(' ')[0]! : name(before.month);
   return {
     figure: print(latest.median),
     month: name(latest.month),
@@ -60,7 +61,8 @@ export function vo2maxReading(months: readonly Vo2maxMonth[]): Vo2maxReading | n
         : {
             value,
             text: value === 0 ? 'level' : print(Math.abs(value)),
-            on: sameYear ? name(before.month).split(' ')[0]! : name(before.month),
+            tone: value > 0 ? 'good' : value < 0 ? 'bad' : 'even',
+            on: `${value === 0 ? 'with' : 'on'} ${against}`,
           },
     label: `VO2 max by month: ${known.map((m) => `${name(m.month)} ${print(m.median)}`).join(', ')}`,
   };

@@ -348,8 +348,8 @@ export interface Vo2maxMonth {
 
 /**
  * Garmin's VO2 max by month, from the first month that holds enough of its values to the last,
- * the months between included. Its figure moves on most rides that have one, so one ride is not
- * a month. The month in progress counts as soon as it holds enough: a median is a level, and a
+ * the months between included. Its figure often moves from one ride to the next, so one ride is
+ * not a month. The month in progress counts as soon as it holds enough: a median is a level, and a
  * part of a month does not make it smaller.
  */
 export function vo2maxMonths(rides: readonly { date: string; value: number }[]): Vo2maxMonth[] {

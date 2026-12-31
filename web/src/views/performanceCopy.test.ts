@@ -65,13 +65,14 @@ describe('vo2maxReading', () => {
     assert.deepEqual(vo2maxReading([month('2026-04', 40), month('2026-05', 42)]), {
       figure: '42',
       month: 'May 2026',
-      change: { value: 2, text: '2', on: 'Apr' },
+      change: { value: 2, text: '2', tone: 'good', on: 'on Apr' },
       label: 'VO2 max by month: Apr 2026 40, May 2026 42',
     });
     assert.deepEqual(vo2maxReading([month('2026-04', 42), month('2026-05', 40)])!.change, {
       value: -2,
       text: '2',
-      on: 'Apr',
+      tone: 'bad',
+      on: 'on Apr',
     });
   });
 
@@ -79,7 +80,8 @@ describe('vo2maxReading', () => {
     assert.deepEqual(vo2maxReading([month('2026-04', 40), month('2026-05', 40)])!.change, {
       value: 0,
       text: 'level',
-      on: 'Apr',
+      tone: 'even',
+      on: 'with Apr',
     });
   });
 
@@ -97,7 +99,7 @@ describe('vo2maxReading', () => {
       month('2027-02', 41),
     ])!;
     assert.equal(reading.month, 'Feb 2027');
-    assert.deepEqual(reading.change, { value: -1, text: '1', on: 'Oct 2026' });
+    assert.deepEqual(reading.change, { value: -1, text: '1', tone: 'bad', on: 'on Oct 2026' });
     assert.equal(reading.label, 'VO2 max by month: Oct 2026 42, Feb 2027 41');
   });
 

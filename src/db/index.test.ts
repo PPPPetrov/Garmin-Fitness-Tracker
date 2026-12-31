@@ -70,6 +70,17 @@ describe('promoteFields', () => {
 
     assert.deepEqual(vo2max(database), [40, null]);
   });
+
+  it('passes over a payload that is not JSON, which would stop the database from opening', () => {
+    const database = openDatabase(':memory:');
+    addRide(database, 1, { vO2MaxValue: 40 });
+    addRide(database, 2, { vO2MaxValue: 41 });
+    database.exec(`UPDATE activity_raw SET list_json = '{"cut' WHERE activity_id = 1`);
+
+    promoteFields(database);
+
+    assert.deepEqual(vo2max(database), [null, 41]);
+  });
 });
 
 describe('openDatabase', () => {
@@ -104,6 +115,26 @@ describe('openDatabase', () => {
       database.close();
     } finally {
       rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it('fills the column on the next opening when the first one was cut off', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'garmin-db-'));
+    try {
+      const path = join(folder, 'old.db');
+      const old = openDatabase(path);
+      addRide(old, 1, { vO2MaxValue: 40 });
+      old.exec('ALTER TABLE activity DROP COLUMN vo2max');
+      old.exec(`CREATE TRIGGER cut BEFORE UPDATE ON activity BEGIN SELECT RAISE(ABORT, 'cut off'); END`);
+      assert.throws(() => openDatabase(path), /cut off/);
+      old.exec('DROP TRIGGER cut');
+      old.close();
+
+      const database = openDatabase(path);
+      assert.deepEqual(vo2max(database), [40]);
+      database.close();
+    } finally {
+      rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
     }
   });
 });

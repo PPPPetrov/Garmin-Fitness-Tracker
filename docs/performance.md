@@ -160,11 +160,11 @@ Garmin's own estimate, in ml/kg/min, which it sends with some rides in the activ
 work one out: that would need the rider's weight, which is not in the data.
 
 **Which rides have one.** Only road rides with both power and heart rate have carried it so far, and
-none before 22 July 2026. A winter on the trainer without a strap adds no value, so the card stays on
+none before the summer of 2026. A winter on the trainer without a strap adds no value, so the card stays on
 the last month that has one and names it.
 
-**By month, as a median.** The figure is a whole number that moves up or down on most rides that have
-one, so a single ride says little. A month needs 3, as for efficiency. A median of an even count can
+**By month, as a median.** The figure is a whole number that often moves from one ride to the next, so
+a single ride says little. A month needs 3, as for efficiency. A median of an even count can
 fall halfway between two whole numbers, and is shown with its decimal.
 
 **The month in progress counts** as soon as it has 3 values, unlike in efficiency by month. The card
