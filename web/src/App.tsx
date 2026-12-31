@@ -81,27 +81,24 @@ export function App() {
     const onHashChange = () => {
       const from = open.current;
       const to = placeOf(window.location.hash);
-      const y = scrollAfter(from, to, listScroll.current);
-      /* A ride opened from another screen has no place in the list to go back to. */
-      if (to.screen !== 'ride') listScroll.current = y;
-      arriveAt.current = y;
+      if (to.screen === 'ride' && from.screen !== 'ride') {
+        listScroll.current = from.screen === 'activities' ? window.scrollY : 0;
+      }
+      arriveAt.current = scrollAfter(from, to, listScroll.current);
       open.current = to;
       setPlace(to);
     };
-    /* Noted as it moves, not on leaving: on the browser's back and forward the address changes
-       first, then the browser scrolls the page itself, and only then does this hear of it. So a
-       scroll counts only while the list is both what is shown and what the address says. */
-    const onScroll = () => {
-      const shown = open.current.screen === 'activities';
-      if (shown && placeOf(window.location.hash).screen === 'activities') {
-        listScroll.current = window.scrollY;
-      }
+    /* On back and forward the browser would scroll the page too, before this hears of the change
+       and again after it. Handed back on leaving, so that a reload still opens where it was. */
+    window.history.scrollRestoration = 'manual';
+    const onPageHide = () => {
+      window.history.scrollRestoration = 'auto';
     };
     window.addEventListener('hashchange', onHashChange);
-    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('pagehide', onPageHide);
     return () => {
       window.removeEventListener('hashchange', onHashChange);
-      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('pagehide', onPageHide);
     };
   }, []);
 
@@ -141,10 +138,11 @@ export function App() {
   /** The search finds rides, so it always answers on the Activities screen. */
   function searchRides(term: string) {
     setSearch(term);
-    if (place.screen === 'activities' || term.trim() === '') return;
-    /* Typed while a ride is open, it asks for other rides: their list starts at its top. */
+    if (place.screen === 'activities') return;
+    /* Changed while a ride is open, even to nothing, it asks for other rides than the list had:
+       theirs starts at its top. */
     listScroll.current = 0;
-    window.location.hash = 'activities';
+    if (term.trim() !== '') window.location.hash = 'activities';
   }
 
   /* A ride is part of the list it was opened from, so the rail keeps that one marked. */
