@@ -61,7 +61,8 @@ export function freshness(
 
 /**
  * The one fact on Overview that most needs attention. Whatever makes the figures wrong outranks
- * the figures: first a missing sync, then rides the load model cannot measure.
+ * the figures: first a missing sync, then rides the load model cannot measure. A load estimated
+ * from power is neither: it is every ride on the trainer, and it is marked where it is shown.
  */
 export function overviewHeadline({
   fitness,
@@ -78,8 +79,8 @@ export function overviewHeadline({
   form: number | null;
   band: FormBand | null;
   syncedOn: string | null;
-  /** Rides within the fitness window: how many have no usable load, and how many a guessed one. */
-  recent: { rides: number; unmeasured: number; estimated: number };
+  /** Rides within the fitness window, and how many of them have no usable load at all. */
+  recent: { rides: number; unmeasured: number };
   today: string;
 }): { title: string; detail: string } {
   if (fitness == null) {
@@ -96,7 +97,7 @@ export function overviewHeadline({
   if (unmeasured) {
     return {
       title: `${unmeasured} not measured`,
-      detail: `They have no heart rate, so fitness ${num(fitness)} and form ${signed(form ?? 0)} leave out most of their work.`,
+      detail: `They have neither heart rate nor power, so fitness ${num(fitness)} and form ${signed(form ?? 0)} leave out most of their work.`,
     };
   }
 
@@ -106,12 +107,9 @@ export function overviewHeadline({
       : change === 0
         ? ', level with last year'
         : `, ${change > 0 ? 'up' : 'down'} ${num(Math.abs(change))} on last year`;
-  const estimated = mostOf(recent.estimated, recent.rides);
   return {
     title: `Fitness ${num(fitness)}${against}`,
-    detail:
-      `Form ${signed(form ?? 0)}${band ? ` sits in your ${BAND_NAME[band]}` : ''}.` +
-      (estimated ? ` ${estimated} estimated from power.` : ''),
+    detail: `Form ${signed(form ?? 0)}${band ? ` sits in your ${BAND_NAME[band]}` : ''}.`,
   };
 }
 

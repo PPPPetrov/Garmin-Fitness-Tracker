@@ -41,9 +41,15 @@ trend; the steady-only rule cannot.
 is left blank rather than drawn from one or two. The month in progress is not in the series;
 its median so far is reported separately.
 
-**The headline.** The median of every qualifying ride in the last three complete months,
-against the median of the three months before. Each side needs at least 5 rides, or there is
-no headline.
+**The headline.** The median of every qualifying ride in the latest three complete months that
+hold at least 5, against the latest three before those that hold at least 5. The months are named
+beside the figure, because they are not always the last three.
+
+They are not after a winter on the trainer, which is ridden without a strap and adds nothing here.
+With fixed spans the figure would go blank on 1 January 2027, when October to December hold 4
+rides, and stay blank until the spring had been followed by a second span to compare it with. So
+the last figure stands until there is a newer one, and the spring is held against the autumn. A
+figure that is not from the last three months is never the finding at the top of the screen.
 
 **What it cannot see.** Heat raises heart rate for the same power, so a hot month reads lower.
 The rise from April–June to July–September 2026 happened through the summer, against that pull.
@@ -55,8 +61,10 @@ The rise from April–June to July–September 2026 happened through the summer,
 - A month with 3 rides has a median; a month with 2 is blank.
 - Empty months between rides are in the series as blanks.
 - The month in progress is not in the series, but is reported on its own.
-- The headline compares complete months only, and is absent when either side has fewer than
-  5 rides.
+- The headline compares complete months only, is absent until three of them hold 5 rides, and has no
+  change until an earlier three do.
+- Through a winter without heart rate the last figure stays, marked as not current, and the spring
+  is compared with the last months that had enough.
 - In January the last three complete months are October to December of the year before.
 - No rides at all gives an empty series and no headline, not an error.
 
@@ -132,7 +140,7 @@ unknown factor. Ramp rate is read the way form is, as a rank in this rider's own
 - **lastInBand**: the last day before the current spell that was in the same fifth. The current
   spell is skipped first, or the answer would always be yesterday.
 - **estimated**: copied from that day's `is_estimated`, so a week resting on a ride Garmin did not measure
-  is marked as less sure.
+  is known to be less sure. The screen says so once, in "What these rest on", not beside the figure.
 
 The ranking arithmetic is shared with form in [`src/calc/rank.ts`](../src/calc/rank.ts).
 

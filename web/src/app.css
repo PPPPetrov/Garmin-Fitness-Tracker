@@ -42,7 +42,8 @@
   --chart-2-dim: #66665c;
   --grid: rgba(255, 255, 255, 0.075);
 
-  /* Load per day and heart-rate zones: ordered, so each is one ramp, dark for little. */
+  /* Load per day and time in zone: ordered, so each is one ramp, dark for little. The last
+     two zones exist only by power. */
   --heat-1: #4d3522;
   --heat-2: #8a4f27;
   --heat-3: #c96d2e;
@@ -52,6 +53,8 @@
   --zone-3: #ffb02e;
   --zone-4: #ff8a3d;
   --zone-5: #ff5f38;
+  --zone-6: #f03d4e;
+  --zone-7: #d4376f;
 
   --positive: #a9d574;
   --negative: #ff8a94;
@@ -1144,6 +1147,11 @@ code {
   gap: 18px;
 }
 
+/* Seven rows in little more than the height of five. */
+.bars-tight {
+  gap: 10px;
+}
+
 .bar-row-head {
   display: flex;
   align-items: baseline;
@@ -1218,6 +1226,10 @@ code {
 
 .mini-bars .now i {
   background: var(--accent);
+}
+
+.zone-kinds {
+  margin-bottom: 18px;
 }
 
 .zone-columns {

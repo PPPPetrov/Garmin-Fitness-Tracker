@@ -173,7 +173,8 @@ so the first and last weeks of a range may be partial.
 
 ## `GET /api/zones`
 
-Seconds in each heart-rate zone over a span, with the span of equal length before it.
+Seconds in each heart-rate zone and in each power zone over a span, each with the span of equal
+length before it.
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
@@ -182,21 +183,33 @@ Seconds in each heart-rate zone over a span, with the span of equal length befor
 
 ```json
 {
-  "period":   { "from": "2026-07-24", "to": "2026-10-22",
-                "seconds": [64800, 132120, 131760, 52560, 14400], "zoneSeconds": 395640,
-                "rides": 46, "ridesTotal": 50, "coverage": 0.91 },
-  "previous": { "from": "2026-04-24", "to": "2026-07-23", "...": "..." }
+  "heartRate": {
+    "period":   { "from": "2026-10-02", "to": "2026-12-31",
+                  "seconds": [7444, 22508, 25586, 10737, 5078], "zoneSeconds": 71353,
+                  "rides": 7, "ridesTotal": 58, "coverage": 0.94 },
+    "previous": { "from": "2026-07-03", "to": "2026-10-01", "...": "..." }
+  },
+  "power": {
+    "period":   { "seconds": [67261, 66410, 28665, 7079, 2450, 1090, 70],
+                  "rides": 55, "ridesTotal": 58, "...": "..." },
+    "previous": { "...": "..." }
+  }
 }
 ```
 
 | Field | Meaning |
 | --- | --- |
-| `seconds` | Five buckets, in seconds, summed over the rides that carried **all five**. |
+| `seconds` | Five buckets by heart rate, seven by power, in seconds, summed over the rides that carried **all of them**. |
 | `rides` / `ridesTotal` | Rides that carried zones, and rides in the span. |
-| `coverage` | `zoneSeconds` over the duration of **the rides that carried zones** — about 0.9 recently and 0.8 across the whole history, because paused and strapless time falls into no bucket. `null` when nothing carried them. |
+| `coverage` | `zoneSeconds` over the duration of **the rides that carried zones** — about 0.9 recently and 0.8 across the whole history, because paused time and lost signal fall into no bucket. `null` when nothing carried them. |
 
 A ride with a partial set of buckets is dropped rather than having its gaps read as zero, for
-the same reason the load model flags a strapless ride instead of averaging it in.
+the same reason the load model flags a strapless ride instead of averaging it in. So is a ride
+whose buckets are **all zero**: that is how Garmin sends a virtual ride without a strap.
+
+The two kinds are never added together. The mountain bike has no power meter and the trainer is
+ridden without a strap, so it takes both to cover the riding, but their zones are cut at different
+places. Overview shows whichever recorded more time in its 90 days; Trends has a switch.
 
 `previous` exists so the two can be compared, but **only the shares are comparable** — zone
 coverage differs between spans, so the absolute seconds behind them are not the same quantity.
@@ -276,7 +289,7 @@ each request; nothing is stored. The maths is in [`performance.md`](performance.
     "months": [ { "month": "2026-09", "median": 1.29, "rides": 13 } ],
     "thisMonth": { "month": "2026-10", "median": 1.301, "rides": 3 },
     "recent": 1.286, "before": 1.194, "change": 0.076,
-    "recentSpan": ["2026-07", "2026-09"], "beforeSpan": ["2026-04", "2026-06"],
+    "recentSpan": ["2026-07", "2026-09"], "beforeSpan": ["2026-04", "2026-06"], "current": true,
     "rides": 84
   },
   "criticalPower": {
@@ -298,8 +311,10 @@ each request; nothing is stored. The maths is in [`performance.md`](performance.
 - `efficiency.months` holds complete months only, from the first qualifying ride, with empty
   months present. `median` is `null` for a month with fewer than 3 rides. The month in
   progress is `thisMonth`, never part of `months`.
-- `recent`, `before` and `change` are `null` unless both three-month spans hold at least 5
-  rides. `change` is a fraction: 0.076 is +7.6%.
+- `recent` covers the latest three complete months with at least 5 rides, and `before` the latest
+  three before those with at least 5; either is `null` when there are none, and `change` with it.
+  `recentSpan` and `beforeSpan` say which months they are. `current` is `false` when `recent` is
+  older than the last three complete months. `change` is a fraction: 0.076 is +7.6%.
 - `criticalPower.months` runs from the first month with a parsed power curve to the month in
   progress, whose window ends today. `cp` and `wPrimeJ` are `null` when the window holds fewer
   than three of the four durations, or the fit gives no positive W′. `garminFtp` is the FTP in

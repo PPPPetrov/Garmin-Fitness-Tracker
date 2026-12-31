@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { efficiencyEmptyText, noEstimateReason, noFindingText } from './performanceCopy.js';
+import { efficiencyEmptyText, noEstimateReason, noFindingText, spanLabel } from './performanceCopy.js';
 
 describe('noEstimateReason', () => {
   it('says there was no powered ride only when there was none', () => {
@@ -9,6 +9,17 @@ describe('noEstimateReason', () => {
 
   it('says the efforts were too few to fit when rides exist but the fit does not', () => {
     assert.equal(noEstimateReason(3), 'Not enough hard efforts in the last 90 days to fit');
+  });
+});
+
+describe('spanLabel', () => {
+  it('names the months alone within this year', () => {
+    assert.equal(spanLabel(['2026-09', '2026-11'], 2026), 'Sep–Nov');
+  });
+
+  it('gives the year once the months are not of this one', () => {
+    assert.equal(spanLabel(['2026-09', '2026-11'], 2027), 'Sep–Nov 2026');
+    assert.equal(spanLabel(['2026-11', '2027-01'], 2027), 'Nov 2026–Jan 2027');
   });
 });
 

@@ -12,6 +12,14 @@ export function noEstimateReason(ridesInWindow: number): string {
     : 'No powered ride in the last 90 days';
 }
 
+/** A span of months: "Sep–Nov", with the year once it is not the current one. */
+export function spanLabel([from, to]: [string, string], thisYear: number): string {
+  const name = (month: string) => monthYear(`${month}-01`, true);
+  const [first, last] = [name(from).split(' '), name(to).split(' ')];
+  if (first[1] !== last[1]) return `${name(from)}–${name(to)}`;
+  return `${first[0]}–${Number(last[1]) === thisYear ? last[0] : name(to)}`;
+}
+
 /** Why the efficiency chart is empty: no rides at all, or only the month in progress so far. */
 export function efficiencyEmptyText(thisMonth: EfficiencyMonth): string {
   if (thisMonth.rides === 0) return 'No road ride with power and heart rate yet.';

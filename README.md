@@ -47,11 +47,11 @@ measurement. It says how long the projection stays less sure, given the rides wi
 load in the last 42 days. It is not a forecast and no scenario is suggested. The maths is in
 [`docs/planning.md`](docs/planning.md).
 
-**Breaks the riding down by heart-rate zone**, which is the only intensity measure here that
-reaches the mountain biking, where there is no power meter. Garmin reports five buckets per ride
-in the activity list; they sit on 264 of 423 rides and on none before 2024. The figures are
-shares of recorded time rather than of the ride, because paused and strapless time falls into no
-bucket, and a ride carrying a partial set is dropped rather than having its gaps read as zero.
+**Breaks the riding down by zone**, by heart rate and by power. It takes both: the mountain bike has
+no power meter, and the trainer is ridden without a heart-rate strap. Garmin reports the buckets per
+ride in the activity list, by heart rate on 262 of 471 rides and by power on 144. The figures are
+shares of recorded time rather than of the ride, because paused time falls into no bucket, and a
+ride carrying a partial set, or nothing but zeros, is dropped rather than read as time in a zone.
 
 **Tells you where it cannot see.** Two kinds of ride carry a training load the model cannot
 trust: one Garmin gave no load at all, and one recorded without a heart-rate strap, where
@@ -147,7 +147,7 @@ npm run typecheck
 ```
 
 The test suite covers the parts that are easy to get quietly wrong: the load model, where today's
-form sits, the heart-rate zone totals, FIT handling, and the planning projection. What each one
+form sits, the zone totals, FIT handling, and the planning projection. What each one
 pins down is described in
 [`docs/load-model.md`](docs/load-model.md#what-the-tests-pin-down),
 [`docs/load-model.md`](docs/load-model.md#what-the-form-tests-pin-down),

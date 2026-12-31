@@ -109,12 +109,7 @@ export interface ActivityListItem {
   avgPower: number | null;
   normPower: number | null;
   calories: number | null;
-  /** Seconds in each heart-rate zone. Absent on rides recorded without a strap. */
-  hrTimeInZone_1: number | null;
-  hrTimeInZone_2: number | null;
-  hrTimeInZone_3: number | null;
-  hrTimeInZone_4: number | null;
-  hrTimeInZone_5: number | null;
+  /* The time in zone is in here too. It is read from the stored payload: see promoteZones. */
 }
 
 export interface ActivitySummary {

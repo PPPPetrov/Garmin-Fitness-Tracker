@@ -5,8 +5,9 @@ import {
   type RideType,
   type Season,
   type Week,
+  type ZoneKind,
   type ZoneReading,
-  type ZoneTotals,
+  type ZonesData,
 } from '../api';
 import { LineChart, LineLegend } from '../charts/Line';
 import {
@@ -21,6 +22,7 @@ import {
   typeName,
 } from '../format';
 import { Card } from '../ui';
+import { hardShare, mainZones, ZONES } from './zonesCopy';
 
 const RANGES = [
   { id: '12w', label: '12 weeks', phrase: 'the last 12 weeks', days: 84 },
@@ -32,6 +34,9 @@ const RANGES = [
    empty space under the chart. */
 const FORM_PLOT_HEIGHT = 480;
 
+/* As tall as the seven power zones beside it, for the same reason. */
+const LOAD_PLOT_HEIGHT = 390;
+
 /** The screen's question: how has the load moved over this period? */
 export function Trends() {
   const [range, setRange] = useState<(typeof RANGES)[number]>(RANGES[1]);
@@ -41,7 +46,11 @@ export function Trends() {
   const weeks = useApi<{ rows: Week[] }>(`/api/weeks?from=${from}`, [range.id]);
   const types = useApi<{ rows: RideType[] }>('/api/types');
   const seasons = useApi<{ rows: Season[] }>('/api/seasons');
-  const zones = useApi<ZoneReading>(`/api/zones?from=${from}`, [range.id]);
+  const zones = useApi<ZonesData>(`/api/zones?from=${from}`, [range.id]);
+  /* Until one is chosen, the kind that saw more of the riding in this range. */
+  const [chosenZones, setChosenZones] = useState<ZoneKind | null>(null);
+  const zoneKind = chosenZones ?? (zones.state === 'ready' ? mainZones(zones.data) : 'heartRate');
+  const zoneReading = zones.state === 'ready' ? zones.data[zoneKind] : null;
 
   const rows = load.state === 'ready' ? load.data.rows : [];
   const wide = range.days > 200;
@@ -143,7 +152,7 @@ export function Trends() {
             }
           >
             {load.state === 'loading' && (
-              <div className="skeleton skeleton-plot" style={{ height: 250 }} />
+              <div className="skeleton skeleton-plot" style={{ height: LOAD_PLOT_HEIGHT }} />
             )}
             {load.state === 'error' && <p className="state state-error">{load.message}</p>}
             {load.state === 'ready' && rows.length === 0 && (
@@ -154,7 +163,7 @@ export function Trends() {
                 <LineChart
                   labels={axisLabels}
                   tipLabels={tipLabels}
-                  height={250}
+                  height={LOAD_PLOT_HEIGHT}
                   yUnit="points"
                   annotations={
                     peak
@@ -198,45 +207,54 @@ export function Trends() {
           </Card>
 
           <Card
-            title="Time in heart-rate zone"
+            title="Time in zone"
             info={
               <>
-                What kind of riding this was, rather than how much: the only intensity figures that
-                reach the mountain biking, which has no power meter. Shares are of recorded time,
-                not of the ride; paused or strapless time falls into no zone. The bpm boundaries sit
-                in the Garmin profile and are not read yet.
+                What kind of riding this was, rather than how much. Mountain biking has heart rate
+                and no power, the trainer power and no heart rate, so neither covers all of it.
+                Shares are of the time recorded in a zone, not of the ride. The boundaries sit in
+                the Garmin profile and are not read yet.
               </>
             }
             aside={
-              zones.state === 'ready' &&
-              zones.data.period.rides > 0 && (
+              zoneReading != null &&
+              zoneReading.period.rides > 0 && (
                 <span>
-                  <span className="fig">{num(zones.data.period.rides)}</span> of{' '}
-                  <span className="fig">{num(zones.data.period.ridesTotal)}</span> rides
+                  <span className="fig">{num(zoneReading.period.rides)}</span> of{' '}
+                  <span className="fig">{num(zoneReading.period.ridesTotal)}</span> rides
                 </span>
               )
             }
           >
+            <div className="seg seg-fill zone-kinds" role="group" aria-label="Zones by">
+              {(['heartRate', 'power'] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  aria-pressed={kind === zoneKind}
+                  onClick={() => setChosenZones(kind)}
+                >
+                  {ZONES[kind].tab}
+                </button>
+              ))}
+            </div>
             {zones.state === 'error' && <p className="state state-error">{zones.message}</p>}
             {zones.state === 'loading' && (
-              <div className="skeleton skeleton-plot" style={{ height: 240 }} />
+              <div className="skeleton skeleton-plot" style={{ height: 305 }} />
             )}
-            {zones.state === 'ready' && zones.data.period.rides === 0 && (
-              <p className="state">
-                No ride in this period carries zone data. Garmin began reporting the buckets partway
-                through the history, and nothing before 2024 has them.
-              </p>
+            {zoneReading != null && zoneReading.period.rides === 0 && (
+              <p className="state">{ZONES[zoneKind].none}</p>
             )}
-            {zones.state === 'ready' && zones.data.period.rides > 0 && (
+            {zoneReading != null && zoneReading.period.rides > 0 && (
               <>
-                <div className="bars">
-                  {zones.data.period.seconds.map((seconds, i) => (
+                <div className={zoneKind === 'power' ? 'bars bars-tight' : 'bars'}>
+                  {zoneReading.period.seconds.map((seconds, i) => (
                     <div key={i}>
                       <div className="bar-row-head">
                         <span className="bar-row-label">Zone {i + 1}</span>
                         <span className="bar-row-figures">
                           <span className="share">
-                            {pct(seconds, zones.data.period.zoneSeconds)}
+                            {pct(seconds, zoneReading.period.zoneSeconds)}
                           </span>
                           <b>{num(seconds / 3600, 1)} h</b>
                         </span>
@@ -245,7 +263,7 @@ export function Trends() {
                         <div
                           className="track-fill"
                           style={{
-                            width: `${(seconds / Math.max(1, zones.data.period.zoneSeconds)) * 100}%`,
+                            width: `${(seconds / Math.max(1, zoneReading.period.zoneSeconds)) * 100}%`,
                             background: `var(--zone-${i + 1})`,
                           }}
                         />
@@ -253,7 +271,7 @@ export function Trends() {
                     </div>
                   ))}
                 </div>
-                <p className="note">{zoneNote(zones.data)}</p>
+                <p className="note">{zoneNote(zoneKind, zoneReading)}</p>
               </>
             )}
           </Card>
@@ -436,9 +454,8 @@ export function Trends() {
  * one. Compared as shares, not hours: the two spans carry zones on different numbers of
  * rides, so the time behind them is not the same quantity.
  */
-function zoneNote({ period, previous }: ZoneReading): React.ReactNode {
-  const hardShare = (t: ZoneTotals) =>
-    t.zoneSeconds > 0 ? ((t.seconds[3] ?? 0) + (t.seconds[4] ?? 0)) / t.zoneSeconds : null;
+function zoneNote(kind: ZoneKind, { period, previous }: ZoneReading): React.ReactNode {
+  const hard = ZONES[kind].hard;
   const now = hardShare(period);
   const then = hardShare(previous);
 
@@ -446,11 +463,11 @@ function zoneNote({ period, previous }: ZoneReading): React.ReactNode {
     <>
       The zones cover{' '}
       <span className="fig">{period.coverage == null ? DASH : pct(period.coverage, 1)}</span> of
-      ride time here.
-      {now != null && then != null && previous.rides > 0 && (
+      the time on those rides.
+      {now != null && then != null && (
         <>
           {' '}
-          Zones 4 and 5 were <span className="fig">{pct(now, 1)}</span> of it, against{' '}
+          {hard.replace('z', 'Z')} were <span className="fig">{pct(now, 1)}</span> of it, against{' '}
           <span className="fig">{pct(then, 1)}</span> in the span before.
         </>
       )}

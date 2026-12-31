@@ -151,7 +151,10 @@ async function main(): Promise<void> {
       }
       case 'backfill': {
         const filled = backfillFromRaw();
-        log(`Read ${filled.rides} stored list payloads; ${filled.withZones} carried heart-rate zones`);
+        log(
+          `Read ${filled.rides} stored list payloads; ${filled.heartRate} rides carry time in ` +
+            `heart-rate zones, ${filled.power} in power zones`,
+        );
         break;
       }
       case 'verify-power':

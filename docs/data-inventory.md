@@ -184,8 +184,10 @@ activity log, not a calendar, and cannot be used as a date spine.
 Sleep, HRV, Body Battery, stress, steps and Training Readiness are therefore **out of scope** —
 not "deferred until available". They would need a watch.
 
-VO2 max and fitness age are likewise absent: `/userprofile-service/userprofile/settings` returns
-display preferences only (units, formats, timezone), no physiological values.
+Fitness age is likewise absent: `/userprofile-service/userprofile/settings` returns display
+preferences only (units, formats, timezone), no physiological values. VO2 max is not there either,
+but the activity list carries it as `vO2MaxValue`: on 28 of 471 rides at 31 December 2026, the first
+on 22 July 2026 and all of them with heart rate.
 
 ## Fields the importer does not read
 
@@ -194,7 +196,8 @@ promotes 34 columns; these are populated and left in the JSON.
 
 | Field | Populated on | Note |
 | --- | --- | --- |
-| `hrTimeInZone_1` … `_5` | **264 / 423** | 2024: 19 · 2025: 103 · 2026: **142 of 147**. By type: MTB 158, road 98, indoor 5, virtual 3. Buckets sum to **0.80 of ride duration** on average — paused and strapless time is in neither — so they are a share of recorded time, not of the ride. |
+| `hrTimeInZone_1` … `_5` | **264 / 423** | 2024: 19 · 2025: 103 · 2026: **142 of 147**. By type: MTB 158, road 98, indoor 5, virtual 3. Buckets sum to **0.80 of ride duration** on average, because paused time is in none of them, so they are a share of recorded time, not of the ride. The three virtual ones are five zeros each: that is how Garmin sends a virtual ride without heart rate. Promoted. |
+| `powerTimeInZone_1` … `_7` | 144 / 471, counted 31 December 2026 | None before October 2025. On every road and virtual ride with power since. Promoted. |
 | `maxAvgPower_1 … _300` | **135 / 135 powered** | Nine durations up to five minutes, with no FIT download. Garmin-computed, so also a cross-check: **133 of 135 rides agree with our FIT-derived curve within 1 %**. The rest were a sample-rate defect in the first parser, since fixed: see [`architecture.md`](architecture.md#fit-files). |
 | `avgRespirationRate`, `min`, `max` | 369 / 423 | From the Edge, not a wearable. |
 | `startLatitude/Longitude`, `endLatitude/Longitude` | 360 / 423 | |
@@ -219,7 +222,7 @@ Seven endpoints in the Swagger listing have no measurement here. The key returne
 `/activity-service/activity/{activityId}/workouts` · `/usersummary-service/usersummary/daily` ·
 `/hrv-service/hrv/daily/{fromDate}/{toDate}`.
 
-Two of those matter to a claim made below. **VO2 max and fitness age are ruled out on the
+Two of those matter to a claim made below. **Fitness age is ruled out on the
 evidence of `/userprofile-service/settings`**, which only ever returns display preferences —
 the dedicated `fitnessage-service` endpoint was never tried, so that dismissal is unproven.
 **Weight is dismissed as irrelevant**, but with power on 135 rides it is W/kg.

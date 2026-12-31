@@ -91,7 +91,7 @@ export function MiniBars({
   );
 }
 
-/** Five columns, one per heart-rate zone, filled to its share of the recorded time. */
+/** A column per zone, filled to its share of the recorded time. */
 export function ZoneColumns({ shares }: { shares: number[] }) {
   const top = Math.max(0.01, ...shares);
   const said = shares.map((s, i) => `zone ${i + 1} ${Math.round(s * 100)}%`).join(', ');

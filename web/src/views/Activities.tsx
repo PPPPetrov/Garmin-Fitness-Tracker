@@ -45,7 +45,7 @@ export function Activities({ search }: { search: string }) {
           <h1>Activities</h1>
           <p className="subtitle">
             Every ride imported from Garmin, newest first. A dash means the sensor was not there,
-            never a zero.
+            never a zero, and ~ a load estimated from power.
           </p>
         </div>
         <div className="title-actions">
