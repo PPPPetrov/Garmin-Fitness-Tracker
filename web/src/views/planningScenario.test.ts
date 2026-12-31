@@ -4,6 +4,7 @@ import {
   lastDays,
   levelsWith,
   moveEvent,
+  planIsSettled,
   presetOf,
   presetPhases,
   switchFor,
@@ -88,5 +89,29 @@ describe('levelsWith', () => {
   it('offers the levels, and a share outside them in its place', () => {
     assert.deepEqual(levelsWith(50), [0, 50, 100, 125]);
     assert.deepEqual(levelsWith(75), [0, 50, 75, 100, 125]);
+  });
+});
+
+describe('planIsSettled', () => {
+  const settled = {
+    draft: { name: 'Gran fondo', eventDate: EVENT, switchDate: TODAY, beforePct: 0, afterPct: 0 },
+    pending: false,
+    saving: 0,
+    saveError: null,
+  };
+
+  it('is settled once the last change is saved, and with nothing on the controls', () => {
+    assert.equal(planIsSettled(settled), true);
+    assert.equal(planIsSettled({ ...settled, draft: null }), true);
+  });
+
+  it('is not while a change waits, is on its way or was refused', () => {
+    assert.equal(planIsSettled({ ...settled, pending: true }), false);
+    assert.equal(planIsSettled({ ...settled, saving: 1 }), false);
+    assert.equal(planIsSettled({ ...settled, saveError: 'The event date must be after today.' }), false);
+  });
+
+  it('is not while the date is half typed', () => {
+    assert.equal(planIsSettled({ ...settled, draft: { ...settled.draft, eventDate: '2027-01-' } }), false);
   });
 });

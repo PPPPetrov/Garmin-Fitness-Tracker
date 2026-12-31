@@ -53,6 +53,7 @@ src/
   cli.ts        sync, stats, recompute
 web/src/
   api.ts        fetch helpers and every response type
+  syncFollower.ts  asks for a sync, follows it to its end, and says when there is new data
   format.ts     every number, date and name that reaches the screen
   charts/       Line, LoadCalendar, Gauge, Ring, Mini — hand-drawn SVG, no chart library
   views/        Overview, Trends, Performance, Planning, Activities, and the copy they compute
@@ -114,7 +115,7 @@ the formula only needs `npx tsx src/cli.ts recompute`.
 ## FIT files
 
 The FIT pass is separate because it is slow and only useful for rides with a power meter. The
-dashboard's Sync button runs it last, after the load model is recomputed (`src/sync/runner.ts`);
+dashboard's sync runs it last, after the load model is recomputed (`src/sync/runner.ts`);
 on the command line it is `npm run sync:fit`, and plain `npm run sync` leaves it out. Critical
 power and the power records are computed from these files, so they stop at the last one fetched.
 
