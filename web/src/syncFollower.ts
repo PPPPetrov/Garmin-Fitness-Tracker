@@ -12,9 +12,14 @@ export interface SyncHooks {
   onStatus(status: Status): void;
   /** There may be new rides: the screens should read again. */
   onNewData(): void;
+  /** The server has stopped answering in the middle of a sync. The next status is the end of it. */
+  onSilence(): void;
   /** The wait between two readings of the status. */
   pause(): Promise<void>;
 }
+
+/** A server that restarts is away for a reading or two. One that was stopped stays away. */
+const SILENT_AFTER = 3;
 
 /**
  * Asks for a sync and follows it to its end, so that the page can show what it brought.
@@ -34,19 +39,23 @@ export function createSyncFollower(api: SyncApi, hooks: SyncHooks) {
 
   async function follow(started: boolean): Promise<void> {
     let running = started;
+    let unanswered = 0;
     for (;;) {
       let status: Status;
       try {
         status = await api.readStatus();
       } catch {
-        /* With a sync under way the server is only away for a moment: ask until it is back. */
         if (!running) {
           missed = true;
           return;
         }
+        /* With a sync under way it is worth asking until the server is back. */
+        unanswered += 1;
+        if (unanswered === SILENT_AFTER) hooks.onSilence();
         await hooks.pause();
         continue;
       }
+      unanswered = 0;
       hooks.onStatus(status);
       if (status.syncing) {
         running = true;

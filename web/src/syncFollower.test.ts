@@ -10,6 +10,8 @@ const at = (finished_at: string | null, syncing = false): Status => ({
   lastSync: { finished_at, status: syncing ? 'running' : 'ok' },
   syncedOn: '2026-12-31',
   syncing,
+  progress: null,
+  key: 'ok',
   timeZone: 'Europe/Athens',
 });
 const DONE = at('10:00');
@@ -50,6 +52,7 @@ function page({
   const follower = createSyncFollower(api, {
     onStatus: (status) => log.push(status.syncing ? 'syncing' : 'at rest'),
     onNewData: () => log.push('new data'),
+    onSilence: () => log.push('silence'),
     pause: async () => {},
   });
   const count = (entry: string) => log.filter((e) => e === entry).length;
@@ -102,6 +105,15 @@ describe('createSyncFollower, opening the app', () => {
     const { follower, log } = page({ auto: [true], statuses: [SYNCING, DOWN, DOWN, DONE] });
     await follower.open();
     assert.deepEqual(log, ['auto?', 'syncing', 'at rest', 'new data']);
+  });
+
+  it('says so once when the server stays away during a sync, and still waits for it', async () => {
+    const { follower, log } = page({
+      auto: [true],
+      statuses: [SYNCING, DOWN, DOWN, DOWN, DOWN, DOWN, SYNCING, DONE],
+    });
+    await follower.open();
+    assert.deepEqual(log, ['auto?', 'syncing', 'silence', 'syncing', 'at rest', 'new data']);
   });
 
   it('gives up quietly when the server does not answer, and works the next time', async () => {

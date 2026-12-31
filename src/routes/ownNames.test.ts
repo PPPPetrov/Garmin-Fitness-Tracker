@@ -36,7 +36,7 @@ function setup() {
       },
       getDb: () => database,
       enabled: true,
-      hasKey: true,
+      keyWorks: () => true,
     }),
   );
   return { app, database, seen };

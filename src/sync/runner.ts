@@ -1,18 +1,22 @@
 import { recomputeDailyLoad } from '../calc/load.js';
 import { syncFitFiles } from './fit.js';
 import { syncActivities } from './import.js';
+import type { StepListener, SyncStep } from './progress.js';
 
 export interface SyncSteps {
-  importRides: () => Promise<unknown>;
+  importRides: (onStep: StepListener) => Promise<unknown>;
   recomputeLoad: () => unknown;
-  importPower: () => Promise<unknown>;
+  importPower: (onStep: StepListener) => Promise<unknown>;
 }
 
 const garminSteps: SyncSteps = {
-  importRides: () => syncActivities({ incremental: true }),
+  importRides: (onStep) => syncActivities({ incremental: true, onStep }),
   recomputeLoad: () => recomputeDailyLoad(),
-  importPower: () => syncFitFiles(),
+  importPower: (onStep) => syncFitFiles({ onStep }),
 };
+
+/** `waitSeconds` is how much is left of a break Garmin asked for, or null when there is none. */
+export type SyncProgress = SyncStep & { waitSeconds: number | null };
 
 export type SyncRunner = ReturnType<typeof createSyncRunner>;
 
@@ -27,23 +31,45 @@ export type SyncRunner = ReturnType<typeof createSyncRunner>;
 export function createSyncRunner(
   steps: SyncSteps = garminSteps,
   report: (message: string) => void = console.error,
+  now: () => number = Date.now,
 ) {
   let running = false;
+  let step: SyncStep | null = null;
+  let waitUntil = 0;
+
+  /* A step that moves on is the end of any break, whatever the clock says. */
+  const onStep: StepListener = (next) => {
+    step = next;
+    waitUntil = 0;
+  };
 
   async function run(): Promise<void> {
     try {
-      await steps.importRides();
+      await steps.importRides(onStep);
       steps.recomputeLoad();
-      await steps.importPower();
+      await steps.importPower(onStep);
     } catch (error) {
       report(`Sync failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       running = false;
+      step = null;
+      waitUntil = 0;
     }
   }
 
   return {
     isRunning: () => running,
+    /** Garmin has asked for a break of so many seconds. */
+    waiting(seconds: number): void {
+      /* The very first request can be the one that has to wait. */
+      if (running) step ??= { step: 'list', done: 0, total: null };
+      waitUntil = now() + seconds * 1000;
+    },
+    progress(): SyncProgress | null {
+      if (!step) return null;
+      const left = Math.ceil((waitUntil - now()) / 1000);
+      return { ...step, waitSeconds: left > 0 ? left : null };
+    },
     /** Resolves when the sync ends, however it ends. `null` when one is already running. */
     start(): Promise<void> | null {
       if (running) return null;
