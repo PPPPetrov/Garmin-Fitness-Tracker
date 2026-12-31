@@ -1,6 +1,6 @@
 import { ACTIVITY_PAGE_SIZE, RESYNC_WINDOW_DAYS } from '../config.js';
 import { zonesInRange } from '../calc/zones.js';
-import { db, promoteZones } from '../db/index.js';
+import { db, promoteFields } from '../db/index.js';
 import {
   getActivity,
   searchActivities,
@@ -88,7 +88,7 @@ function upsertFromList(item: ActivityListItem): 'added' | 'updated' {
        ON CONFLICT(activity_id) DO UPDATE SET list_json = excluded.list_json, fetched_at = excluded.fetched_at`,
     )
     .run(item.activityId, JSON.stringify(item), nowIso());
-  promoteZones(database, item.activityId);
+  promoteFields(database, item.activityId);
 
   return existing ? 'updated' : 'added';
 }
@@ -272,7 +272,7 @@ export async function syncActivities(options: SyncOptions = {}): Promise<SyncRes
  */
 export function backfillFromRaw(): { rides: number; heartRate: number; power: number } {
   const database = db();
-  const rides = promoteZones(database);
+  const rides = promoteFields(database);
   const { heartRate, power } = zonesInRange('1970-01-01', '2999-12-31', database);
   return { rides, heartRate: heartRate.period.rides, power: power.period.rides };
 }

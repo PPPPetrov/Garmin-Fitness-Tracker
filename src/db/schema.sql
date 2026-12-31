@@ -48,6 +48,10 @@ CREATE TABLE IF NOT EXISTS activity (
   anaerobic_training_effect REAL,
   training_effect_label  TEXT,
 
+  -- Garmin's own estimate, in ml/kg/min, from the activity list response. It comes only with
+  -- some of the rides that have both power and heart rate, and NULL is every other ride.
+  vo2max                 REAL,
+
   -- Seconds in each heart-rate zone, from the activity list response, and on no ride before
   -- 2024: Garmin began reporting them partway through the history. A ride without heart rate
   -- has NULL in all five, or 0 in all five when it is a virtual one. See src/calc/zones.ts.

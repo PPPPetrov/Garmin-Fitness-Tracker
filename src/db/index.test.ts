@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import type Database from 'better-sqlite3';
-import { openDatabase, promoteZones } from './index.js';
+import { openDatabase, promoteFields } from './index.js';
 
 const POWER = [195, 508, 1073, 72, 10, 0, 0];
 
@@ -32,12 +32,16 @@ function powerZones(database: Database.Database, id: number): unknown[] {
   return Object.values(row);
 }
 
-describe('promoteZones', () => {
+function vo2max(database: Database.Database): unknown[] {
+  return database.prepare('SELECT vo2max FROM activity ORDER BY activity_id').pluck().all();
+}
+
+describe('promoteFields', () => {
   it('copies the zones out of the stored list payload, and leaves out what it does not carry', () => {
     const database = openDatabase(':memory:');
     addRide(database, 1, { ...powerFields, hrTimeInZone_1: 5 });
 
-    promoteZones(database);
+    promoteFields(database);
 
     assert.deepEqual(powerZones(database, 1), POWER);
     assert.deepEqual(
@@ -51,10 +55,20 @@ describe('promoteZones', () => {
     addRide(database, 1, powerFields);
     addRide(database, 2, powerFields);
 
-    promoteZones(database, 2);
+    promoteFields(database, 2);
 
     assert.deepEqual(powerZones(database, 1), new Array(7).fill(null));
     assert.deepEqual(powerZones(database, 2), POWER);
+  });
+
+  it('copies VO2 max, and leaves a ride without one empty', () => {
+    const database = openDatabase(':memory:');
+    addRide(database, 1, { vO2MaxValue: 40 });
+    addRide(database, 2, powerFields);
+
+    promoteFields(database);
+
+    assert.deepEqual(vo2max(database), [40, null]);
   });
 });
 
@@ -70,6 +84,23 @@ describe('openDatabase', () => {
 
       const database = openDatabase(path);
       assert.deepEqual(powerZones(database, 1), POWER);
+      database.close();
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it('fills VO2 max of rides already stored when it adds the column', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'garmin-db-'));
+    try {
+      const path = join(folder, 'old.db');
+      const old = openDatabase(path);
+      addRide(old, 1, { vO2MaxValue: 40 });
+      old.exec('ALTER TABLE activity DROP COLUMN vo2max');
+      old.close();
+
+      const database = openDatabase(path);
+      assert.deepEqual(vo2max(database), [40]);
       database.close();
     } finally {
       rmSync(folder, { recursive: true, force: true });
