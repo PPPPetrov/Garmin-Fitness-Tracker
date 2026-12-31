@@ -19,6 +19,27 @@ export function autoSyncEnabled(value: string | undefined): boolean {
   return !['off', 'false', 'no', '0'].includes((value ?? '').trim().toLowerCase());
 }
 
+function isTimeZone(value: string): boolean {
+  try {
+    Intl.DateTimeFormat('en', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The zone that says which day is today: the computer's own, unless the setting names a real one.
+ * A computer can name a zone Node refuses to use, and then it is UTC: every figure needs a today.
+ */
+export function displayTimeZone(
+  value: string | undefined,
+  own: string = Intl.DateTimeFormat().resolvedOptions().timeZone,
+): string {
+  if (value && isTimeZone(value)) return value;
+  return isTimeZone(own) ? own : 'UTC';
+}
+
 export const config = {
   /**
    * Read lazily: browsing a database that is already imported needs no Garmin key, so
@@ -35,7 +56,7 @@ export const config = {
   databasePath: resolve(process.env.DATABASE_PATH ?? './data/garmin.db'),
   fitCachePath: resolve(process.env.FIT_CACHE_PATH ?? './data/fit-cache'),
   tokenCachePath: resolve(process.env.TOKEN_CACHE_PATH ?? './data/token.json'),
-  displayTimeZone: process.env.DISPLAY_TIMEZONE ?? 'Europe/Athens',
+  displayTimeZone: displayTimeZone(process.env.DISPLAY_TIMEZONE),
   apiPort: Number(process.env.API_PORT ?? 8787),
 } as const;
 

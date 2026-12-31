@@ -520,7 +520,7 @@ export function savePlan(
   database: Database.Database = db(),
   today: string = todayLocal(),
 ): void {
-  const ridden = database.prepare(`SELECT 1 FROM activity WHERE local_date = ? LIMIT 1`).get(today);
+  const ridden = database.prepare(`SELECT 1 FROM ride WHERE local_date = ? LIMIT 1`).get(today);
   const ahead = ridden === undefined ? today : addDays(today, 1);
   const stored = readPlan(database);
   const gone =

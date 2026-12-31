@@ -1,4 +1,5 @@
 import { Decoder, Stream } from '@garmin/fitsdk';
+import type Database from 'better-sqlite3';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
@@ -219,6 +220,21 @@ export interface FitSyncResult {
   check: PowerCheckResult;
 }
 
+/** Rides whose file has not been read yet, newest first. */
+export function pendingFiles(
+  database: Database.Database,
+): { activity_id: number; avg_power: number | null }[] {
+  return database
+    .prepare(
+      `SELECT a.activity_id, a.avg_power
+         FROM ride a
+         LEFT JOIN fit_file f ON f.activity_id = a.activity_id
+        WHERE f.activity_id IS NULL OR f.status IN ('pending','failed')
+        ORDER BY a.local_date DESC`,
+    )
+    .all() as { activity_id: number; avg_power: number | null }[];
+}
+
 /**
  * Download and parse FIT files for rides that have a power meter.
  *
@@ -238,16 +254,7 @@ export async function syncFitFiles(
   const keepFiles = options.keepFiles ?? true;
   const result: Omit<FitSyncResult, 'check'> = { downloaded: 0, reparsed: 0, skipped: 0, failed: 0 };
 
-  const pending = database
-    .prepare(
-      `SELECT a.activity_id, a.avg_power
-         FROM activity a
-         LEFT JOIN fit_file f ON f.activity_id = a.activity_id
-        WHERE f.activity_id IS NULL OR f.status IN ('pending','failed')
-        ORDER BY a.local_date DESC`,
-    )
-    .all() as { activity_id: number; avg_power: number | null }[];
-
+  const pending = pendingFiles(database);
   const withPower = pending.filter((row) => row.avg_power != null);
   for (const row of pending) {
     if (row.avg_power == null) {

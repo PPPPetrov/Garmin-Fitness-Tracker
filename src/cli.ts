@@ -1,4 +1,10 @@
-import { bestPowerCurve, ensureCurrentLoad, loadCoverage, recomputeDailyLoad } from './calc/load.js';
+import {
+  bestPowerCurve,
+  ensureCurrentLoad,
+  loadCoverage,
+  otherSports,
+  recomputeDailyLoad,
+} from './calc/load.js';
 import { closeDb, db } from './db/index.js';
 import { setThrottleListener } from './garmin/client.js';
 import { syncFitFiles } from './sync/fit.js';
@@ -61,6 +67,8 @@ function commandStats(): void {
   log(`  with TSS (power):   ${coverage.withTss} (${pct(coverage.withTss, coverage.total)})`);
   log(`  load estimated from power: ${coverage.estimatedLoad} (Garmin's is missing, or had no heart rate)`);
   log(`  not measured at all: ${coverage.unmeasuredLoad} (neither heart rate nor power)`);
+  const others = otherSports(database);
+  if (others > 0) log(`Other sports:      ${others} (kept, not counted)`);
 
   const byType = database
     .prepare(
@@ -68,7 +76,7 @@ function commandStats(): void {
               SUM(CASE WHEN avg_power IS NOT NULL THEN 1 ELSE 0 END) AS powered,
               ROUND(SUM(COALESCE(distance_m,0))/1000) AS km,
               ROUND(SUM(COALESCE(duration_s,0))/3600) AS hours
-         FROM activity GROUP BY activity_type ORDER BY n DESC`,
+         FROM ride GROUP BY activity_type ORDER BY n DESC`,
     )
     .all() as { activity_type: string; n: number; powered: number; km: number; hours: number }[];
 
@@ -112,7 +120,7 @@ function commandStats(): void {
 
   const ftp = database
     .prepare(
-      `SELECT local_date, ftp_at_ride FROM activity
+      `SELECT local_date, ftp_at_ride FROM ride
         WHERE ftp_at_ride IS NOT NULL ORDER BY local_date DESC LIMIT 1`,
     )
     .get() as { local_date: string; ftp_at_ride: number } | undefined;

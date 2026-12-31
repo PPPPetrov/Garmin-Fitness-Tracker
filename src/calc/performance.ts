@@ -378,6 +378,8 @@ export function vo2maxMonths(rides: readonly { date: string; value: number }[]):
 }
 
 export interface PerformanceReport {
+  /** Rides with a power meter, their files read or not. Zero is a rider without one. */
+  poweredRides: number;
   efficiency: EfficiencyReading;
   criticalPower: CriticalPowerReading;
   ramp: RampPosition | null;
@@ -396,7 +398,7 @@ export function performanceReport(
   const rides = database
     .prepare(
       `SELECT local_date, activity_type, normalized_power, avg_hr, moving_duration_s
-         FROM activity WHERE normalized_power IS NOT NULL`,
+         FROM ride WHERE normalized_power IS NOT NULL`,
     )
     .all() as {
     local_date: string;
@@ -406,11 +408,16 @@ export function performanceReport(
     moving_duration_s: number | null;
   }[];
 
+  const poweredRides = database
+    .prepare('SELECT COUNT(*) FROM ride WHERE avg_power IS NOT NULL')
+    .pluck()
+    .get() as number;
+
   const efforts = database
     .prepare(
       `SELECT p.activity_id, a.local_date, p.duration_s, p.watts
          FROM power_curve p
-         JOIN activity a ON a.activity_id = p.activity_id
+         JOIN ride a ON a.activity_id = p.activity_id
          JOIN fit_file f ON f.activity_id = p.activity_id AND f.status = 'parsed'
         WHERE p.duration_s IN (${CP_DURATIONS_S.join(', ')})`,
     )
@@ -418,7 +425,7 @@ export function performanceReport(
 
   const ftp = database
     .prepare(
-      `SELECT local_date, ftp_at_ride FROM activity
+      `SELECT local_date, ftp_at_ride FROM ride
         WHERE ftp_at_ride IS NOT NULL ORDER BY local_date`,
     )
     .all() as { local_date: string; ftp_at_ride: number }[];
@@ -428,10 +435,11 @@ export function performanceReport(
     .all() as { local_date: string; fitness: number; is_warmup: number; is_estimated: number }[];
 
   const vo2max = database
-    .prepare(`SELECT local_date AS date, vo2max AS value FROM activity WHERE vo2max > 0`)
+    .prepare(`SELECT local_date AS date, vo2max AS value FROM ride WHERE vo2max > 0`)
     .all() as { date: string; value: number }[];
 
   return {
+    poweredRides,
     efficiency: efficiencyReading(
       rides.map((r) => ({
         date: r.local_date,

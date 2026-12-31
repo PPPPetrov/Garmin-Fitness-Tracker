@@ -42,7 +42,7 @@ function pointsPerTss(database: Database.Database): number | null {
   const ratios = database
     .prepare(
       `SELECT activity_training_load / training_stress_score AS ratio
-         FROM activity
+         FROM ride
         WHERE avg_hr IS NOT NULL AND activity_training_load > 0 AND training_stress_score > 0
         ORDER BY ratio`,
     )
@@ -73,10 +73,10 @@ export function estimateRideLoads(database: Database.Database = db()): void {
       .prepare(
         `SELECT activity_id, training_stress_score AS tss, normalized_power AS power,
                 duration_s / 3600.0 AS hours,
-                (SELECT known.ftp_at_ride FROM activity known
-                  WHERE known.ftp_at_ride > 0 AND known.local_date <= activity.local_date
+                (SELECT known.ftp_at_ride FROM ride known
+                  WHERE known.ftp_at_ride > 0 AND known.local_date <= ride.local_date
                   ORDER BY known.local_date DESC LIMIT 1) AS ftp
-           FROM activity WHERE ${UNRELIABLE_LOAD_SQL}`,
+           FROM ride WHERE ${UNRELIABLE_LOAD_SQL}`,
       )
       .all() as {
       activity_id: number;

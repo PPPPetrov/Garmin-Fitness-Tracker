@@ -54,11 +54,12 @@ function migrate(database: Database.Database): void {
       'power_zone_7_s REAL',
       'estimated_load REAL',
       'vo2max REAL',
+      'is_ride INTEGER NOT NULL DEFAULT 1',
     ],
     plan: ['phases_json TEXT'],
   };
 
-  const promoted = new Set(LIST_FIELDS.map(([column]) => column));
+  const promoted = new Set(['is_ride', ...LIST_FIELDS.map(([column]) => column)]);
   let toPromote = false;
   for (const [table, columns] of Object.entries(added)) {
     const existing = new Set(
@@ -82,15 +83,27 @@ const LIST_FIELDS: [column: string, field: string][] = [
 ];
 
 /**
- * Copy the time in zone and VO2 max out of the stored list payloads, for one ride or for all.
+ * Garmin's number for cycling. Road, mountain, indoor and virtual riding all have it as their
+ * parent, and it is the type itself of a ride filed under plain "cycling".
+ */
+const CYCLING = 2;
+
+/** A payload with no type counts as a ride: left out, it would be missing with nothing to say why. */
+const IS_RIDE_SQL = `COALESCE(json_extract(raw.list_json, '$.activityType.parentTypeId') = ${CYCLING}
+  OR json_extract(raw.list_json, '$.activityType.typeId') = ${CYCLING}, 1)`;
+
+/**
+ * Copy the time in zone, VO2 max and whether it is a ride at all out of the stored list
+ * payloads, for one activity or for all.
  *
  * The payload is kept verbatim in `activity_raw`, so this needs no network and can be run
  * again at any time: on import, when the columns are added, and from `backfill`.
  */
 export function promoteFields(database: Database.Database, activityId: number | null = null): number {
-  const columns = LIST_FIELDS.map(
-    ([column, field]) => `${column} = json_extract(raw.list_json, '$.${field}')`,
-  ).join(', ');
+  const columns = [
+    ...LIST_FIELDS.map(([column, field]) => `${column} = json_extract(raw.list_json, '$.${field}')`),
+    `is_ride = ${IS_RIDE_SQL}`,
+  ].join(', ');
   return database
     .prepare(
       `UPDATE activity SET ${columns}

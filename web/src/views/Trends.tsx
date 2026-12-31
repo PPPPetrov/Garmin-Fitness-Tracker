@@ -211,8 +211,8 @@ export function Trends() {
             title="Time in zone"
             info={
               <>
-                What kind of riding this was, rather than how much. Mountain biking has heart rate
-                and no power, the trainer power and no heart rate, so neither covers all of it.
+                What kind of riding this was, rather than how much. A ride can have heart rate,
+                power or both, so neither has to cover all of it.
                 Shares are of the time recorded in a zone, not of the ride. The boundaries sit in
                 the Garmin profile and are not read yet.
               </>
@@ -309,7 +309,7 @@ export function Trends() {
           <div className="column">
             <Card
               title="Rides by type"
-              info="All time, as a share of every ride. Mountain biking is most of the riding and none of it carries a power meter."
+              info="All time, as a share of every ride."
               aside="All time"
             >
               {typeRows.length === 0 ? (

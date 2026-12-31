@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Season } from '../api';
-import { freshness, isStale, noRidesNote, overviewHeadline, seasonPair } from './overviewCopy';
+import {
+  freshness,
+  isStale,
+  noRidesNote,
+  overviewHeadline,
+  seasonNote,
+  seasonPair,
+} from './overviewCopy';
 
 const TODAY = '2026-12-31';
 const base = {
@@ -11,6 +18,7 @@ const base = {
   band: 'freshest' as const,
   syncedOn: TODAY,
   recent: { rides: 20, unmeasured: 2 },
+  otherSports: 0,
   today: TODAY,
 };
 
@@ -90,7 +98,22 @@ describe('overviewHeadline', () => {
   });
 
   it('asks for a sync when there is nothing yet', () => {
-    assert.equal(overviewHeadline({ ...base, fitness: null }).title, 'No rides yet');
+    assert.deepEqual(overviewHeadline({ ...base, fitness: null }), {
+      title: 'No rides yet',
+      detail: 'Run a sync to bring in your Garmin history.',
+    });
+  });
+
+  it('does not ask for a sync that has already brought in only other sports', () => {
+    const only = (otherSports: number) => overviewHeadline({ ...base, fitness: null, otherSports });
+    assert.deepEqual(only(48), {
+      title: 'No cycling yet',
+      detail: 'Garmin sent 48 activities of other sports. This app counts only cycling.',
+    });
+    assert.equal(
+      only(1).detail,
+      'Garmin sent 1 activity of another sport. This app counts only cycling.',
+    );
   });
 
   it('leaves the band out while the history is warming up', () => {
@@ -121,6 +144,21 @@ describe('seasonPair', () => {
     assert.equal(before?.km, 8054);
   });
 
+  it('says how the year stands against the last one', () => {
+    const note = (km: number) =>
+      seasonNote(seasonPair([season(2026, km), season(2025, 1000)], 2026), '2025-01-02');
+    assert.equal(note(1200), '200 more than 2025 by this day');
+    assert.equal(note(800), '200 fewer than 2025 by this day');
+    assert.equal(note(1000), 'Level with 2025 by this day');
+  });
+
+  it('calls a season the first only when it is', () => {
+    const early = seasonPair([], 2027);
+    assert.equal(seasonNote(early, '2022-10-12'), 'No ride by this day in 2026');
+    assert.equal(seasonNote(early, '2027-01-01'), 'Your first season on record');
+    assert.equal(seasonNote(early, null), 'No rides yet');
+  });
+
   it('has nothing to compare a first season with', () => {
     assert.equal(seasonPair([season(2022, 71)], 2022).before, null);
   });
@@ -142,7 +180,7 @@ describe('overviewHeadline with rides the model cannot measure', () => {
     assert.deepEqual(blind(36, 34), {
       title: '34 of your last 36 rides are not measured',
       detail:
-        'They have neither heart rate nor power, so fitness 16 and form +12 leave out most of their work.',
+        'Their training load could not be worked out, so fitness 16 and form +12 leave out most of their work.',
     });
   });
 

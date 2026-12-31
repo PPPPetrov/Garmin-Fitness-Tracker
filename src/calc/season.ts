@@ -101,7 +101,7 @@ export function seasonReview(
 ): SeasonReview | null {
   const seasons = database
     .prepare(
-      `SELECT ${YEAR_SQL} AS year, ${TOTALS_SQL} FROM activity GROUP BY year ORDER BY year DESC`,
+      `SELECT ${YEAR_SQL} AS year, ${TOTALS_SQL} FROM ride GROUP BY year ORDER BY year DESC`,
     )
     .all() as SeasonTotals[];
   if (seasons.length === 0) return null;
@@ -109,7 +109,7 @@ export function seasonReview(
   const year = season === 'all' ? null : season === 'latest' ? seasons[0]!.year : season;
   if (year != null && !seasons.some((s) => s.year === year)) return null;
 
-  const { since } = database.prepare('SELECT MIN(local_date) AS since FROM activity').get() as {
+  const { since } = database.prepare('SELECT MIN(local_date) AS since FROM ride').get() as {
     since: string;
   };
   const inProgress = year === Number(now.slice(0, 4));
@@ -130,7 +130,7 @@ export function seasonReview(
     since,
     seasons,
     totals: database
-      .prepare(`SELECT ${TOTALS_SQL} FROM activity WHERE local_date BETWEEN ? AND ?`)
+      .prepare(`SELECT ${TOTALS_SQL} FROM ride WHERE local_date BETWEEN ? AND ?`)
       .get(from, to) as Totals,
     before,
     months: year == null ? null : monthsOf(year, yardstick, database),
@@ -145,7 +145,7 @@ function totalsOf(
   database: Database.Database,
 ): SeasonTotals | null {
   const totals = database
-    .prepare(`SELECT ${TOTALS_SQL} FROM activity WHERE local_date BETWEEN ? AND ?`)
+    .prepare(`SELECT ${TOTALS_SQL} FROM ride WHERE local_date BETWEEN ? AND ?`)
     .get(`${year}-01-01`, `${year}-${throughMonthDay}`) as Totals;
   return totals.rides === 0 ? null : { year, ...totals };
 }
@@ -158,7 +158,7 @@ function monthsOf(
   const rows = database
     .prepare(
       `SELECT substr(local_date, 1, 7) AS month, SUM(COALESCE(duration_s,0))/3600.0 AS hours
-         FROM activity WHERE local_date BETWEEN ? AND ? GROUP BY month`,
+         FROM ride WHERE local_date BETWEEN ? AND ? GROUP BY month`,
     )
     .all(`${year - 1}-01-01`, `${year}-12-31`) as { month: string; hours: number }[];
   const hours = new Map(rows.map((r) => [r.month, Math.round(r.hours * 10) / 10]));
@@ -181,7 +181,7 @@ const RECORD_COLUMNS = {
 function recordsOf(from: string, to: string, database: Database.Database): Records[] {
   const rides = database
     .prepare(
-      `SELECT activity_type AS type, COUNT(*) AS n FROM activity
+      `SELECT activity_type AS type, COUNT(*) AS n FROM ride
         WHERE local_date BETWEEN ? AND ? GROUP BY type`,
     )
     .all(from, to) as { type: string; n: number }[];
@@ -197,7 +197,7 @@ function recordsOf(from: string, to: string, database: Database.Database): Recor
       (database
         .prepare(
           `SELECT activity_id, activity_name, activity_type, local_date, ${column} AS value
-             FROM activity
+             FROM ride
             WHERE local_date BETWEEN ? AND ? AND (? IS NULL OR activity_type = ?) AND ${column} > 0
             ORDER BY ${column} DESC, start_time_local LIMIT 1`,
         )
@@ -208,7 +208,7 @@ function recordsOf(from: string, to: string, database: Database.Database): Recor
       .prepare(
         `SELECT ${MONDAY_SQL} AS week_start, COUNT(*) AS rides,
                 ROUND(SUM(COALESCE(duration_s,0))/3600.0, 1) AS hours
-           FROM activity WHERE ? IS NULL OR activity_type = ?
+           FROM ride WHERE ? IS NULL OR activity_type = ?
           GROUP BY week_start HAVING week_start BETWEEN ? AND ? AND SUM(duration_s) > 0
           ORDER BY SUM(duration_s) DESC, week_start LIMIT 1`,
       )
@@ -232,7 +232,7 @@ function eddingtonIn(
   const days = database
     .prepare(
       `SELECT local_date, SUM(COALESCE(distance_m,0)) AS metres
-         FROM activity GROUP BY local_date`,
+         FROM ride GROUP BY local_date`,
     )
     .all() as { local_date: string; metres: number }[];
   const before = (day: string) =>

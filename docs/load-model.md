@@ -22,6 +22,9 @@ A curve built on TSS would read the biggest days of the year — long days in th
 mountain bike — as rest. So the model is built on `activityTrainingLoad`, and power stands in
 for it only on the rides where it is missing or wrong, brought to the same scale first.
 
+Only cycling enters it. A run or a swim stays in the database and none of the figures reads it, so
+the curves are about riding: the fatigue of a hard run is not in them.
+
 ## The formula
 
 Fitness and fatigue are exponentially weighted moving averages of each day's total training
@@ -47,16 +50,16 @@ fitness, which is the whole point of the pair.
 Under a steady daily load both curves converge on it, with fatigue arriving first. That
 property is a test, not an assumption.
 
-`FORMULA_VERSION` (`ewma-atl7-ctl42-v2`) is stored on every row, so rows computed by an older
+`FORMULA_VERSION` (`ewma-atl7-ctl42-v3`) is stored on every row, so rows computed by an older
 version can be told apart. Change the maths and bump the version: the next request, or
-`npx tsx src/cli.ts recompute`, computes the series again. Version 2 added the estimates below.
+`npx tsx src/cli.ts recompute`, computes the series again. Version 2 added the estimates below, and version 3 counts cycling alone.
 
 ## Always up to today
 
 A sync is what computes the series, so its last row used to be the day of the last sync, and
 every "today" on screen was that day. `ensureCurrentLoad` closes the gap: before the API answers
 a `GET`, and before `npm run stats`, it recomputes the series if the last row is older than the
-rider's own calendar day (`DISPLAY_TIMEZONE`, not UTC).
+rider's own calendar day (the computer's time zone, or `DISPLAY_TIMEZONE`, and not UTC).
 
 Days since the last sync are therefore rows with no load. That is right for rest and wrong for
 rides not imported yet, and the model cannot tell which, so the interface says how old the data

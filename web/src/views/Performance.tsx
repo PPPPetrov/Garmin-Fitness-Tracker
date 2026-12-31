@@ -21,10 +21,15 @@ import {
   efficiencyEmptyText,
   noEstimateReason,
   noFindingText,
+  noPowerFinding,
+  performanceParts,
   spanLabel,
   vo2maxReading,
   type Vo2maxReading,
 } from './performanceCopy';
+
+/** The grid for one to four figures side by side. */
+const FIGURE_GRID = ['', 'grid-1-1', 'grid-1-1-1', 'grid-1-1-1-1'];
 
 /** The screen's question: is my body getting stronger, not just busier? */
 export function Performance() {
@@ -33,8 +38,10 @@ export function Performance() {
   if (report.state === 'error') return <Failed message={report.message} />;
   if (report.state === 'loading') return <Loading />;
 
-  const { efficiency, criticalPower, ramp, vo2max, heldBack } = report.data;
+  const { poweredRides, efficiency, criticalPower, ramp, vo2max, heldBack } = report.data;
+  const shows = performanceParts({ poweredRides, efficiencyRides: efficiency.rides });
   const vo2maxNow = vo2maxReading(vo2max);
+  const figures = [shows.power, shows.efficiency, true, vo2maxNow != null].filter(Boolean).length;
   const cpMonths = criticalPower.months;
   const latest = cpMonths[cpMonths.length - 1] ?? null;
   const currentMonth = latest?.month;
@@ -50,30 +57,34 @@ export function Performance() {
       </div>
 
       <div className="stack">
-        <div className={vo2maxNow ? 'grid grid-1-1-1-1' : 'grid grid-1-1-1'}>
-          <Card
-            title="Critical power"
-            info="The power you could in principle hold indefinitely, fitted from your best 2, 5, 10 and 20 minutes of the last 90 days. W′ is the store of work above it."
-          >
-            <div className="figure">
-              {latest?.cp == null ? DASH : watts(latest.cp)}
-              {latest?.cp != null && <span className="unit"> W</span>}
-            </div>
-            <div className="caption">{criticalPowerCaption(latest)}</div>
-          </Card>
+        <div className={`grid ${FIGURE_GRID[figures - 1]}`}>
+          {shows.power && (
+            <Card
+              title="Critical power"
+              info="The power you could in principle hold indefinitely, fitted from your best 2, 5, 10 and 20 minutes of the last 90 days. W′ is the store of work above it."
+            >
+              <div className="figure">
+                {latest?.cp == null ? DASH : watts(latest.cp)}
+                {latest?.cp != null && <span className="unit"> W</span>}
+              </div>
+              <div className="caption">{criticalPowerCaption(latest)}</div>
+            </Card>
+          )}
 
-          <Card
-            title="Efficiency"
-            info="Normalized power per heartbeat on road rides, over the latest three full months with 5 rides that have both. More watts for the same heartbeat means a better aerobic engine."
-          >
-            <div className="figure">
-              {efficiency.recent == null ? DASH : efficiency.recent.toFixed(2)}
-              {efficiency.recent != null && <span className="unit"> W per beat</span>}
-            </div>
-            <div className="caption">
-              <EfficiencyCaption efficiency={efficiency} />
-            </div>
-          </Card>
+          {shows.efficiency && (
+            <Card
+              title="Efficiency"
+              info="Normalized power per heartbeat on road rides, over the latest three full months with 5 rides that have both. More watts for the same heartbeat means a better aerobic engine."
+            >
+              <div className="figure">
+                {efficiency.recent == null ? DASH : efficiency.recent.toFixed(2)}
+                {efficiency.recent != null && <span className="unit"> W per beat</span>}
+              </div>
+              <div className="caption">
+                <EfficiencyCaption efficiency={efficiency} />
+              </div>
+            </Card>
+          )}
 
           <Card
             title="Ramp rate"
@@ -130,173 +141,188 @@ export function Performance() {
           )}
         </div>
 
-        <div className="grid grid-2-1">
-          <Card
-            title="Critical power and Garmin's FTP"
-            info="Ours from your own best efforts, Garmin's as it stood on the same day. It only knows the efforts you rode: without a hard 5- and 20-minute effort in the last 90 days it reads low, which is why November 2023 shows 110 W."
-            aside={
-              <LineLegend
-                series={[
-                  { name: 'Critical power', colour: 'var(--chart-1)' },
-                  { name: "Garmin's FTP", colour: 'var(--chart-2)' },
-                ]}
-              />
-            }
-          >
-            {cpMonths.length === 0 ? (
-              <p className="state">No powered ride on file yet, so there is no estimate to draw.</p>
-            ) : (
-              <>
-                <LineChart
-                  labels={cpMonths.map((m) => monthYear(`${m.month}-01`))}
-                  tipLabels={cpMonths.map((m) =>
-                    m.month === currentMonth
-                      ? `to ${shortDate(criticalPower.window.to)}`
-                      : monthYear(`${m.month}-01`, true),
-                  )}
-                  height={300}
-                  yUnit="watts"
-                  format={(v) => `${Math.round(v)} W`}
+        {shows.power && (
+          <div className="grid grid-2-1">
+            <Card
+              title="Critical power and Garmin's FTP"
+              info="Ours from your own best efforts, Garmin's as it stood on the same day. It only knows the efforts you rode: without a hard 5- and 20-minute effort in the last 90 days it reads low."
+              aside={
+                <LineLegend
                   series={[
-                    {
-                      name: "Garmin's FTP",
-                      colour: 'var(--chart-2)',
-                      width: 1.5,
-                      values: cpMonths.map((m) => m.garminFtp),
-                    },
-                    {
-                      name: 'Critical power',
-                      colour: 'var(--chart-1)',
-                      width: 2.5,
-                      values: cpMonths.map((m) => m.cp),
-                    },
+                    { name: 'Critical power', colour: 'var(--chart-1)' },
+                    { name: "Garmin's FTP", colour: 'var(--chart-2)' },
                   ]}
                 />
-                <p className="note">
-                  {latest?.cp == null ? (
-                    `${noEstimateReason(latest?.rides ?? 0)}, so there is no estimate for now.`
-                  ) : (
-                    <>
-                      From <span className="fig">{num(latest.rides)}</span> rides in the 90 days to{' '}
-                      {shortDate(criticalPower.window.to)}.
-                    </>
-                  )}
-                </p>
-              </>
+              }
+            >
+              {cpMonths.length === 0 ? (
+                <p className="state">No ride file read yet, so there is no estimate to draw.</p>
+              ) : (
+                <>
+                  <LineChart
+                    labels={cpMonths.map((m) => monthYear(`${m.month}-01`))}
+                    tipLabels={cpMonths.map((m) =>
+                      m.month === currentMonth
+                        ? `to ${shortDate(criticalPower.window.to)}`
+                        : monthYear(`${m.month}-01`, true),
+                    )}
+                    height={300}
+                    yUnit="watts"
+                    format={(v) => `${Math.round(v)} W`}
+                    series={[
+                      {
+                        name: "Garmin's FTP",
+                        colour: 'var(--chart-2)',
+                        width: 1.5,
+                        values: cpMonths.map((m) => m.garminFtp),
+                      },
+                      {
+                        name: 'Critical power',
+                        colour: 'var(--chart-1)',
+                        width: 2.5,
+                        values: cpMonths.map((m) => m.cp),
+                      },
+                    ]}
+                  />
+                  <p className="note">
+                    {latest?.cp == null ? (
+                      `${noEstimateReason(latest?.rides ?? 0)}, so there is no estimate for now.`
+                    ) : (
+                      <>
+                        From <span className="fig">{num(latest.rides)}</span> rides in the 90 days to{' '}
+                        {shortDate(criticalPower.window.to)}.
+                      </>
+                    )}
+                  </p>
+                </>
+              )}
+            </Card>
+
+            <PowerBySeason />
+          </div>
+        )}
+
+        {shows.power && (
+          <div className={shows.efficiency ? 'grid grid-2-1' : 'grid'}>
+            {shows.efficiency && (
+              <Card
+                title="Efficiency by month"
+                info="The median of each month's road rides with heart rate, in watts per beat. Indoor rides are left out because heart rate runs differently on a trainer, and heat raises heart rate, so a hot month reads lower."
+              >
+                {effMonths.length === 0 ? (
+                  <p className="state">{efficiencyEmptyText(efficiency.thisMonth)}</p>
+                ) : (
+                  <>
+                    <LineChart
+                      labels={effMonths.map((m) => monthYear(`${m.month}-01`))}
+                      tipLabels={effMonths.map((m) => monthYear(`${m.month}-01`, true))}
+                      height={300}
+                      yUnit="W per beat"
+                      includeZero={false}
+                      format={(v) => v.toFixed(2)}
+                      series={[
+                        {
+                          name: 'Efficiency',
+                          colour: 'var(--chart-1)',
+                          width: 2.5,
+                          values: effMonths.map((m) => m.median),
+                        },
+                      ]}
+                    />
+                    <p className="note">
+                      <span className="fig">{num(efficiency.rides)}</span> road rides with heart rate since{' '}
+                      {monthYear(`${effMonths[0]!.month}-01`, true)}. Months with fewer than 3 are left
+                      out.{' '}
+                      {efficiency.thisMonth.rides > 0 && (
+                        <>
+                          {monthYear(`${efficiency.thisMonth.month}-01`, true).split(' ')[0]} so far:{' '}
+                          <span className="fig">
+                            {efficiency.thisMonth.median == null
+                              ? DASH
+                              : efficiency.thisMonth.median.toFixed(2)}
+                          </span>{' '}
+                          from <span className="fig">{num(efficiency.thisMonth.rides)}</span>{' '}
+                          {efficiency.thisMonth.rides === 1 ? 'ride' : 'rides'}.
+                        </>
+                      )}
+                    </p>
+                  </>
+                )}
+              </Card>
             )}
-          </Card>
 
-          <PowerBySeason />
-        </div>
-
-        <div className="grid grid-2-1">
-          <Card
-            title="Efficiency by month"
-            info="The median of each month's road rides with heart rate, in watts per beat. Indoor rides are left out because heart rate runs differently on a trainer, and heat raises heart rate, so a hot month reads lower."
-          >
-            {effMonths.length === 0 ? (
-              <p className="state">{efficiencyEmptyText(efficiency.thisMonth)}</p>
-            ) : (
-              <>
-                <LineChart
-                  labels={effMonths.map((m) => monthYear(`${m.month}-01`))}
-                  tipLabels={effMonths.map((m) => monthYear(`${m.month}-01`, true))}
-                  height={300}
-                  yUnit="W per beat"
-                  includeZero={false}
-                  format={(v) => v.toFixed(2)}
-                  series={[
-                    {
-                      name: 'Efficiency',
-                      colour: 'var(--chart-1)',
-                      width: 2.5,
-                      values: effMonths.map((m) => m.median),
-                    },
-                  ]}
-                />
-                <p className="note">
-                  <span className="fig">{num(efficiency.rides)}</span> road rides with heart rate since{' '}
-                  {monthYear(`${effMonths[0]!.month}-01`, true)}. Months with fewer than 3 are left
-                  out.{' '}
-                  {efficiency.thisMonth.rides > 0 && (
-                    <>
-                      {monthYear(`${efficiency.thisMonth.month}-01`, true).split(' ')[0]} so far:{' '}
-                      <span className="fig">
-                        {efficiency.thisMonth.median == null
-                          ? DASH
-                          : efficiency.thisMonth.median.toFixed(2)}
-                      </span>{' '}
-                      from <span className="fig">{num(efficiency.thisMonth.rides)}</span>{' '}
-                      {efficiency.thisMonth.rides === 1 ? 'ride' : 'rides'}.
-                    </>
-                  )}
-                </p>
-              </>
-            )}
-          </Card>
-
-          <Card
-            title="What these rest on"
-            info="The efforts behind today's critical power, the rides behind efficiency, and whether the ramp rate rests on measured rides."
-          >
-            <div className="rows">
-              {[120, 300, 600, 1200].map((duration) => {
-                const best = criticalPower.window.bests.find((b) => b.durationS === duration);
-                return (
-                  <div className="row" key={duration}>
+            <Card
+              title="What these rest on"
+              info="The efforts behind today's critical power, the rides behind efficiency, and whether the ramp rate rests on measured rides."
+            >
+              <div className="rows">
+                {[120, 300, 600, 1200].map((duration) => {
+                  const best = criticalPower.window.bests.find((b) => b.durationS === duration);
+                  return (
+                    <div className="row" key={duration}>
+                      <div className="row-main">
+                        <div className="row-name">Best {durationLabel(duration)}</div>
+                        <div className="row-sub">{best ? longDate(best.date) : 'None in 90 days'}</div>
+                      </div>
+                      <div className="row-figure">
+                        {best ? (
+                          <>
+                            {watts(best.watts)}
+                            <span className="unit"> W</span>
+                          </>
+                        ) : (
+                          <span className="dash">{DASH}</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+                {shows.efficiency && (
+                  <div className="row">
                     <div className="row-main">
-                      <div className="row-name">Best {durationLabel(duration)}</div>
-                      <div className="row-sub">{best ? longDate(best.date) : 'None in 90 days'}</div>
+                      <div className="row-name">Efficiency rides</div>
+                      <div className="row-sub">This month, of all with heart rate</div>
                     </div>
                     <div className="row-figure">
-                      {best ? (
-                        <>
-                          {watts(best.watts)}
-                          <span className="unit"> W</span>
-                        </>
-                      ) : (
-                        <span className="dash">{DASH}</span>
-                      )}
+                      {num(efficiency.thisMonth.rides)}
+                      <span className="unit"> of {num(efficiency.rides)}</span>
                     </div>
                   </div>
-                );
-              })}
-              <div className="row">
-                <div className="row-main">
-                  <div className="row-name">Efficiency rides</div>
-                  <div className="row-sub">This month, of all with heart rate</div>
-                </div>
-                <div className="row-figure">
-                  {num(efficiency.thisMonth.rides)}
-                  <span className="unit"> of {num(efficiency.rides)}</span>
-                </div>
-              </div>
-              {ramp?.estimated && (
+                )}
+                {ramp?.estimated && (
+                  <div className="row">
+                    <div className="row-main">
+                      <div className="row-name">Ramp rate</div>
+                      <div className="row-sub">Not every ride was measured</div>
+                    </div>
+                    <div className="row-figure">Less sure</div>
+                  </div>
+                )}
                 <div className="row">
                   <div className="row-main">
-                    <div className="row-name">Ramp rate</div>
-                    <div className="row-sub">Not every ride was measured</div>
+                    <div className="row-name">Held back</div>
+                    <div className="row-sub">By the Garmin power check</div>
                   </div>
-                  <div className="row-figure">Less sure</div>
+                  <div className="row-figure">{num(heldBack)}</div>
                 </div>
-              )}
-              <div className="row">
-                <div className="row-main">
-                  <div className="row-name">Held back</div>
-                  <div className="row-sub">By the Garmin power check</div>
-                </div>
-                <div className="row-figure">{num(heldBack)}</div>
               </div>
-            </div>
-          </Card>
-        </div>
+            </Card>
+          </div>
+        )}
+
+        {shows.note && <p className="note">{shows.note}</p>}
       </div>
     </>
   );
 }
 
 /** The one fact on this screen that most needs attention, by these rules in order. */
-function performanceFinding({ efficiency, criticalPower, ramp }: PerformanceReport): ReactNode {
+function performanceFinding({
+  poweredRides,
+  efficiency,
+  criticalPower,
+  ramp,
+}: PerformanceReport): ReactNode {
   const latest = criticalPower.months[criticalPower.months.length - 1] ?? null;
 
   if (ramp != null && ramp.percentile >= 90) {
@@ -307,6 +333,7 @@ function performanceFinding({ efficiency, criticalPower, ramp }: PerformanceRepo
       </>
     );
   }
+  if (poweredRides === 0) return noPowerFinding(ramp?.perWeek ?? null);
   /* A finding is about now, so a figure from before a winter without heart rate is not one. */
   if (
     efficiency.current &&
@@ -355,13 +382,14 @@ function performanceFinding({ efficiency, criticalPower, ramp }: PerformanceRepo
       </>
     );
   }
-  return noFindingText(criticalPower.months.length > 0 || efficiency.rides > 0);
+  return noFindingText(criticalPower.months.length > 0, latest?.rides ?? 0);
 }
 
 function criticalPowerCaption(
   latest: PerformanceReport['criticalPower']['months'][number] | null,
 ): ReactNode {
-  if (latest?.cp == null || latest.wPrimeJ == null) return noEstimateReason(latest?.rides ?? 0);
+  if (latest == null) return 'No ride file read yet';
+  if (latest.cp == null || latest.wPrimeJ == null) return noEstimateReason(latest.rides);
   const wPrime = `W′ ${(latest.wPrimeJ / 1000).toFixed(1)} kJ`;
   if (latest.garminFtp == null) return wPrime;
   const gap = Math.round(latest.cp) - Math.round(latest.garminFtp);

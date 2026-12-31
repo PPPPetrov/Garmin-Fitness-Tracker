@@ -43,6 +43,7 @@ function finalPct(s: PlanScenario): number {
 
 /** Where the event's form sits in the rider's own history, as a caption. */
 export function formCaption(e: PlanningReport['event']): string {
+  if (e.percentile == null) return 'Too few weeks of riding to compare with';
   if (e.form >= 0) return `Fresher than ${e.percentile}% of your days`;
   const share = Math.floor((100 * (e.rank - 1)) / e.measuredDays);
   return `More tired than ${share}% of your days`;
@@ -66,7 +67,8 @@ export function planningFinding(r: PlanningReport, today: string): string {
 
   const e = r.event;
   const caption = formCaption(e);
-  const standing = caption.charAt(0).toLowerCase() + caption.slice(1);
+  const standing =
+    e.percentile == null ? '' : `${caption.charAt(0).toLowerCase()}${caption.slice(1)}, `;
   const change = Number(e.fitnessChange.toFixed(1));
   const against =
     change < 0
@@ -76,7 +78,7 @@ export function planningFinding(r: PlanningReport, today: string): string {
         : 'level with yesterday';
   return (
     `${prefix}${clause}, form on ${shortDate(e.date)} is ${signed(e.form, 1)}, ` +
-    `${standing}, with fitness ${num(e.fitness, 1)}, ${against}.`
+    `${standing}with fitness ${num(e.fitness, 1)}, ${against}.`
   );
 }
 

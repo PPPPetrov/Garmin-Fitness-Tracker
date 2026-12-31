@@ -11,6 +11,7 @@ import {
   ensureCurrentLoad,
   lastSyncedOn,
   loadCoverage,
+  otherSports,
   powerCurveHeldBack,
   today,
 } from './calc/load.js';
@@ -53,12 +54,13 @@ app.get('/api/status', (c) => {
     .prepare('SELECT * FROM sync_run ORDER BY id DESC LIMIT 1')
     .get() as Record<string, unknown> | undefined;
   const coverage = database
-    .prepare('SELECT MIN(local_date) AS start, MAX(local_date) AS end, COUNT(*) AS total FROM activity')
+    .prepare('SELECT MIN(local_date) AS start, MAX(local_date) AS end, COUNT(*) AS total FROM ride')
     .get() as { start: string | null; end: string | null; total: number };
 
   return c.json({
     coverage,
     fieldCoverage: loadCoverage(),
+    otherSports: otherSports(database),
     lastSync: lastRun ?? null,
     syncedOn: lastSyncedOn(),
     syncing: syncRunner.isRunning(),
@@ -80,7 +82,7 @@ app.get('/api/overview', (c) => {
       `SELECT activity_id, activity_name, activity_type, local_date, start_time_local,
               distance_m, duration_s, elevation_gain_m, avg_power, normalized_power,
               avg_hr, activity_training_load, estimated_load, training_stress_score, ftp_at_ride
-         FROM activity ORDER BY start_time_local DESC LIMIT 10`,
+         FROM ride ORDER BY start_time_local DESC LIMIT 10`,
     )
     .all();
 
@@ -130,7 +132,7 @@ app.get('/api/activities', (c) => {
 
   const database = db();
   const total = (
-    database.prepare(`SELECT COUNT(*) AS n FROM activity ${clause}`).get(...params) as { n: number }
+    database.prepare(`SELECT COUNT(*) AS n FROM ride ${clause}`).get(...params) as { n: number }
   ).n;
   const rows = database
     .prepare(
@@ -139,7 +141,7 @@ app.get('/api/activities', (c) => {
               avg_power, normalized_power, max_power_20min, ftp_at_ride, intensity_factor,
               training_stress_score, activity_training_load, estimated_load, training_effect,
               avg_hr, max_hr, avg_cadence, location_name
-         FROM activity ${clause} ORDER BY start_time_local DESC LIMIT ? OFFSET ?`,
+         FROM ride ${clause} ORDER BY start_time_local DESC LIMIT ? OFFSET ?`,
     )
     .all(...params, limit, offset);
 
@@ -170,7 +172,7 @@ app.get('/api/seasons', (c) => {
       `SELECT CAST(strftime('%Y', local_date) AS INTEGER) AS year,
               ${TOTALS_SQL},
               ROUND(SUM(COALESCE(${LOAD_SQL},0))) AS load_points
-         FROM activity
+         FROM ride
         WHERE strftime('%m-%d', local_date) <= ?
         GROUP BY year ORDER BY year DESC`,
     )
@@ -195,7 +197,7 @@ app.get('/api/types', (c) => {
               -- The same two rules as /api/status, so the types add up to its totals.
               COUNT(estimated_load) AS estimated,
               SUM(${UNMEASURED_LOAD_SQL}) AS unmeasured
-         FROM activity GROUP BY activity_type ORDER BY n DESC`,
+         FROM ride GROUP BY activity_type ORDER BY n DESC`,
     )
     .all();
   return c.json({ rows });

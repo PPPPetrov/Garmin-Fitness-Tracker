@@ -31,7 +31,7 @@ export function weeksInRange(
               ROUND(SUM(COALESCE(distance_m,0))/1000.0, 1) AS km,
               ROUND(SUM(COALESCE(elevation_gain_m,0))) AS elevation_m,
               ROUND(SUM(COALESCE(${LOAD_SQL},0))) AS load_points
-         FROM activity
+         FROM ride
         WHERE local_date BETWEEN ? AND ?
         GROUP BY week_start ORDER BY week_start`,
     )

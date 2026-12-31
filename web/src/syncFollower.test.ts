@@ -6,6 +6,7 @@ import { createSyncFollower, type SyncApi } from './syncFollower';
 const at = (finished_at: string | null, syncing = false): Status => ({
   coverage: { start: '2022-10-12', end: '2026-12-31', total: 471 },
   fieldCoverage: { total: 471, withLoad: 0, withTss: 0, estimatedLoad: 0, unmeasuredLoad: 0 },
+  otherSports: 0,
   lastSync: { finished_at, status: syncing ? 'running' : 'ok' },
   syncedOn: '2026-12-31',
   syncing,

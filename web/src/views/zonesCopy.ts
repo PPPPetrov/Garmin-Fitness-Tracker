@@ -9,13 +9,13 @@ export const ZONES: Record<ZoneKind, { title: string; tab: string; hard: string;
     title: 'Heart-rate zones',
     tab: 'Heart rate',
     hard: 'zones 4 and 5',
-    none: 'No ride in this period has heart-rate zones. They need a strap, and nothing before 2024 has them.',
+    none: 'No ride in this period has heart-rate zones. They need heart rate, and older rides may come without them.',
   },
   power: {
     title: 'Power zones',
     tab: 'Power',
     hard: 'zones 4 to 7',
-    none: 'No ride in this period has power zones. They need a power meter, and nothing before October 2025 has them.',
+    none: 'No ride in this period has power zones. They need a power meter, and older rides may come without them.',
   },
 };
 

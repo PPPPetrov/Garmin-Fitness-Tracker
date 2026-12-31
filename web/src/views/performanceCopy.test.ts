@@ -4,6 +4,8 @@ import {
   efficiencyEmptyText,
   noEstimateReason,
   noFindingText,
+  noPowerFinding,
+  performanceParts,
   spanLabel,
   vo2maxReading,
 } from './performanceCopy.js';
@@ -46,14 +48,66 @@ describe('efficiencyEmptyText', () => {
 });
 
 describe('noFindingText', () => {
-  it('says there are no powered rides only for a history without any', () => {
-    assert.equal(noFindingText(false), 'No powered rides yet, so there is nothing to measure here.');
+  it('does not call a ride old when its power file has yet to come down', () => {
+    assert.equal(
+      noFindingText(false, 0),
+      'Your rides have power, but no ride file has been read yet, so there is nothing to measure.',
+    );
   });
 
   it('says nothing is current when powered rides exist but are old', () => {
     assert.equal(
-      noFindingText(true),
+      noFindingText(true, 0),
       'No powered ride in the last 90 days, so there is nothing current to measure.',
+    );
+  });
+
+  it('does not deny the rides of somebody who has only ridden easy', () => {
+    assert.equal(
+      noFindingText(true, 6),
+      'Critical power needs a few hard efforts, and the last 90 days hold too few of them.',
+    );
+  });
+});
+
+describe('performanceParts', () => {
+  it('leaves out what needs a power meter for a rider without one, and says so', () => {
+    assert.deepEqual(performanceParts({ poweredRides: 0, efficiencyRides: 0 }), {
+      power: false,
+      efficiency: false,
+      note: 'Critical power, best power and efficiency need a power meter.',
+    });
+  });
+
+  it('leaves out only efficiency when no road ride has both power and heart rate', () => {
+    assert.deepEqual(performanceParts({ poweredRides: 12, efficiencyRides: 0 }), {
+      power: true,
+      efficiency: false,
+      note: 'Efficiency needs road rides with both power and heart rate.',
+    });
+  });
+
+  it('shows everything, with nothing to explain, once there are rides for it', () => {
+    assert.deepEqual(performanceParts({ poweredRides: 12, efficiencyRides: 3 }), {
+      power: true,
+      efficiency: true,
+      note: null,
+    });
+  });
+});
+
+describe('noPowerFinding', () => {
+  it('says which way fitness is moving, to the figure on the card', () => {
+    assert.equal(noPowerFinding(1.38), 'Fitness is up 1.4 a week.');
+    assert.equal(noPowerFinding(-0.4), 'Fitness is down 0.4 a week.');
+    assert.equal(noPowerFinding(0.04), 'Fitness is level.');
+    assert.equal(noPowerFinding(-0.04), 'Fitness is level.');
+  });
+
+  it('asks for more riding while there is no rate yet', () => {
+    assert.equal(
+      noPowerFinding(null),
+      'A few more weeks of riding will show how fast your fitness moves.',
     );
   });
 });
