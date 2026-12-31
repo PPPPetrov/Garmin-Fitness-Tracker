@@ -14,10 +14,10 @@ describe('rideLoad', () => {
     assert.deepEqual(rideLoad(measured), { figure: '105', note: null });
   });
 
-  it('marks an estimate, and never shows the figure it replaced', () => {
+  it('marks an estimate as one, not as a fault, and never shows the figure it replaced', () => {
     assert.deepEqual(
       rideLoad({ ...measured, avg_hr: null, activity_training_load: 22, estimated_load: 100.3 }),
-      { figure: '~100', note: 'Load estimated from power' },
+      { figure: '~100', note: null },
     );
   });
 

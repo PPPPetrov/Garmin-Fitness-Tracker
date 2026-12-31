@@ -161,6 +161,10 @@ export function isoDaysAgo(daysAgo: number): string {
   return `${d.getFullYear()}-${month}-${day}`;
 }
 
+export function thisYear(): number {
+  return new Date().getFullYear();
+}
+
 /** Why a power record may be missing a ride. Empty when none is held back. */
 export function heldBackNote(rides: number): string {
   if (rides === 0) return '';

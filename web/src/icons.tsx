@@ -64,6 +64,12 @@ export const HeartIcon = () => (
   </Icon>
 );
 
+export const PowerIcon = () => (
+  <Icon>
+    <path d="M9 1.75 3.25 9H8l-1 5.25L12.75 7H8z" />
+  </Icon>
+);
+
 export const SearchIcon = () => (
   <Icon>
     <circle cx="7" cy="7" r="4.75" />

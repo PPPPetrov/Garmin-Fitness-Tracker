@@ -43,11 +43,15 @@ export interface EfficiencyReading {
   months: EfficiencyMonth[];
   /** The month in progress, kept apart so a few early rides are not drawn as a month. */
   thisMonth: EfficiencyMonth;
+  /** Over `recentSpan`: the latest three complete months that hold enough rides. */
   recent: number | null;
+  /** Over `beforeSpan`: the latest three months before those that hold enough. */
   before: number | null;
   change: number | null;
   recentSpan: [string, string];
   beforeSpan: [string, string];
+  /** False when the last three complete months held too few rides and `recent` is older. */
+  current: boolean;
   rides: number;
 }
 
@@ -74,10 +78,14 @@ function round3(value: number | null): number | null {
 }
 
 /**
- * Normalized power per heartbeat on road rides, by month, and the last three complete
- * months against the three before. Every road ride counts, steady or not: the textbook
+ * Normalized power per heartbeat on road rides, by month, and the latest three complete
+ * months against three before them. Every road ride counts, steady or not: the textbook
  * steady-only rule leaves about twenty rides on this terrain, and a noisier monthly
  * median over all of them was the agreed trade.
+ *
+ * Both spans step back over months with too few rides. A winter on the trainer, ridden
+ * without a strap, adds nothing here, and it must neither blank the last figure nor be the
+ * span the spring is compared with. The spans are returned so the screen can name them.
  */
 export function efficiencyReading(rides: readonly EfficiencyRide[], today: string): EfficiencyReading {
   const qualifying = rides
@@ -111,19 +119,19 @@ export function efficiencyReading(rides: readonly EfficiencyRide[], today: strin
     for (let m = first; m < current; m = addMonths(m, 1)) months.push(monthEntry(m));
   }
 
-  const recentSpan: [string, string] = [addMonths(current, -EFFICIENCY_SPAN_MONTHS), addMonths(current, -1)];
-  const beforeSpan: [string, string] = [
-    addMonths(current, -2 * EFFICIENCY_SPAN_MONTHS),
-    addMonths(current, -EFFICIENCY_SPAN_MONTHS - 1),
-  ];
-  const inSpan = ([from, to]: [string, string]) =>
-    qualifying.filter((r) => r.month >= from && r.month <= to).map((r) => r.ef);
-  const recentValues = inSpan(recentSpan);
-  const beforeValues = inSpan(beforeSpan);
-  const enough =
-    recentValues.length >= EFFICIENCY_MIN_SPAN_RIDES && beforeValues.length >= EFFICIENCY_MIN_SPAN_RIDES;
-  const recent = enough ? median(recentValues) : null;
-  const before = enough ? median(beforeValues) : null;
+  /** The latest span ending by `last` with enough rides, or the one ending there when none has. */
+  const latestSpan = (last: string): { span: [string, string]; value: number | null } => {
+    const spanTo = (to: string): [string, string] => [addMonths(to, 1 - EFFICIENCY_SPAN_MONTHS), to];
+    for (let to = last; first != null && to >= first; to = addMonths(to, -1)) {
+      const span = spanTo(to);
+      const values = qualifying.filter((r) => r.month >= span[0] && r.month <= to).map((r) => r.ef);
+      if (values.length >= EFFICIENCY_MIN_SPAN_RIDES) return { span, value: median(values) };
+    }
+    return { span: spanTo(last), value: null };
+  };
+  const lastComplete = addMonths(current, -1);
+  const { span: recentSpan, value: recent } = latestSpan(lastComplete);
+  const { span: beforeSpan, value: before } = latestSpan(addMonths(recentSpan[0], -1));
 
   return {
     months,
@@ -133,6 +141,7 @@ export function efficiencyReading(rides: readonly EfficiencyRide[], today: strin
     change: recent != null && before != null ? round3(recent / before - 1) : null,
     recentSpan,
     beforeSpan,
+    current: recent != null && recentSpan[1] === lastComplete,
     rides: qualifying.length,
   };
 }

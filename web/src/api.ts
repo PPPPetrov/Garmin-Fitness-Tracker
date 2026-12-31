@@ -47,7 +47,7 @@ export interface Week {
   load_points: number;
 }
 
-/** Seconds in each heart-rate zone over a span, with the span before it. */
+/** Seconds in each zone over a span: five zones by heart rate, seven by power. */
 export interface ZoneTotals {
   from: string;
   to: string;
@@ -58,10 +58,15 @@ export interface ZoneTotals {
   coverage: number | null;
 }
 
+/** A span with the one of equal length before it. */
 export interface ZoneReading {
   period: ZoneTotals;
   previous: ZoneTotals;
 }
+
+export type ZoneKind = 'heartRate' | 'power';
+
+export type ZonesData = Record<ZoneKind, ZoneReading>;
 
 export interface Activity {
   activity_id: number;
@@ -204,6 +209,8 @@ export interface PerformanceReport {
     change: number | null;
     recentSpan: [string, string];
     beforeSpan: [string, string];
+    /** False when `recent` is older than the last three complete months. */
+    current: boolean;
     rides: number;
   };
   criticalPower: {

@@ -50,18 +50,22 @@ picked:
 `distance_m`, `elevation_gain_m`, `elevation_loss_m`, `calories`, `avg_hr`, `max_hr`,
 `avg_cadence`, `avg_temperature`.
 
-### Heart-rate zone fields
+### Zone fields
 
 `hr_zone_1_s` … `hr_zone_5_s` — seconds in each of Garmin's five heart-rate zones, taken from
-the activity **list** response rather than the detail one.
+the activity **list** response rather than the detail one. 262 of 471 rides have time in them, and
+none before 2024: Garmin began reporting the buckets partway through the history.
 
-Present on 264 of 423 rides and on none before 2024: Garmin began reporting the buckets partway
-through the history. `NULL` means the ride carried no buckets at all, not zero seconds in that
-zone — a ride recorded without a strap has none of them, and reading the gap as zero would claim
-the rider spent that time in Zone 1.
+`power_zone_1_s` … `power_zone_7_s` — the same in Garmin's seven power zones. 144 rides have them,
+all from October 2025 on, among them every trainer ride of the winter of 2026.
 
-They were in `activity_raw.list_json` from the first import and promoted later, so filling them
-needed no network: `npx tsx src/cli.ts backfill`.
+**A ride without heart rate looks one of two ways.** On an outdoor ride the five heart-rate buckets
+are `NULL`. On a virtual ride Garmin sends five **zeros**. Neither is time in a zone, so
+[`src/calc/zones.ts`](../src/calc/zones.ts) leaves out both. The columns keep what Garmin sent.
+
+All twelve are copied out of `activity_raw.list_json` by one function, `promoteZones`, which needs
+no network. It runs on import, when the columns are added to an existing database, and from
+`npx tsx src/cli.ts backfill`.
 
 ### Power fields
 
@@ -182,4 +186,5 @@ columns go in two places: `schema.sql` for a fresh database, and the `migrate()`
 `PRAGMA table_info` and issues `ALTER TABLE ... ADD COLUMN` for anything missing.
 
 `daily_load.unmeasured_rides`, `daily_load.is_estimated` and `activity.estimated_load` were added
-this way.
+this way. So were the zone columns, and those are filled at the same moment, from the stored list
+payloads.

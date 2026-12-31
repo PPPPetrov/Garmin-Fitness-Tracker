@@ -40,8 +40,11 @@ most needs attention. Anything that makes the figures wrong comes before the fig
 1. no rides yet;
 2. no sync for two days or more, because the days since are counted as rest;
 3. at least five, and at least half, of the rides in the last 42 days not measured;
-4. otherwise fitness against the same day last year, and the band today's form is in. When at
-   least half of the last 42 days' rides are estimated from power, the line under it says so.
+4. otherwise fitness against the same day last year, and the band today's form is in.
+
+A load estimated from power is not on that list. The trainer is ridden without a strap, so all
+winter every ride has one, and a headline that says the same thing every day says nothing. The
+estimate is marked where it is shown: see [below](#data-states).
 
 The rules are in [`overviewCopy.ts`](../web/src/views/overviewCopy.ts), with tests beside them.
 The search is one element for the whole app, mounted in the header, and Overview renders its
@@ -49,8 +52,9 @@ headline into a slot above it. That way typing the first letter, which moves to 
 does not lose the caret.
 
 Below it the `bento` block answers the screen's question at a glance: three small cards (this
-week, fitness, heart-rate zones), two wider ones (the season, efficiency) and the form gauge,
-as tall as both rows.
+week, fitness, time in zone), two wider ones (the season, efficiency) and the form gauge,
+as tall as both rows. The zones are by heart rate or by power, whichever recorded more time in the
+90 days, so the card is not empty in a winter without a strap.
 
 ## Colour
 
@@ -70,7 +74,7 @@ Two warm steps carry the data and the accent. Everything subordinate is a warm g
 --chart-1-dim, --chart-2-dim   the same two where the days are assumed, not measured
 
 --heat-1…4            load per day, dark for little
---zone-1…5            heart-rate zones, dull for easy, red-orange for hardest
+--zone-1…7            time in zone, dull for easy, red for hardest; 6 and 7 exist only by power
 
 --positive  #a9d574   --negative #ff8a94   --warning #ffc46b
 ```
@@ -119,6 +123,11 @@ strapless ride's load is an estimate — sits behind the ⓘ next to the card's 
 that opens on hover, on keyboard focus and on a tap. What stays visible in the body is the
 data-dependent caveat: how many days the curve is less sure of, how much ride time the zones
 cover.
+
+**A caveat is said once per screen, not beside each figure it touches.** On the trainer, without a
+strap, every day of the winter is less sure, and a tag on each figure would only repeat it. It
+stands under the training load chart on Overview and Trends, and as a row in "What these rest on" on
+Performance and "What this rests on" on Planning.
 
 ## The load calendar
 
@@ -174,8 +183,9 @@ pill.
   `DASH`, in `format.ts`.
 - **Days after the last sync are unknown.** The header says how far the data goes, and an empty
   week says it was not synced rather than that nobody rode.
-- **An estimate says so.** An estimated load is printed with a `~` and its reason under the
-  ride's name, from one function, `rideLoad.ts`, on both tables that show it.
+- **An estimate says so.** An estimated load is printed with a `~`, from one function,
+  `rideLoad.ts`, on both tables that show it, and each table says once what the mark means. A line
+  under the ride's name is kept for a load that is missing or wrong.
 - **A sync is finished only when its power files are in.** Until then the header reads "Syncing…",
   and a sync that failed reads "Last sync failed", never "Synced".
 - **Loading** is the final layout with each value replaced by a flat bar at its real size, so

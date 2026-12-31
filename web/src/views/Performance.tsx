@@ -11,10 +11,12 @@ import {
   num,
   shortDate,
   signed,
+  thisYear,
   watts,
 } from '../format';
 import { Card, Delta } from '../ui';
-import { efficiencyEmptyText, noEstimateReason, noFindingText } from './performanceCopy';
+import { EfficiencyCaption } from './EfficiencyCaption';
+import { efficiencyEmptyText, noEstimateReason, noFindingText, spanLabel } from './performanceCopy';
 
 /** The screen's question: is my body getting stronger, not just busier? */
 export function Performance() {
@@ -53,25 +55,14 @@ export function Performance() {
 
           <Card
             title="Efficiency"
-            info="Normalized power per heartbeat on road rides. More watts for the same heartbeat means a better aerobic engine."
+            info="Normalized power per heartbeat on road rides, over the latest three full months with 5 rides that have both. More watts for the same heartbeat means a better aerobic engine."
           >
             <div className="figure">
               {efficiency.recent == null ? DASH : efficiency.recent.toFixed(2)}
               {efficiency.recent != null && <span className="unit"> W per beat</span>}
             </div>
             <div className="caption">
-              {efficiency.change == null ? (
-                'Needs 5 road rides in each of two three-month spans'
-              ) : (
-                <>
-                  <Delta
-                    value={efficiency.change}
-                    text={`${Math.round(Math.abs(efficiency.change) * 100)}%`}
-                    tone={efficiency.change < 0 ? 'bad' : 'good'}
-                  />{' '}
-                  on {spanLabel(efficiency.beforeSpan)}
-                </>
-              )}
+              <EfficiencyCaption efficiency={efficiency} />
             </div>
           </Card>
 
@@ -91,7 +82,7 @@ export function Performance() {
                     ramp.perWeek >= 0
                       ? `Faster than ${ramp.percentile}% of your weeks`
                       : `Steeper fall than ${ramp.percentAbove}% of your weeks`
-                  }${ramp.estimated ? ' · less sure' : ''}`}
+                  }`}
             </div>
           </Card>
         </div>
@@ -158,7 +149,7 @@ export function Performance() {
         <div className="grid grid-2-1">
           <Card
             title="Efficiency by month"
-            info="The median of each month's road rides, in watts per beat. Indoor rides are left out because heart rate runs differently on a trainer, and heat raises heart rate, so a hot month reads lower."
+            info="The median of each month's road rides with heart rate, in watts per beat. Indoor rides are left out because heart rate runs differently on a trainer, and heat raises heart rate, so a hot month reads lower."
           >
             {effMonths.length === 0 ? (
               <p className="state">{efficiencyEmptyText(efficiency.thisMonth)}</p>
@@ -167,7 +158,7 @@ export function Performance() {
                 <LineChart
                   labels={effMonths.map((m) => monthYear(`${m.month}-01`))}
                   tipLabels={effMonths.map((m) => monthYear(`${m.month}-01`, true))}
-                  height={220}
+                  height={300}
                   yUnit="W per beat"
                   includeZero={false}
                   format={(v) => v.toFixed(2)}
@@ -181,7 +172,7 @@ export function Performance() {
                   ]}
                 />
                 <p className="note">
-                  <span className="fig">{num(efficiency.rides)}</span> road rides since{' '}
+                  <span className="fig">{num(efficiency.rides)}</span> road rides with heart rate since{' '}
                   {monthYear(`${effMonths[0]!.month}-01`, true)}. Months with fewer than 3 are left
                   out.{' '}
                   {efficiency.thisMonth.rides > 0 && (
@@ -203,7 +194,7 @@ export function Performance() {
 
           <Card
             title="What these rest on"
-            info="The efforts behind today's critical power, and the rides behind efficiency."
+            info="The efforts behind today's critical power, the rides behind efficiency, and whether the ramp rate rests on measured rides."
           >
             <div className="rows">
               {[120, 300, 600, 1200].map((duration) => {
@@ -230,13 +221,22 @@ export function Performance() {
               <div className="row">
                 <div className="row-main">
                   <div className="row-name">Efficiency rides</div>
-                  <div className="row-sub">This month, of all road rides</div>
+                  <div className="row-sub">This month, of all with heart rate</div>
                 </div>
                 <div className="row-figure">
                   {num(efficiency.thisMonth.rides)}
                   <span className="unit"> of {num(efficiency.rides)}</span>
                 </div>
               </div>
+              {ramp?.estimated && (
+                <div className="row">
+                  <div className="row-main">
+                    <div className="row-name">Ramp rate</div>
+                    <div className="row-sub">Not every ride was measured</div>
+                  </div>
+                  <div className="row-figure">Less sure</div>
+                </div>
+              )}
               <div className="row">
                 <div className="row-main">
                   <div className="row-name">Held back</div>
@@ -264,7 +264,9 @@ function performanceFinding({ efficiency, criticalPower, ramp }: PerformanceRepo
       </>
     );
   }
+  /* A finding is about now, so a figure from before a winter without heart rate is not one. */
   if (
+    efficiency.current &&
     efficiency.change != null &&
     efficiency.recent != null &&
     efficiency.before != null &&
@@ -273,8 +275,8 @@ function performanceFinding({ efficiency, criticalPower, ramp }: PerformanceRepo
     return (
       <>
         Efficiency is {efficiency.change > 0 ? 'up' : 'down'}{' '}
-        <strong className="fig">{Math.round(Math.abs(efficiency.change) * 100)}%</strong> on the
-        three months before: <strong className="fig">{efficiency.recent.toFixed(2)}</strong> watts
+        <strong className="fig">{Math.round(Math.abs(efficiency.change) * 100)}%</strong> on{' '}
+        {spanLabel(efficiency.beforeSpan, thisYear())}: <strong className="fig">{efficiency.recent.toFixed(2)}</strong> watts
         per beat against <span className="fig">{efficiency.before.toFixed(2)}</span>.
       </>
     );
@@ -302,10 +304,10 @@ function performanceFinding({ efficiency, criticalPower, ramp }: PerformanceRepo
       </>
     );
   }
-  if (efficiency.recent != null && efficiency.before != null) {
+  if (efficiency.current && efficiency.recent != null && efficiency.before != null) {
     return (
       <>
-        Efficiency is level with the three months before:{' '}
+        Efficiency is level with {spanLabel(efficiency.beforeSpan, thisYear())}:{' '}
         <strong className="fig">{efficiency.recent.toFixed(2)}</strong> watts per beat.
       </>
     );
@@ -331,11 +333,6 @@ function criticalPowerCaption(
 }
 
 /** "Apr–Jun" for a span of months. */
-function spanLabel([from, to]: [string, string]): string {
-  const month = (m: string) => monthYear(`${m}-01`).split(' ')[0];
-  return `${month(from)}–${month(to)}`;
-}
-
 /** The six durations a rider actually talks about. */
 const PEAK_DURATIONS = [5, 60, 300, 600, 1200, 3600];
 
@@ -343,7 +340,7 @@ const PEAK_DURATIONS = [5, 60, 300, 600, 1200, 3600];
 function PowerBySeason() {
   /* A season in progress is held against the same span of the one before it. */
   const todayIso = isoDaysAgo(0);
-  const year = Number(todayIso.slice(0, 4));
+  const year = thisYear();
   const monthDay = todayIso.slice(4);
 
   const thisSeason = useApi<PowerCurve>(`/api/power-curve?since=${year}-01-01`);

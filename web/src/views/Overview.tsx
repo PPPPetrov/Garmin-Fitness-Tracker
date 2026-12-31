@@ -13,7 +13,7 @@ import {
   type Season,
   type Status,
   type Week,
-  type ZoneReading,
+  type ZonesData,
 } from '../api';
 import { Gauge, Ring } from '../charts/Gauge';
 import { LineChart, LineLegend } from '../charts/Line';
@@ -38,10 +38,12 @@ import {
   typeName,
   watts,
 } from '../format';
-import { BikeIcon, HeartIcon, TrendIcon } from '../icons';
+import { BikeIcon, HeartIcon, PowerIcon, TrendIcon } from '../icons';
 import { Card, Delta, More } from '../ui';
+import { EfficiencyCaption } from './EfficiencyCaption';
 import { BAND_NAME, noRidesNote, overviewHeadline, seasonPair } from './overviewCopy';
 import { rideLoad } from './rideLoad';
+import { hardShare, mainZones, ZONES } from './zonesCopy';
 
 interface OverviewData {
   today: LoadDay | null;
@@ -66,7 +68,7 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
   const status = useApi<Status>('/api/status');
   const power = useApi<PowerCurve>('/api/power-curve');
   const reading = useApi<FormReading>('/api/form');
-  const zones = useApi<ZoneReading>(`/api/zones?from=${isoDaysAgo(RECENT_DAYS)}`);
+  const zones = useApi<ZonesData>(`/api/zones?from=${isoDaysAgo(RECENT_DAYS)}`);
   const seasons = useApi<{ rows: Season[] }>('/api/seasons');
   const performance = useApi<PerformanceReport>('/api/performance');
 
@@ -142,7 +144,6 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
     recent: {
       rides: inWindow.reduce((sum, r) => sum + r.ride_count, 0),
       unmeasured: inWindow.reduce((sum, r) => sum + r.unmeasured_rides, 0),
-      estimated: inWindow.reduce((sum, r) => sum + r.estimated_rides, 0),
     },
     today: todayIso,
   });
@@ -273,7 +274,7 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
           <Card
             className="tall"
             title="Form"
-            info="Fitness minus fatigue, lagged a day, placed among every measured day of your own history. Above zero you are fresher than your training; below it you are carrying the work. It is not a measurement of recovery. A day is less sure when a ride in the 42 days before it was estimated from power or not measured at all."
+            info="Fitness minus fatigue, lagged a day, placed among every measured day of your own history. Above zero you are fresher than your training; below it you are carrying the work. It is not a measurement of recovery."
             aside={<More href="#trends">Trends</More>}
           >
             {reading.state === 'error' && <p className="state state-error">{reading.message}</p>}
@@ -319,10 +320,6 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
                   <KeyValue
                     label="Last this fresh or tired"
                     value={position.lastInBand ? longDate(position.lastInBand) : 'Never before'}
-                  />
-                  <KeyValue
-                    label={`Less sure days, last ${position.confidence.days}`}
-                    value={num(position.confidence.estimated)}
                   />
                 </div>
               </div>
@@ -483,7 +480,7 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
 
           <Card
             title="Recent rides"
-            aside="Load marked ~ is estimated"
+            aside="~ estimated from power"
             flush
             foot={
               <More href="#activities">
@@ -544,34 +541,39 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
   );
 }
 
-/** What kind of riding the last weeks held: the share spent working hard. */
-function ZonesCard({ zones }: { zones: Async<ZoneReading> }) {
-  const period = zones.state === 'ready' ? zones.data.period : null;
-  const measured = period != null && period.zoneSeconds > 0;
-  const hard = measured ? (period.seconds[3] ?? 0) + (period.seconds[4] ?? 0) : 0;
+/**
+ * What kind of riding the last weeks held: the share spent working hard, by heart rate or by
+ * power, whichever saw more of it.
+ */
+function ZonesCard({ zones }: { zones: Async<ZonesData> }) {
+  const kind = zones.state === 'ready' ? mainZones(zones.data) : 'heartRate';
+  const period = zones.state === 'ready' ? zones.data[kind].period : null;
+  const hard = period && hardShare(period);
 
   return (
     <Card
       className="third"
-      title="Heart-rate zones"
-      icon={<HeartIcon />}
-      info="Shares of the time a heart rate was recorded, not of the ride: paused and strapless time falls in no zone. This is the one intensity figure that reaches the mountain biking, which has no power meter."
+      title={ZONES[kind].title}
+      icon={kind === 'power' ? <PowerIcon /> : <HeartIcon />}
+      info="Shares of the time recorded in a zone, not of the ride. Mountain biking has only heart rate and the trainer only power, so the card shows whichever saw more of these 90 days. Trends has both."
       aside={`${RECENT_DAYS} days`}
     >
       {zones.state === 'loading' && (
         <div className="skeleton skeleton-plot" style={{ height: 140 }} />
       )}
       {zones.state === 'error' && <p className="state state-error">{zones.message}</p>}
-      {period != null && !measured && (
-        <p className="state">No ride in the last {RECENT_DAYS} days carries zone data.</p>
+      {period != null && hard == null && (
+        <p className="state">
+          No ride in the last {RECENT_DAYS} days has heart-rate or power zones.
+        </p>
       )}
-      {period != null && measured && (
+      {period != null && hard != null && (
         <div className="lead">
           <ZoneColumns shares={period.seconds.map((s) => s / period.zoneSeconds)} />
           <div>
-            <div className="figure">{pct(hard, period.zoneSeconds)}</div>
+            <div className="figure">{pct(hard, 1)}</div>
             <div className="caption fig">
-              in zones 4 and 5, from {num(period.rides)} ride{period.rides === 1 ? '' : 's'}
+              in {ZONES[kind].hard}, from {num(period.rides)} of {num(period.ridesTotal)} rides
             </div>
           </div>
         </div>
@@ -689,7 +691,7 @@ function EfficiencyCard({
     <Card
       className="half"
       title="Efficiency"
-      info="Normalized power per heartbeat on road rides, over the last three full months. More watts for the same heartbeat means a better aerobic engine. The line is one point a month."
+      info="Normalized power per heartbeat on road rides, over the latest three full months with 5 rides that have both. More watts for the same heartbeat means a better aerobic engine. The line is one point a month."
       aside={<More href="#performance">Performance</More>}
     >
       {report.state === 'loading' && (
@@ -704,18 +706,7 @@ function EfficiencyCard({
             </div>
             <div className="centred-name">watts per beat</div>
             <div className="caption fig">
-              {efficiency.change == null ? (
-                'Needs 5 road rides in each of two three-month spans'
-              ) : (
-                <>
-                  <Delta
-                    value={efficiency.change}
-                    text={`${Math.round(Math.abs(efficiency.change) * 100)}%`}
-                    tone={efficiency.change < 0 ? 'bad' : 'good'}
-                  />{' '}
-                  on the three months before
-                </>
-              )}
+              <EfficiencyCaption efficiency={efficiency} />
             </div>
           </div>
           <MiniLines
@@ -824,7 +815,7 @@ function Loading() {
   return (
     <div className="stack">
       <div className="grid bento">
-        {['This week', 'Fitness', 'Heart-rate zones'].map((title) => (
+        {['This week', 'Fitness', 'Time in zone'].map((title) => (
           <Card title={title} key={title} className="third">
             <div className="skeleton skeleton-plot" style={{ height: 142 }} />
           </Card>

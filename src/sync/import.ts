@@ -1,5 +1,6 @@
 import { ACTIVITY_PAGE_SIZE, RESYNC_WINDOW_DAYS } from '../config.js';
-import { db } from '../db/index.js';
+import { zonesInRange } from '../calc/zones.js';
+import { db, promoteZones } from '../db/index.js';
 import {
   getActivity,
   searchActivities,
@@ -41,12 +42,12 @@ function upsertFromList(item: ActivityListItem): 'added' | 'updated' {
          activity_id, activity_name, activity_type, start_time_local, start_time_gmt,
          local_date, duration_s, moving_duration_s, elapsed_duration_s, distance_m,
          elevation_gain_m, calories, avg_hr, max_hr, avg_power, normalized_power,
-         hr_zone_1_s, hr_zone_2_s, hr_zone_3_s, hr_zone_4_s, hr_zone_5_s, imported_at
+         imported_at
        ) VALUES (
          @activity_id, @activity_name, @activity_type, @start_time_local, @start_time_gmt,
          @local_date, @duration_s, @moving_duration_s, @elapsed_duration_s, @distance_m,
          @elevation_gain_m, @calories, @avg_hr, @max_hr, @avg_power, @normalized_power,
-         @hr_zone_1_s, @hr_zone_2_s, @hr_zone_3_s, @hr_zone_4_s, @hr_zone_5_s, @imported_at
+         @imported_at
        )
        ON CONFLICT(activity_id) DO UPDATE SET
          activity_name = excluded.activity_name,
@@ -58,12 +59,7 @@ function upsertFromList(item: ActivityListItem): 'added' | 'updated' {
          avg_hr = excluded.avg_hr,
          max_hr = excluded.max_hr,
          avg_power = excluded.avg_power,
-         normalized_power = excluded.normalized_power,
-         hr_zone_1_s = excluded.hr_zone_1_s,
-         hr_zone_2_s = excluded.hr_zone_2_s,
-         hr_zone_3_s = excluded.hr_zone_3_s,
-         hr_zone_4_s = excluded.hr_zone_4_s,
-         hr_zone_5_s = excluded.hr_zone_5_s`,
+         normalized_power = excluded.normalized_power`,
     )
     .run({
       activity_id: item.activityId,
@@ -82,11 +78,6 @@ function upsertFromList(item: ActivityListItem): 'added' | 'updated' {
       max_hr: item.maxHR || null,
       avg_power: item.avgPower,
       normalized_power: item.normPower,
-      hr_zone_1_s: item.hrTimeInZone_1 ?? null,
-      hr_zone_2_s: item.hrTimeInZone_2 ?? null,
-      hr_zone_3_s: item.hrTimeInZone_3 ?? null,
-      hr_zone_4_s: item.hrTimeInZone_4 ?? null,
-      hr_zone_5_s: item.hrTimeInZone_5 ?? null,
       imported_at: nowIso(),
     });
 
@@ -97,6 +88,7 @@ function upsertFromList(item: ActivityListItem): 'added' | 'updated' {
        ON CONFLICT(activity_id) DO UPDATE SET list_json = excluded.list_json, fetched_at = excluded.fetched_at`,
     )
     .run(item.activityId, JSON.stringify(item), nowIso());
+  promoteZones(database, item.activityId);
 
   return existing ? 'updated' : 'added';
 }
@@ -278,33 +270,9 @@ export async function syncActivities(options: SyncOptions = {}): Promise<SyncRes
  * field the importer did not read is not a field that has to be fetched again. Re-running
  * is safe and needs no API key: it reads a local file and writes a local file.
  */
-export function backfillFromRaw(): { rides: number; withZones: number } {
+export function backfillFromRaw(): { rides: number; heartRate: number; power: number } {
   const database = db();
-
-  const rows = database
-    .prepare(`SELECT activity_id, list_json FROM activity_raw WHERE list_json IS NOT NULL`)
-    .all() as { activity_id: number; list_json: string }[];
-
-  const update = database.prepare(
-    `UPDATE activity
-        SET hr_zone_1_s = ?, hr_zone_2_s = ?, hr_zone_3_s = ?, hr_zone_4_s = ?, hr_zone_5_s = ?
-      WHERE activity_id = ?`,
-  );
-
-  let withZones = 0;
-
-  database.transaction(() => {
-    for (const row of rows) {
-      const item = JSON.parse(row.list_json) as Record<string, unknown>;
-      const zones = [1, 2, 3, 4, 5].map((n) => {
-        const value = item[`hrTimeInZone_${n}`];
-        return typeof value === 'number' ? value : null;
-      });
-
-      if (zones.every((z) => z != null)) withZones++;
-      update.run(...zones, row.activity_id);
-    }
-  })();
-
-  return { rides: rows.length, withZones };
+  const rides = promoteZones(database);
+  const { heartRate, power } = zonesInRange('1970-01-01', '2999-12-31', database);
+  return { rides, heartRate: heartRate.period.rides, power: power.period.rides };
 }

@@ -138,8 +138,6 @@ export function Planning() {
   const { start, usual, series, event, peak, switchDay, scenario } = report;
   /* Today from the report's own dates, not the browser clock: the day after the start. */
   const today = addDays(start.date, 1);
-  const eventRow = series[series.length - 1];
-  const lessSure = eventRow?.estimated ? ' · less sure' : '';
   const name = cleanName(draft.name);
   const busy = pending || saving > 0;
   const datesOk = ISO_DATE.test(draft.eventDate);
@@ -166,13 +164,13 @@ export function Planning() {
       <div className="stack">
         <div className="grid grid-1-1-1">
           <Card title="Projected form on the day" info={INFO.form}>
-            <Kpi figure={signed(event.form, 1)} caption={`${formCaption(event)}${lessSure}`} />
+            <Kpi figure={signed(event.form, 1)} caption={formCaption(event)} />
           </Card>
           <Card title="Projected fitness on the day">
             {/* A fall in a hypothetical is neither good nor bad, so the change stays grey. */}
             <Kpi
               figure={num(event.fitness, 1)}
-              caption={`${signed(Number(event.fitnessChange.toFixed(1)), 1)} on yesterday${lessSure}`}
+              caption={`${signed(Number(event.fitnessChange.toFixed(1)), 1)} on yesterday`}
             />
           </Card>
           <Card title="To go">

@@ -142,13 +142,13 @@ their load reads as next to nothing.
 - `daily_load.is_estimated` is 1 when **any** day in the preceding 42 days had one of either
   kind, because those days feed the same 42-day window. The screens call such a day "less sure".
   In this history that marks 710 of 1,542 days.
-- A load is never shown as if it were measured: an estimate carries a `~` and its reason under
-  the ride's name.
+- A load is never shown as if it were measured: an estimate carries a `~`, explained once on each
+  table that shows it.
 - The load calendar gives an estimated day a **dashed** edge and draws an unmeasured one
   **hatched** instead of filled. Trends breaks both down by ride type.
 - When unmeasured rides are half or more of the last 42 days' riding, Overview's headline says
-  that instead of reporting a drop in fitness. When estimated ones are, the headline stands and
-  the line under it says what it rests on.
+  that instead of reporting a drop in fitness. Estimated ones do not change the headline: on the
+  trainer, without a strap, every ride is one.
 
 An unmeasured ride is not corrected. The work happened and nothing recorded how hard it was; the
 honest thing is to say so where the number is read, not to interpolate something plausible.

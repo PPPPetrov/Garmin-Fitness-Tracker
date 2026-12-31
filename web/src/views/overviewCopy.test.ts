@@ -10,7 +10,7 @@ const base = {
   form: 40,
   band: 'freshest' as const,
   syncedOn: TODAY,
-  recent: { rides: 20, unmeasured: 2, estimated: 0 },
+  recent: { rides: 20, unmeasured: 2 },
   today: TODAY,
 };
 
@@ -128,13 +128,13 @@ describe('noRidesNote', () => {
 
 describe('overviewHeadline with rides the model cannot measure', () => {
   const blind = (rides: number, unmeasured: number) =>
-    overviewHeadline({ ...base, fitness: 16, change: -24, form: 12, recent: { rides, unmeasured, estimated: 0 } });
+    overviewHeadline({ ...base, fitness: 16, change: -24, form: 12, recent: { rides, unmeasured } });
 
   it('does not call a drop in fitness what is a gap in the measuring', () => {
     assert.deepEqual(blind(36, 34), {
       title: '34 of your last 36 rides are not measured',
       detail:
-        'They have no heart rate, so fitness 16 and form +12 leave out most of their work.',
+        'They have neither heart rate nor power, so fitness 16 and form +12 leave out most of their work.',
     });
   });
 
@@ -156,34 +156,8 @@ describe('overviewHeadline with rides the model cannot measure', () => {
     const { title } = overviewHeadline({
       ...base,
       syncedOn: '2026-10-22',
-      recent: { rides: 36, unmeasured: 34, estimated: 0 },
+      recent: { rides: 36, unmeasured: 34 },
     });
     assert.equal(title, 'No sync for 70 days');
-  });
-});
-
-describe('overviewHeadline with rides estimated from power', () => {
-  const guessed = (rides: number, estimated: number, unmeasured = 0) =>
-    overviewHeadline({ ...base, recent: { rides, estimated, unmeasured } });
-
-  it('gives the finding, and says what it rests on', () => {
-    assert.deepEqual(guessed(33, 30), {
-      title: 'Fitness 73, up 33 on last year',
-      detail:
-        'Form +40 sits in your freshest fifth. 30 of your last 33 rides are estimated from power.',
-    });
-  });
-
-  it('does not count when it is every one of them', () => {
-    assert.match(guessed(33, 33).detail, / Your last 33 rides are estimated from power\.$/);
-  });
-
-  it('leaves it out while most of the riding is measured', () => {
-    assert.doesNotMatch(guessed(33, 10).detail, /estimated/);
-    assert.doesNotMatch(guessed(4, 4).detail, /estimated/);
-  });
-
-  it('still leads with the gap when most rides have no load at all', () => {
-    assert.equal(guessed(30, 10, 20).title, '20 of your last 30 rides are not measured');
   });
 });

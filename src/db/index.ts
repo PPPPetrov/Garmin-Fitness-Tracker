@@ -39,19 +39,56 @@ function migrate(database: Database.Database): void {
       'hr_zone_3_s REAL',
       'hr_zone_4_s REAL',
       'hr_zone_5_s REAL',
+      'power_zone_1_s REAL',
+      'power_zone_2_s REAL',
+      'power_zone_3_s REAL',
+      'power_zone_4_s REAL',
+      'power_zone_5_s REAL',
+      'power_zone_6_s REAL',
+      'power_zone_7_s REAL',
       'estimated_load REAL',
     ],
   };
 
+  let zonesAdded = false;
   for (const [table, columns] of Object.entries(added)) {
     const existing = new Set(
       (database.pragma(`table_info(${table})`) as { name: string }[]).map((c) => c.name),
     );
     for (const definition of columns) {
       const name = definition.split(' ')[0]!;
-      if (!existing.has(name)) database.exec(`ALTER TABLE ${table} ADD COLUMN ${definition}`);
+      if (existing.has(name)) continue;
+      database.exec(`ALTER TABLE ${table} ADD COLUMN ${definition}`);
+      zonesAdded ||= name.includes('_zone_');
     }
   }
+  if (zonesAdded) promoteZones(database);
+}
+
+/** Each zone column and the field of Garmin's list response it comes from. */
+const ZONE_FIELDS: [column: string, field: string][] = [
+  ...[1, 2, 3, 4, 5].map((n): [string, string] => [`hr_zone_${n}_s`, `hrTimeInZone_${n}`]),
+  ...[1, 2, 3, 4, 5, 6, 7].map((n): [string, string] => [`power_zone_${n}_s`, `powerTimeInZone_${n}`]),
+];
+
+/**
+ * Copy the time in zone out of the stored list payloads, for one ride or for all of them.
+ *
+ * The payload is kept verbatim in `activity_raw`, so this needs no network and can be run
+ * again at any time: on import, when the columns are added, and from `backfill`.
+ */
+export function promoteZones(database: Database.Database, activityId: number | null = null): number {
+  const columns = ZONE_FIELDS.map(
+    ([column, field]) => `${column} = json_extract(raw.list_json, '$.${field}')`,
+  ).join(', ');
+  return database
+    .prepare(
+      `UPDATE activity SET ${columns}
+         FROM activity_raw AS raw
+        WHERE raw.activity_id = activity.activity_id AND raw.list_json IS NOT NULL
+          AND (@id IS NULL OR activity.activity_id = @id)`,
+    )
+    .run({ id: activityId }).changes;
 }
 
 export function closeDb(): void {

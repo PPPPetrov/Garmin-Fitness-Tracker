@@ -127,7 +127,8 @@ from a state that was.
 
 `lessSureUntil` is the first day the 42-day window is clear of the last such ride, or
 null when no projected day is affected. On 25 October 2026 it is 4 December. It can fall after
-the event, and then the event itself is less sure. The screen says how long it lasts.
+the event, and then the event itself is less sure. The screen says how long it lasts, once, in
+"What this rests on".
 
 ## When the usual reads low
 

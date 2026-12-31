@@ -48,14 +48,23 @@ CREATE TABLE IF NOT EXISTS activity (
   anaerobic_training_effect REAL,
   training_effect_label  TEXT,
 
-  -- Seconds in each heart-rate zone, from the activity list response. Present on
-  -- 264 of 423 rides and on none before 2024: Garmin began reporting them partway
-  -- through the history. NULL means the ride carried no buckets, not zero seconds.
+  -- Seconds in each heart-rate zone, from the activity list response, and on no ride before
+  -- 2024: Garmin began reporting them partway through the history. A ride without heart rate
+  -- has NULL in all five, or 0 in all five when it is a virtual one. See src/calc/zones.ts.
   hr_zone_1_s            REAL,
   hr_zone_2_s            REAL,
   hr_zone_3_s            REAL,
   hr_zone_4_s            REAL,
   hr_zone_5_s            REAL,
+
+  -- The same in each of Garmin's seven power zones. NULL on a ride without a power meter.
+  power_zone_1_s         REAL,
+  power_zone_2_s         REAL,
+  power_zone_3_s         REAL,
+  power_zone_4_s         REAL,
+  power_zone_5_s         REAL,
+  power_zone_6_s         REAL,
+  power_zone_7_s         REAL,
 
   location_name          TEXT,
   uploaded_at            TEXT,

@@ -87,11 +87,39 @@ describe('efficiencyReading', () => {
     assert.deepEqual(reading.beforeSpan, ['2026-04', '2026-06']);
   });
 
-  it('gives no headline when either side has fewer than 5 rides', () => {
-    const reading = efficiencyReading([...rides('2026-05', 4, 1.2), ...rides('2026-08', 5, 1.3)], TODAY);
+  it('gives no headline until three months hold 5 rides', () => {
+    const reading = efficiencyReading([...rides('2026-05', 1, 1.2), ...rides('2026-08', 4, 1.3)], TODAY);
     assert.equal(reading.recent, null);
+    assert.equal(reading.change, null);
+    assert.equal(reading.current, false);
+  });
+
+  it('gives the figure without a change when nothing earlier holds 5 rides', () => {
+    const reading = efficiencyReading([...rides('2026-05', 4, 1.2), ...rides('2026-08', 5, 1.3)], TODAY);
+    assert.equal(reading.recent, 1.3);
     assert.equal(reading.before, null);
     assert.equal(reading.change, null);
+  });
+
+  it('keeps the last figure through a winter on the trainer, and says it is not current', () => {
+    const reading = efficiencyReading(
+      [...rides('2026-08', 5, 1.2), ...rides('2026-09', 13, 1.3), ...rides('2026-10', 4, 1.3)],
+      '2027-01-10',
+    );
+    assert.equal(reading.recent, 1.3);
+    assert.deepEqual(reading.recentSpan, ['2026-09', '2026-11']);
+    assert.equal(reading.before, 1.2);
+    assert.deepEqual(reading.beforeSpan, ['2026-06', '2026-08']);
+    assert.equal(reading.current, false);
+  });
+
+  it('compares the spring with the last months that had enough, not with an empty winter', () => {
+    const reading = efficiencyReading([...rides('2026-09', 13, 1.3), ...rides('2027-05', 6, 1.4)], '2027-06-10');
+    assert.equal(reading.recent, 1.4);
+    assert.deepEqual(reading.recentSpan, ['2027-03', '2027-05']);
+    assert.equal(reading.before, 1.3);
+    assert.deepEqual(reading.beforeSpan, ['2026-09', '2026-11']);
+    assert.equal(reading.current, true);
   });
 
   it('crosses the year boundary in January', () => {
