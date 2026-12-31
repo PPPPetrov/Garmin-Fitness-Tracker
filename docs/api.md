@@ -255,18 +255,50 @@ heart rate, cadence and location.
 
 ## `GET /api/activities/:id`
 
-One ride, with everything attached to it.
+One ride, with everything attached to it, and its main figures beside the rider's usual ride of
+that kind.
 
 ```json
 {
   "activity":   { "activity_id": 123, "...": "every column" },
-  "powerCurve": [ { "duration_s": 300, "watts": 288.4 } ],
+  "compared":   21,
+  "measures": {
+    "time":     { "value": 4200, "usual": { "median": 3480, "low": 1320, "high": 7800 } },
+    "distance": { "value": 38200, "usual": { "...": "..." } },
+    "climb":    { "value": 410, "usual": null },
+    "load":     { "value": 72, "usual": { "...": "..." } }
+  },
+  "zones": {
+    "heartRate": null,
+    "power":     { "seconds": [600, 900, 1200, 700, 300, 60, 0], "zoneSeconds": 3760 }
+  },
+  "powerCurve": [ { "duration_s": 300, "watts": 262, "year_best": 278 } ],
+  "day": {
+    "rides":  1,
+    "before": { "fitness": 61.2, "fatigue": 70.1 },
+    "after":  { "fitness": 61.5, "fatigue": 75.4 }
+  },
   "fit":        { "status": "parsed", "record_count": 7412, "sample_rate_s": 1, "...": "..." }
 }
 ```
 
-`404 { "error": "Not found" }` if the id is unknown. `powerCurve` is empty and `fit` is `null`
-for a ride with no power meter or one whose file has not been downloaded.
+`404 { "error": "No ride with this id." }` if the id is unknown.
+
+**Usual** is the median of the rides of the same `activity_type` in the 365 days before this one,
+and `compared` is how many there were. A later ride never counts, so the answer for a ride does not
+change as more are ridden. `usual` is `null` when fewer than five of them have that figure.
+
+- `distance.value` is `null` for a distance of zero, which is a sensor that was not there.
+- `load` is the load the model counts, measured or estimated. It is `null` for a ride that neither
+  heart rate nor power measured, and such a ride is in nobody's usual.
+- A kind of `zones` is `null` when no time was recorded in it, five zeros included.
+- `year_best` is the most held for as long in the 365 days before, on a ride of any type, and `null`
+  with fewer than five rides that lasted long enough.
+- `powerCurve` is empty for a ride with no power meter, and for one whose file is not `parsed`: not
+  downloaded yet, or put back because it disagreed with Garmin's own figures.
+- `day` holds the whole day, so two rides on one day share it. It is `null` in the first 42 days of
+  the history, while the curve settles.
+- `fit` is `null` for a ride whose file was never asked for.
 
 ---
 

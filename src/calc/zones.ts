@@ -21,7 +21,11 @@ export const ZONE_COUNT = { heartRate: 5, power: 7 } as const;
 
 export type ZoneKind = keyof typeof ZONE_COUNT;
 
-const COLUMN: Record<ZoneKind, string> = { heartRate: 'hr_zone', power: 'power_zone' };
+/** The columns of `activity` that hold the buckets, first zone first. */
+export const ZONE_COLUMNS: Record<ZoneKind, string[]> = {
+  heartRate: Array.from({ length: ZONE_COUNT.heartRate }, (_, i) => `hr_zone_${i + 1}_s`),
+  power: Array.from({ length: ZONE_COUNT.power }, (_, i) => `power_zone_${i + 1}_s`),
+};
 
 export interface ZoneRide {
   durationS: number | null;
@@ -90,7 +94,7 @@ function totalsForRange(
   to: string,
   database: Database.Database,
 ): ZoneTotals {
-  const columns = Array.from({ length: ZONE_COUNT[kind] }, (_, i) => `${COLUMN[kind]}_${i + 1}_s`);
+  const columns = ZONE_COLUMNS[kind];
   const rows = database
     .prepare(
       `SELECT duration_s, ${columns.join(', ')} FROM activity WHERE local_date BETWEEN ? AND ?`,
