@@ -54,18 +54,23 @@ const TYPE_NAMES: Record<string, string> = {
 
 /**
  * Ride names come from Garmin and the Zwift ones carry a prefix every row shares
- * ("Zwift - Group Ride: Love Riding s 2.0wkg Coffee Ride (D)"). Drop what is common,
- * cap the rest, and use the same short name at every width so the identity column is
- * never the one cut off.
+ * ("Zwift - Group Ride: Love Riding s 2.0wkg Coffee Ride (D)"). Drop what is common.
  */
-export function rideName(name: string | null, fallback: string): string {
-  if (!name) return fallback;
-  const trimmed = name
+export function fullRideName(name: string | null, fallback: string): string {
+  const trimmed = (name ?? '')
     .replace(/^zwift\s*[-–]\s*group ride:\s*/i, '')
     .replace(/^zwift\s*[-–]\s*/i, '')
     .trim();
-  if (!trimmed) return fallback;
-  return trimmed.length > 46 ? `${trimmed.slice(0, 45).trimEnd()}…` : trimmed;
+  return trimmed || fallback;
+}
+
+/**
+ * The name in a table: capped, and the same short name at every width, so the identity column
+ * is never the one cut off.
+ */
+export function rideName(name: string | null, fallback: string): string {
+  const full = fullRideName(name, fallback);
+  return full.length > 46 ? `${full.slice(0, 45).trimEnd()}…` : full;
 }
 
 export function typeName(key: string): string {
@@ -116,6 +121,13 @@ export function mondayOf(iso: string): string {
   const [year, month, day] = iso.split('-').map(Number);
   const weekday = (new Date(Date.UTC(year!, month! - 1, day!)).getUTCDay() + 6) % 7;
   return addDays(iso, -weekday);
+}
+
+/** Six durations a rider actually talks about, from whatever a power curve holds. */
+export function pickDurations<T extends { duration_s: number }>(rows: T[]): T[] {
+  return [5, 60, 300, 600, 1200, 3600]
+    .map((d) => rows.find((r) => r.duration_s === d))
+    .filter((r): r is T => r != null);
 }
 
 export function durationLabel(seconds: number): string {

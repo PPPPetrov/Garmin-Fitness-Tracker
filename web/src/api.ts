@@ -95,6 +95,42 @@ export interface Activity {
   location_name: string | null;
 }
 
+/** A ride with the columns only its own screen shows. */
+export interface RideRecord extends Activity {
+  calories: number | null;
+}
+
+/** The middle one of the rides a ride is held against, and the span they cover. */
+export interface Usual {
+  median: number;
+  low: number;
+  high: number;
+}
+
+export interface Measure {
+  value: number | null;
+  /** Null with too few earlier rides that have the figure. */
+  usual: Usual | null;
+}
+
+/** The screen for one ride. Mirrors `RideDetail` in src/calc/ride.ts. */
+export interface RideDetail {
+  activity: RideRecord;
+  /** Rides of its type in the year before it. */
+  compared: number;
+  measures: Record<'time' | 'distance' | 'climb' | 'load', Measure>;
+  /** Null for a kind that recorded no time. */
+  zones: Record<ZoneKind, Pick<ZoneTotals, 'seconds' | 'zoneSeconds'> | null>;
+  powerCurve: { duration_s: number; watts: number; year_best: number | null }[];
+  /** The whole day the ride was on, or null while the curve still settles. */
+  day: {
+    rides: number;
+    before: { fitness: number; fatigue: number };
+    after: { fitness: number; fatigue: number };
+  } | null;
+  fit: { status: string } | null;
+}
+
 export interface Status {
   coverage: { start: string | null; end: string | null; total: number };
   fieldCoverage: {
@@ -142,10 +178,10 @@ export interface Season {
   load_points: number;
 }
 
-/** A 400 carries the server's one sentence about the input; anything else, its status. */
+/** A 400 or a 404 carries the server's one sentence about the request; anything else, its status. */
 async function get<T>(path: string): Promise<T> {
   const response = await fetch(path);
-  if (response.status === 400) throw await failure(response);
+  if (response.status === 400 || response.status === 404) throw await failure(response);
   if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
   return (await response.json()) as T;
 }

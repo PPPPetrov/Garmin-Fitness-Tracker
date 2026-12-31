@@ -9,7 +9,6 @@ import {
   type LoadDay,
   type PerformanceReport,
   type PowerCurve,
-  type PowerPoint,
   type Season,
   type Status,
   type Week,
@@ -32,6 +31,7 @@ import {
   monthYear,
   num,
   pct,
+  pickDurations,
   rideName,
   shortDate,
   signed,
@@ -747,14 +747,6 @@ function efficiencyLabel(months: PerformanceReport['efficiency']['months']): str
 
 /* As many rides as the two cards beside them are tall, so the row ends on one line. */
 const RECENT_ROWS = 10;
-
-/** Six durations a rider actually talks about, from whatever the curve holds. */
-function pickDurations(rows: PowerPoint[]): PowerPoint[] {
-  const wanted = [5, 60, 300, 600, 1200, 3600];
-  return wanted
-    .map((d) => rows.find((r) => r.duration_s === d))
-    .filter((r): r is PowerPoint => r != null);
-}
 
 function ordinal(n: number): string {
   const rest = n % 100;
