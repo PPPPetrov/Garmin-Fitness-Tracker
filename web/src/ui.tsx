@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { DASH } from './format';
+import { START_COMMAND } from './request';
 import { rideHref } from './route';
 
 /**
@@ -65,19 +66,46 @@ function Info({ children }: { children: ReactNode }) {
   );
 }
 
+/** What could not be read, in the place where it would have stood, and what to do about it. */
+export function LoadError({
+  what,
+  message,
+  inset,
+}: {
+  /** Left out inside a card, whose title says it. */
+  what?: string;
+  message: string;
+  /** In a card whose body has no padding of its own. */
+  inset?: boolean;
+}) {
+  const [before, after] = message.split(START_COMMAND);
+  return (
+    <p className="state state-error" style={inset ? { margin: 16 } : undefined}>
+      <span>
+        {what != null && `Could not load ${what}. `}
+        {before}
+        {after != null && (
+          <>
+            <code>{START_COMMAND}</code>
+            {after}
+          </>
+        )}
+      </span>
+    </p>
+  );
+}
+
 /** One figure of a list inside a card, with its name and a line on what it is. */
 export function Row({
   name,
   sub,
   figure,
   unit,
-  small,
 }: {
   name: string;
   sub: string;
   figure: string;
   unit?: string;
-  small?: boolean;
 }) {
   return (
     <div className="row">
@@ -85,7 +113,7 @@ export function Row({
         <div className="row-name">{name}</div>
         <div className="row-sub">{sub}</div>
       </div>
-      <div className="row-figure" style={small ? { fontSize: 'var(--fs-small)' } : undefined}>
+      <div className="row-figure">
         {figure === DASH ? <span className="dash">{DASH}</span> : figure}
         {unit && <span className="unit"> {unit}</span>}
       </div>

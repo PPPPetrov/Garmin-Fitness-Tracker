@@ -172,6 +172,7 @@ export function App() {
   const marked =
     place.screen === 'ride' ? 'activities' : place.screen === 'season' ? 'trends' : place.screen;
   const coverage = status?.coverage ?? null;
+  const syncing = pressed || status?.syncing === true;
   const fresh = status ? freshness(status, isoDaysAgo(0)) : { text: '…', warn: false };
 
   const brand = (
@@ -182,7 +183,7 @@ export function App() {
         <span className="brand-sub fig">
           {coverage?.start
             ? `${num(coverage.total)} rides since ${monthYear(coverage.start, true)}`
-            : 'Local database'}
+            : 'On this computer'}
         </span>
       </span>
     </a>
@@ -247,7 +248,7 @@ export function App() {
               className="btn"
               type="button"
               onClick={pressSync}
-              disabled={pressed || status?.syncing}
+              disabled={syncing}
             >
               <SyncIcon />
               Sync
@@ -273,7 +274,7 @@ export function App() {
 
         <main className="page">
           <DataVersion.Provider value={version}>
-            {place.screen === 'overview' && <Overview headlineSlot={headlineSlot} />}
+            {place.screen === 'overview' && <Overview headlineSlot={headlineSlot} syncing={syncing} />}
             {place.screen === 'trends' && <Trends />}
             {place.screen === 'season' && (
               <Season
@@ -282,7 +283,7 @@ export function App() {
                 onRecordType={setRecordType}
               />
             )}
-            {place.screen === 'performance' && <Performance />}
+            {place.screen === 'performance' && <Performance syncing={syncing} />}
             {place.screen === 'planning' && <Planning />}
             {marked === 'activities' && (
               <div hidden={place.screen === 'ride'}>

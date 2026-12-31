@@ -4,12 +4,12 @@ import { DASH, monthYear, num } from '../format';
 /**
  * Why there is no critical power for now. A window can hold powered rides and still give no
  * fit — no twenty-minute effort, or bests that do not fall the way all-out ones do — and
- * telling that rider they have no powered rides would be false.
+ * telling that rider they have no rides with power would be false.
  */
 export function noEstimateReason(ridesInWindow: number): string {
   return ridesInWindow > 0
-    ? 'Not enough hard efforts in the last 90 days to fit'
-    : 'No powered ride in the last 90 days';
+    ? 'Too few hard efforts in the last 90 days'
+    : 'No ride with power in the last 90 days';
 }
 
 /** A span of months: "Sep–Nov", with the year once it is not the current one. */
@@ -74,11 +74,34 @@ export function vo2maxReading(months: readonly Vo2maxMonth[]): Vo2maxReading | n
  */
 export function noFindingText(filesRead: boolean, ridesInWindow: number): string {
   if (!filesRead) {
-    return 'Your rides have power, but no ride file has been read yet, so there is nothing to measure.';
+    return 'Your rides have power, but their power files are not here yet.';
   }
   return ridesInWindow > 0
     ? 'Critical power needs a few hard efforts, and the last 90 days hold too few of them.'
-    : 'No powered ride in the last 90 days, so there is nothing current to measure.';
+    : 'No ride with power in the last 90 days, so there is nothing current to measure.';
+}
+
+/**
+ * What a card says when it has no power file to draw from. On a first run the screens open while the
+ * files are still on their way, and Sync cannot be pressed then.
+ */
+export function noPowerFilesText(syncing: boolean): string {
+  return syncing ? 'The power files are still coming in.' : 'No power files yet. Press Sync.';
+}
+
+/** The same for this season and the last, which can also be empty because the year has just begun. */
+export function noSeasonPowerText({
+  filesRead,
+  syncing,
+  year,
+}: {
+  filesRead: boolean;
+  syncing: boolean;
+  year: number;
+}): string {
+  return filesRead
+    ? `No ride with power by this day in ${year} or ${year - 1}.`
+    : noPowerFilesText(syncing);
 }
 
 /**

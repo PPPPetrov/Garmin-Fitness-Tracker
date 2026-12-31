@@ -9,7 +9,7 @@ import {
 import { ColumnLegend, Columns } from '../charts/Columns';
 import { num, thisYear, typeName } from '../format';
 import { seasonHref, type SeasonId } from '../route';
-import { Card, RideLink } from '../ui';
+import { Card, LoadError, RideLink } from '../ui';
 import {
   eddingtonLines,
   recordRows,
@@ -72,7 +72,7 @@ export function Season({
       </div>
 
       {review.state === 'loading' && <Loading allTime={season === 'all'} />}
-      {review.state === 'error' && <p className="state state-error">{review.message}</p>}
+      {review.state === 'error' && <LoadError message={review.message} />}
       {ready && (
         <div className="stack">
           <div className="grid ride-figures">

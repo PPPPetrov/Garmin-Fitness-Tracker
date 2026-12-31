@@ -15,13 +15,15 @@ import {
   thisYear,
   watts,
 } from '../format';
-import { Card, Delta } from '../ui';
+import { Card, Delta, LoadError } from '../ui';
 import { EfficiencyCaption } from './EfficiencyCaption';
 import {
   efficiencyEmptyText,
   noEstimateReason,
   noFindingText,
+  noPowerFilesText,
   noPowerFinding,
+  noSeasonPowerText,
   performanceParts,
   spanLabel,
   vo2maxReading,
@@ -32,7 +34,7 @@ import {
 const FIGURE_GRID = ['', 'grid-1-1', 'grid-1-1-1', 'grid-1-1-1-1'];
 
 /** The screen's question: is my body getting stronger, not just busier? */
-export function Performance() {
+export function Performance({ syncing }: { syncing: boolean }) {
   const report = useApi<PerformanceReport>('/api/performance');
 
   if (report.state === 'error') return <Failed message={report.message} />;
@@ -97,7 +99,7 @@ export function Performance() {
             </div>
             <div className="caption">
               {ramp == null
-                ? 'Needs a week past the warm-up'
+                ? 'Comes seven weeks after your first ride'
                 : `${
                     ramp.perWeek >= 0
                       ? `Faster than ${ramp.percentile}% of your weeks`
@@ -156,7 +158,7 @@ export function Performance() {
               }
             >
               {cpMonths.length === 0 ? (
-                <p className="state">No ride file read yet, so there is no estimate to draw.</p>
+                <p className="state">{noPowerFilesText(syncing)}</p>
               ) : (
                 <>
                   <LineChart
@@ -198,7 +200,7 @@ export function Performance() {
               )}
             </Card>
 
-            <PowerBySeason />
+            <PowerBySeason filesRead={cpMonths.length > 0} syncing={syncing} />
           </div>
         )}
 
@@ -300,8 +302,8 @@ export function Performance() {
                 )}
                 <div className="row">
                   <div className="row-main">
-                    <div className="row-name">Held back</div>
-                    <div className="row-sub">By the Garmin power check</div>
+                    <div className="row-name">Left out</div>
+                    <div className="row-sub">Rides whose power does not match Garmin's</div>
                   </div>
                   <div className="row-figure">{num(heldBack)}</div>
                 </div>
@@ -388,7 +390,7 @@ function performanceFinding({
 function criticalPowerCaption(
   latest: PerformanceReport['criticalPower']['months'][number] | null,
 ): ReactNode {
-  if (latest == null) return 'No ride file read yet';
+  if (latest == null) return 'No power files yet';
   if (latest.cp == null || latest.wPrimeJ == null) return noEstimateReason(latest.rides);
   const wPrime = `W′ ${(latest.wPrimeJ / 1000).toFixed(1)} kJ`;
   if (latest.garminFtp == null) return wPrime;
@@ -416,7 +418,7 @@ function Vo2maxCaption({ change }: { change: Vo2maxReading['change'] }) {
 const PEAK_DURATIONS = [5, 60, 300, 600, 1200, 3600];
 
 /** This year's bests against the same months of last year. Moved here from Trends. */
-function PowerBySeason() {
+function PowerBySeason({ filesRead, syncing }: { filesRead: boolean; syncing: boolean }) {
   /* A season in progress is held against the same span of the one before it. */
   const todayIso = isoDaysAgo(0);
   const year = thisYear();
@@ -426,6 +428,8 @@ function PowerBySeason() {
   const lastSeason = useApi<PowerCurve>(
     `/api/power-curve?since=${year - 1}-01-01&to=${year - 1}${monthDay}`,
   );
+
+  const failed = thisSeason.state === 'error' ? thisSeason : lastSeason;
 
   const powerBySeason = PEAK_DURATIONS.map((duration) => ({
     duration,
@@ -442,15 +446,13 @@ function PowerBySeason() {
       info="This year against the same months of last year, from the original ride files. Only rides with a power meter are in it."
       flush
     >
-      {thisSeason.state === 'error' && (
-        <p className="state state-error" style={{ margin: 16 }}>
-          {thisSeason.message}
-        </p>
-      )}
+      {failed.state === 'error' && <LoadError inset message={failed.message} />}
       {powerBySeason.length === 0 ? (
-        thisSeason.state === 'ready' && (
+        thisSeason.state === 'ready' &&
+        lastSeason.state === 'ready' &&
+        heldBack === 0 && (
           <p className="state" style={{ margin: 16 }}>
-            No ride files parsed yet. Run <code>npm run sync:fit</code> to download them.
+            {noSeasonPowerText({ filesRead, syncing, year })}
           </p>
         )
       ) : (
@@ -510,13 +512,10 @@ function Failed({ message }: { message: string }) {
       <div className="title-row">
         <div className="title-block">
           <h1>Performance</h1>
-          <p className="subtitle">The numbers below could not be read from the local database.</p>
+          <p className="subtitle">Your figures could not be loaded.</p>
         </div>
       </div>
-      <p className="state state-error">
-        Could not load the performance figures: {message}. The API server may not be running.
-        Start it with <code>npm run dev</code>.
-      </p>
+      <LoadError what="the performance figures" message={message} />
     </>
   );
 }
@@ -528,7 +527,7 @@ function Loading() {
       <div className="title-row">
         <div className="title-block">
           <h1>Performance</h1>
-          <p className="subtitle">Reading the local database…</p>
+          <p className="subtitle">Loading your figures…</p>
         </div>
       </div>
       <div className="stack">

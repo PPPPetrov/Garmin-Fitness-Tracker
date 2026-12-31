@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { connectKey, type Status } from '../api';
+import { APP_FAILED } from '../request';
 import {
   connectProblem,
   expiredText,
@@ -111,11 +112,7 @@ function KeyForm({
       return;
     }
     setAsking(false);
-    setProblem(
-      answer
-        ? connectProblem(answer)
-        : 'Something went wrong in the app. The terminal says what, or start it again with npm run dev.',
-    );
+    setProblem(answer ? connectProblem(answer) : APP_FAILED);
     field.current?.select();
   }
 

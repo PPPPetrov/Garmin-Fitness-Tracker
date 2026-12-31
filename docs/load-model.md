@@ -168,7 +168,7 @@ instead. It stores nothing; it reads `daily_load` and reports a position.
 | Figure | What it is |
 | --- | --- |
 | `percentile`, `rank` | Where today's form falls among all non-warm-up days. The percentile is **floored**: with four days above it, 99.65% must not round to 100 and claim today beat every day on record. |
-| `band` | Which fifth of the rider's own distribution today is in. A fifth, never a number. |
+| `band` | Which fifth of the rider's own distribution today is in. A fifth, never a number. The screen says it in words, from "much fresher than usual" to "much more tired than usual", once there are 28 measured days to call usual. |
 | `streak` | Consecutive days ending today on the same side of zero. Zero itself counts as the fresh side, so a run does not break on it. |
 | `change` | Form **and** fitness over the same 28 days. |
 | `lastInBand` | The last day before the current run that was also in this band. |

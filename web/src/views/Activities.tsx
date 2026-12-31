@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApi, type Activity, type RideType } from '../api';
 import { DASH, duration, km, num, rideName, typeName, watts } from '../format';
-import { Card, RideLink } from '../ui';
+import { Card, LoadError, RideLink } from '../ui';
 import { rideLoad } from './rideLoad';
 
 interface Page {
@@ -87,7 +87,7 @@ export function Activities({ search }: { search: string }) {
           <a
             className="btn-quiet"
             href="/api/export/database"
-            title="A copy of the whole database, whatever the filter"
+            title="A copy of everything, whatever the filter"
             download
           >
             Back up
@@ -136,11 +136,7 @@ export function Activities({ search }: { search: string }) {
           ) : undefined
         }
       >
-        {page.state === 'error' && (
-          <p className="state state-error" style={{ margin: 16 }}>
-            Could not load the rides: {page.message}
-          </p>
-        )}
+        {page.state === 'error' && <LoadError inset what="the rides" message={page.message} />}
 
         {page.state === 'ready' && page.data.total === 0 && (
           <p className="state" style={{ margin: 16 }}>

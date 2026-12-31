@@ -1188,6 +1188,7 @@ tbody tr:hover td {
 }
 
 code {
+  white-space: nowrap;
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--raised);
