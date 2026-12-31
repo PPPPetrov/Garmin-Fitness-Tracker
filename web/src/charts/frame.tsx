@@ -1,3 +1,5 @@
+import { tickText } from './scale';
+
 /** What every full chart has around its marks: the scale on its left and the tooltip. */
 
 export function YAxis({
@@ -35,7 +37,7 @@ export function YAxis({
             fill="var(--muted)"
             style={{ fontVariantNumeric: 'tabular-nums' }}
           >
-            {t}
+            {tickText(t)}
           </text>
         </g>
       ))}

@@ -149,9 +149,8 @@ their load reads as next to nothing.
   table that shows it.
 - The load calendar gives an estimated day a **dashed** edge and draws an unmeasured one
   **hatched** instead of filled. Trends breaks both down by ride type.
-- When unmeasured rides are half or more of the last 42 days' riding, Overview's headline says
-  that instead of reporting a drop in fitness. Estimated ones do not change the headline: on the
-  trainer, without a strap, every ride is one.
+- When unmeasured rides are half or more of the last 42 days' riding, Overview opens with a notice
+  that says so. Estimated ones bring no notice: on the trainer, without a strap, every ride is one.
 
 An unmeasured ride is not corrected. The work happened and nothing recorded how hard it was; the
 honest thing is to say so where the number is read, not to interpolate something plausible.

@@ -77,33 +77,6 @@ export const ActivitiesIcon = () => (
   </SolidIcon>
 );
 
-export const TrendIcon = () => (
-  <Icon>
-    <path d="M1.75 11.5 5.5 7.25l3 2.5 5.75-6" />
-    <path d="M10.75 3.75h3.5v3.5" />
-  </Icon>
-);
-
-export const BikeIcon = () => (
-  <Icon>
-    <circle cx="3.5" cy="10.5" r="2.65" />
-    <circle cx="12.5" cy="10.5" r="2.65" />
-    <path d="M3.5 10.5 6.05 6h4.15l-2.65 4.5L5.35 4.35M4.25 4.15H6.4M12.5 10.5 9.75 3.85h1.95" />
-  </Icon>
-);
-
-export const HeartIcon = () => (
-  <Icon>
-    <path d="M8 13.5S2.25 10.2 2.25 6.3A3 3 0 0 1 8 5a3 3 0 0 1 5.75 1.3C13.75 10.2 8 13.5 8 13.5z" />
-  </Icon>
-);
-
-export const PowerIcon = () => (
-  <Icon>
-    <path d="M9 1.75 3.25 9H8l-1 5.25L12.75 7H8z" />
-  </Icon>
-);
-
 export const SearchIcon = () => (
   <Icon>
     <circle cx="7" cy="7" r="4.75" />

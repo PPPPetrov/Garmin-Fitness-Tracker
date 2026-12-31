@@ -1,5 +1,5 @@
 import type { FormBand, FormPosition, Season, Status } from '../api';
-import { longDate, num, shortDate, signed, stamp } from '../format';
+import { longDate, num, shortDate, stamp } from '../format';
 
 /**
  * How many of the recent rides it takes for something about them to be worth saying. Below
@@ -41,11 +41,6 @@ export function formStep(
 ): string | null {
   if (position == null || position.measuredDays < USUAL_AFTER_DAYS) return null;
   return FORM_STEP[position.band];
-}
-
-/** Why there is no form to place: no ride at all, or not yet six weeks since the first. */
-export function noFormText(hasRides: boolean): string {
-  return hasRides ? 'The first six weeks are still settling.' : 'No rides yet.';
 }
 
 function ordinal(n: number): string {
@@ -120,67 +115,48 @@ export function freshness(
   return { text: `Synced ${stamp(lastSync.finished_at)}`, warn: false };
 }
 
+/** What to put in the place of a dashboard that has nothing to show yet. */
+export function nothingYet(otherSports: number): { title: string; detail: string } {
+  if (otherSports === 0) {
+    return { title: 'No rides yet', detail: 'Run a sync to bring in your Garmin history.' };
+  }
+  const sent =
+    otherSports === 1 ? '1 activity of another sport' : `${num(otherSports)} activities of other sports`;
+  return { title: 'No cycling yet', detail: `Garmin sent ${sent}. This app counts only cycling.` };
+}
+
 /**
- * The one fact on Overview that most needs attention. Whatever makes the figures wrong outranks
- * the figures: first a missing sync, then rides the load model cannot measure. A load estimated
- * from power is neither: it is every ride on the trainer, and it is marked where it is shown.
+ * What makes the figures wrong, said before them: first a missing sync, then rides the load model
+ * cannot measure. A load estimated from power is neither: it is every ride on the trainer, and it
+ * is marked where it is shown. Null when the figures can stand for themselves.
  */
-export function overviewHeadline({
-  fitness,
-  change,
-  form,
-  step,
+export function overviewNotice({
   syncedOn,
   recent,
-  otherSports,
   today,
 }: {
-  fitness: number | null;
-  /** Fitness against the same day last year, when there is one to compare with. */
-  change: number | null;
-  form: number | null;
-  /** Form in words, when there is a usual to hold it against. */
-  step: string | null;
   syncedOn: string | null;
   /** Rides within the fitness window, and how many of them have no usable load at all. */
   recent: { rides: number; unmeasured: number };
-  /** Activities of other sports that a sync has brought in. */
-  otherSports: number;
   today: string;
-}): { title: string; detail: string } {
-  if (fitness == null && otherSports > 0) {
-    const sent =
-      otherSports === 1 ? '1 activity of another sport' : `${num(otherSports)} activities of other sports`;
-    return { title: 'No cycling yet', detail: `Garmin sent ${sent}. This app counts only cycling.` };
-  }
-  if (fitness == null) {
-    return { title: 'No rides yet', detail: 'Run a sync to bring in your Garmin history.' };
-  }
+}): { title: string; detail: string; sync: boolean } | null {
   if (syncedOn != null && isStale(syncedOn, today)) {
     return {
       title: `No sync for ${num(daysBetween(syncedOn, today))} days`,
-      detail: `Fitness ${num(fitness)} and form ${signed(form ?? 0)} count every day since ${shortDate(syncedOn)} as rest. Sync to bring in your rides.`,
+      detail: `Every day since ${shortDate(syncedOn)} counts as rest, so fitness and fatigue read low and form reads high.`,
+      sync: true,
     };
   }
-
   const unmeasured = mostOf(recent.unmeasured, recent.rides);
   if (unmeasured) {
     return {
       title: `${unmeasured} not measured`,
-      detail: `Their training load could not be worked out, so fitness ${num(fitness)} and form ${signed(form ?? 0)} leave out most of their work.`,
+      detail:
+        'Their training load could not be worked out, so fitness, fatigue and form leave out most of their work.',
+      sync: false,
     };
   }
-
-  const against =
-    change == null
-      ? ''
-      : change === 0
-        ? ', level with last year'
-        : `, ${change > 0 ? 'up' : 'down'} ${num(Math.abs(change))} on last year`;
-  return {
-    title: `Fitness ${num(fitness)}${against}`,
-    detail: `${step ? `${step}. ` : ''}Form ${signed(form ?? 0)}.`,
-  };
+  return null;
 }
 
 /** This year and the one before it. A year with no ride yet is a real zero, not a gap. */
@@ -195,23 +171,9 @@ export function seasonPair(
   };
 }
 
-/**
- * How the year stands against the last one, both only as far as today. Early in January last year
- * may have no ride by this day, which does not make this year the first on record.
- */
-export function seasonNote(
-  { now, before }: { now: Season; before: Season | null },
-  since: string | null,
-): string {
-  if (since == null) return 'No rides yet';
-  if (before == null) {
-    return Number(since.slice(0, 4)) < now.year
-      ? `No ride by this day in ${now.year - 1}`
-      : 'Your first season on record';
-  }
-  const gap = Math.round(now.km) - Math.round(before.km);
-  if (gap === 0) return `Level with ${before.year} by this day`;
-  return `${num(Math.abs(gap))} ${gap > 0 ? 'more' : 'fewer'} than ${before.year} by this day`;
+/** What the year is held against, both only as far as today. */
+export function seasonBase({ now, before }: { now: Season; before: Season | null }): string {
+  return before == null ? `Nothing by this day in ${now.year - 1}` : `on ${before.year} by this day`;
 }
 
 /** Why this week shows no riding: none was done, or none has been brought in. */

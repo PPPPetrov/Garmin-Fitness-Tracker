@@ -1,8 +1,17 @@
 import { useState, type ReactNode } from 'react';
 import { useApi, type RideDetail, type ZoneKind } from '../api';
-import { RangeTrack, ZoneColumns } from '../charts/Mini';
+import { RangeTrack, ZoneRows } from '../charts/Mini';
 import { duration, durationLabel, fullRideName, pct, typeName, watts } from '../format';
-import { Card, LoadError, More } from '../ui';
+import {
+  Card,
+  Info,
+  LoadError,
+  LoadingStrip,
+  MetricStrip,
+  More,
+  Segments,
+  type Metric,
+} from '../ui';
 import {
   comparedWith,
   dayNote,
@@ -11,18 +20,19 @@ import {
   powerRows,
   rideFigures,
   rideWhen,
+  tooFew,
   zoneKinds,
   zoneTime,
   type PowerRow,
-  type RideFigure,
 } from './rideCopy';
 import { hardShare, ZONES } from './zonesCopy';
 
-/**
- * The screen's question: was this ride hard or easy for me? Its main figures stand beside the
- * usual ride of its kind. What a ride has no data for is not drawn, so a trainer ride without a
- * strap and a mountain bike ride without power are both whole screens.
- */
+/* The screen's question: was this ride hard or easy for me?
+
+   Built on the dashboard-design skill, with the same differences as Overview.tsx. Its main figures
+   stand beside the usual ride of its kind, and pick no chart. What a ride has no data for is not
+   drawn, so a trainer ride without a strap and a mountain bike ride without power are both whole
+   screens. */
 export function Ride({ id }: { id: number }) {
   const ride = useApi<RideDetail>(`/api/activities/${id}`, [id]);
 
@@ -38,10 +48,15 @@ export function Ride({ id }: { id: number }) {
                   typeName(ride.data.activity.activity_type),
                 )}
               </h1>
-              <p className="subtitle fig">{rideWhen(ride.data.activity)}</p>
-              <p className="subtitle fig">
-                {comparedWith(ride.data.activity.activity_type, ride.data.compared)}
-              </p>
+              <div className="subtitle fig">
+                {[
+                  rideWhen(ride.data.activity),
+                  tooFew(ride.data.activity.activity_type, ride.data.compared),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                <Info>{comparedWith(ride.data.activity.activity_type, ride.data.compared)}</Info>
+              </div>
             </>
           ) : (
             <h1>Ride</h1>
@@ -81,11 +96,7 @@ function Cards({ ride }: { ride: RideDetail }) {
 
   return (
     <div className="stack">
-      <div className="grid ride-figures">
-        {rideFigures(ride).map((f) => (
-          <FigureCard key={f.title} figure={f} />
-        ))}
-      </div>
+      <MetricStrip metrics={figuresOf(ride)} label="This ride" />
 
       {kinds.length + power.length > 0 ? (
         <div className="grid grid-2-1">
@@ -110,21 +121,16 @@ function Cards({ ride }: { ride: RideDetail }) {
   );
 }
 
-function FigureCard({ figure: { title, figure, unit, aside, usual } }: { figure: RideFigure }) {
-  return (
-    <Card title={title} aside={aside}>
-      <div className="figure">
-        {figure}
-        {unit != null && <span className="unit">{unit}</span>}
-      </div>
-      {usual != null && (
-        <>
-          <RangeTrack dot={usual.dot} mark={usual.mark} label={usual.label} />
-          <div className="caption fig">{usual.text}</div>
-        </>
-      )}
-    </Card>
-  );
+/** Each main figure with the line it stands on among the rides like it. */
+function figuresOf(ride: RideDetail): Metric[] {
+  return rideFigures(ride).map(({ title, figure, unit, aside, usual }) => ({
+    id: title,
+    name: title,
+    figure,
+    unit: unit ?? undefined,
+    picture: usual && <RangeTrack dot={usual.dot} mark={usual.mark} label={usual.label} />,
+    base: [usual?.text, aside].filter(Boolean).join(' · ') || undefined,
+  }));
 }
 
 function ZonesCard({ zones, kinds }: { zones: RideDetail['zones']; kinds: ZoneKind[] }) {
@@ -141,23 +147,22 @@ function ZonesCard({ zones, kinds }: { zones: RideDetail['zones']; kinds: ZoneKi
       aside={kinds.length === 1 ? ZONES[kind].tab : undefined}
     >
       {kinds.length > 1 && (
-        <div className="seg seg-fill zone-kinds" role="group" aria-label="Zones by">
-          {(['heartRate', 'power'] as const).map((k) => (
-            <button key={k} type="button" aria-pressed={k === kind} onClick={() => setChosen(k)}>
-              {ZONES[k].tab}
-            </button>
-          ))}
+        <div className="zone-kinds">
+          <Segments
+            options={(['heartRate', 'power'] as const).map((k) => ({ id: k, label: ZONES[k].tab }))}
+            value={kind}
+            onChange={setChosen}
+            label="Zones by"
+            fill
+          />
         </div>
       )}
-      <div className="lead">
-        <ZoneColumns shares={seconds.map((s) => s / zoneSeconds)} values={seconds.map(zoneTime)} />
-        <div>
-          <div className="figure">{pct(hard ?? 0, 1)}</div>
-          <div className="caption fig">
-            in {ZONES[kind].hard}, of {duration(zoneSeconds)} recorded
-          </div>
-        </div>
+      <div className="figure figure-mid">
+        {pct(hard ?? 0, 1)}
+        <span className="unit">{ZONES[kind].hard}</span>
       </div>
+      <div className="caption fig">of {duration(zoneSeconds)} recorded</div>
+      <ZoneRows seconds={seconds} zoneSeconds={zoneSeconds} print={zoneTime} />
     </Card>
   );
 }
@@ -242,14 +247,7 @@ function DayCard({ ride, day }: { ride: RideDetail; day: NonNullable<RideDetail[
 function Loading() {
   return (
     <div className="stack">
-      <div className="grid ride-figures">
-        {['Time', 'Distance', 'Climb', 'Load'].map((title) => (
-          <Card title={title} key={title}>
-            <div className="skeleton skeleton-value" />
-            <div className="skeleton skeleton-row" />
-          </Card>
-        ))}
-      </div>
+      <LoadingStrip names={['Time', 'Distance', 'Climb', 'Load']} />
       <div className="grid grid-2-1">
         <Card title="Time in zone">
           <div className="skeleton skeleton-plot" style={{ height: 270 }} />

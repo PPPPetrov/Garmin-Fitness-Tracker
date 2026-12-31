@@ -10,6 +10,7 @@ import {
   progressRows,
   progressSpan,
   scenarioClause,
+  wayRows,
 } from './planningCopy.js';
 
 const TODAY = '2026-10-25';
@@ -155,7 +156,7 @@ describe('planningFinding', () => {
   it('reports the event for a taper', () => {
     assert.equal(
       planningFinding(report({}), TODAY),
-      'If you ride half your usual from 19 Nov, form on 29 Nov is +23.3, fresher than 91% of your days, with fitness 63.0, 13.0 under yesterday.',
+      'If you ride half your usual from 19 Nov, form on 29 Nov is +23.3, fresher than 91% of days, with fitness 63.0, 13.0 under yesterday.',
     );
   });
 
@@ -182,7 +183,7 @@ describe('planningFinding', () => {
     const scenario = { ...rest, eventDate: '2026-11-29', switchDate: '2026-11-29', beforePct: 50, afterPct: 0 };
     assert.equal(
       planningFinding(report({ scenario }), TODAY),
-      'If you ride half your usual until 28 Nov, form on 29 Nov is +23.3, fresher than 91% of your days, with fitness 63.0, 13.0 under yesterday.',
+      'If you ride half your usual until 28 Nov, form on 29 Nov is +23.3, fresher than 91% of days, with fitness 63.0, 13.0 under yesterday.',
     );
   });
 
@@ -193,31 +194,61 @@ describe('planningFinding', () => {
       'If you rest from today, form peaks at +47.7 on 6 Nov, and fitness falls to 56.9 by then.',
     );
   });
-
-  it('opens with the passed event when there is one', () => {
-    assert.ok(
-      planningFinding(report({ scenario: rest, past: '2026-10-20' }), TODAY).startsWith(
-        'Your event on 20 Oct has passed. If you rest from today',
-      ),
-    );
-  });
 });
 
 describe('formCaption', () => {
   it('says fresher when form is not negative', () => {
-    assert.equal(formCaption(report({}).event), 'Fresher than 91% of your days');
+    assert.equal(formCaption(report({}).event), 'fresher than 91% of days');
   });
 
   it('says more tired by rank when form is negative', () => {
     const e = { ...report({}).event, form: -5, rank: 801, measuredDays: 1000 };
-    assert.equal(formCaption(e), 'More tired than 80% of your days');
+    assert.equal(formCaption(e), 'more tired than 80% of days');
   });
 
   it('places nothing against a history without a measured day', () => {
     /* As it arrives: a share of no days is not a number, and JSON has only null for that. */
     const none = { ...report({}).event, percentile: null, rank: 1, measuredDays: 0 };
-    assert.equal(formCaption(none), 'Too few weeks of riding to compare with');
-    assert.equal(formCaption({ ...none, form: -5 }), 'Too few weeks of riding to compare with');
+    assert.equal(formCaption(none), 'too few weeks to compare');
+    assert.equal(formCaption({ ...none, form: -5 }), 'too few weeks to compare');
     assert.doesNotMatch(planningFinding({ ...report({}), event: none }, '2026-10-25'), /null|NaN|too few/i);
+  });
+});
+
+describe('wayRows', () => {
+  const day = (date: string, fitness: number, form: number) => ({ date, fitness, form });
+  const base = report({
+    start: { date: '2026-10-24', fitness: 76, fatigue: 90, form: -14 },
+    switchDay: day('2026-11-19', 76.4, -1.2),
+    turnsPositive: '2026-11-02',
+    series: [day('2026-11-01', 75.1, -0.8), day('2026-11-02', 74.9, 0.6)] as PlanningReport['series'],
+  });
+  const names = (r: PlanningReport) => wayRows(r, TODAY).map((row) => row.name);
+
+  it('has the days in their order, each with what is carried into it', () => {
+    assert.deepEqual(wayRows(base, TODAY), [
+      { name: 'This morning', ...day(TODAY, 76, -14) },
+      { name: 'Form above zero', ...day('2026-11-02', 75.1, 0.6) },
+      { name: 'Peak form', ...day('2026-11-06', 56.92, 47.66) },
+      { name: 'The switch', ...day('2026-11-19', 76.4, -1.2) },
+      { name: 'The day', ...day('2026-11-29', 62.99, 23.28) },
+    ]);
+  });
+
+  it('leaves out a switch that changes nothing, and a peak that is the day itself', () => {
+    const flat = { ...base, scenario: rest, peak: day('2026-11-29', 62.99, 23.28) };
+    assert.deepEqual(names(flat), ['This morning', 'Form above zero', 'The day']);
+  });
+
+  it('says so when form stays below zero, and nothing when it is above already', () => {
+    const never = { ...base, turnsPositive: null };
+    assert.deepEqual(wayRows(never, TODAY).at(-2), {
+      name: 'Form above zero',
+      date: null,
+      form: null,
+      fitness: null,
+    });
+    const above = { ...never, start: { ...base.start, form: 3 } };
+    assert.ok(!names(above).includes('Form above zero'));
   });
 });

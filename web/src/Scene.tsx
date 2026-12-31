@@ -1,12 +1,15 @@
 /**
- * The mountains behind the screen: three ridges at dusk with haze lying between them, and the
- * light trail of a road climbing the nearest one. Drawn from fixed seeds, so it is the same
+ * The mountains behind the header: three ridges at dusk with haze lying between them, and the
+ * light trail of a road climbing the nearest one. Only a band across the summits is shown. Drawn from fixed seeds, so it is the same
  * every time, and decorative, so it is hidden from assistive technology.
  */
 
 const WIDTH = 1600;
 const HEIGHT = 720;
 const STEP = 5;
+
+/** The part of the drawing that is shown, from over the summits to the foot of the road. */
+const BAND = { top: 130, height: 270 };
 
 /** A small seeded generator: the same seed always gives the same ridge. */
 function random(seed: number): () => number {
@@ -76,8 +79,8 @@ export function Scene() {
   return (
     <svg
       className="scene"
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      preserveAspectRatio="xMidYMin slice"
+      viewBox={`0 ${BAND.top} ${WIDTH} ${BAND.height}`}
+      preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
     >
       <defs>

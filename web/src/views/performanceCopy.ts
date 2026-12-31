@@ -69,39 +69,11 @@ export function vo2maxReading(months: readonly Vo2maxMonth[]): Vo2maxReading | n
 }
 
 /**
- * The finding when no rule has anything to say, for a rider with a power meter. The files with
- * the power in them come down last, so on a first sync the rides are here for a while without.
- */
-export function noFindingText(filesRead: boolean, ridesInWindow: number): string {
-  if (!filesRead) {
-    return 'Your rides have power, but their power files are not here yet.';
-  }
-  return ridesInWindow > 0
-    ? 'Critical power needs a few hard efforts, and the last 90 days hold too few of them.'
-    : 'No ride with power in the last 90 days, so there is nothing current to measure.';
-}
-
-/**
  * What a card says when it has no power file to draw from. On a first run the screens open while the
  * files are still on their way, and Sync cannot be pressed then.
  */
 export function noPowerFilesText(syncing: boolean): string {
   return syncing ? 'The power files are still coming in.' : 'No power files yet. Press Sync.';
-}
-
-/** The same for this season and the last, which can also be empty because the year has just begun. */
-export function noSeasonPowerText({
-  filesRead,
-  syncing,
-  year,
-}: {
-  filesRead: boolean;
-  syncing: boolean;
-  year: number;
-}): string {
-  return filesRead
-    ? `No ride with power by this day in ${year} or ${year - 1}.`
-    : noPowerFilesText(syncing);
 }
 
 /**
@@ -128,10 +100,34 @@ export function performanceParts({
   };
 }
 
-/** The finding for a rider without a power meter: the one thing here that needs none. */
-export function noPowerFinding(perWeek: number | null): string {
-  if (perWeek == null) return 'A few more weeks of riding will show how fast your fitness moves.';
-  const rate = num(Math.abs(perWeek), 1);
-  if (rate === num(0, 1)) return 'Fitness is level.';
-  return `Fitness is ${perWeek > 0 ? 'up' : 'down'} ${rate} a week.`;
+/** What efficiency is, the same wherever it is drawn. */
+export const EFFICIENCY_INFO =
+  'Normalized power per heartbeat on road rides that have both. More watts for the same heartbeat means a better aerobic engine. The line is the median of each month with 3 such rides or more; the figure is over the latest three full months with 5. Indoor rides are left out, because heart rate runs differently on a trainer, and a hot month reads lower.';
+
+/**
+ * How much fitness changed over the seven days before each day: the same sum as the server's ramp
+ * rate. Null where either day still sat inside the warm-up.
+ */
+export function rampSeries(
+  days: readonly { fitness: number; is_warmup: number }[],
+): (number | null)[] {
+  return days.map((day, i) => {
+    const before = days[i - 7];
+    if (before == null || day.is_warmup !== 0 || before.is_warmup !== 0) return null;
+    return day.fitness - before.fitness;
+  });
+}
+
+/** Where the ramp rate stands among the rider's own weeks: how fast a rise, or how steep a fall. */
+export function rampPlace(ramp: { perWeek: number; percentile: number; percentAbove: number }): string {
+  return ramp.perWeek >= 0
+    ? `faster than ${ramp.percentile}% of weeks`
+    : `steeper than ${ramp.percentAbove}% of weeks`;
+}
+
+/** Faster than nine in ten of the rider's own weeks is worth a look before it goes on. */
+const FAST_FROM = 90;
+
+export function rampFlag(ramp: { perWeek: number; percentile: number }): string | undefined {
+  return ramp.perWeek > 0 && ramp.percentile >= FAST_FROM ? 'Fast' : undefined;
 }

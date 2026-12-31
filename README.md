@@ -60,7 +60,7 @@ time. No settings file is needed. What can be changed is explained in
 | Screen | The question it answers |
 | --- | --- |
 | Overview | Am I fitter than I was, and how tired am I today? |
-| Trends | How has my training load moved, and how did each season go? |
+| Trends | How much have I ridden, and what kind of riding was it? |
 | Performance | Is my body getting stronger, not just busier? |
 | Planning | Where will my form be on the day of an event, if I ride this much until then? |
 | Activities | Where is that ride, and was it hard or easy for me? |

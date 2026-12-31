@@ -6,24 +6,14 @@ import {
   formStep,
   freshness,
   isStale,
-  noFormText,
   noRidesNote,
-  overviewHeadline,
-  seasonNote,
+  nothingYet,
+  overviewNotice,
+  seasonBase,
   seasonPair,
 } from './overviewCopy';
 
 const TODAY = '2026-12-31';
-const base = {
-  fitness: 73,
-  change: 33,
-  form: 40,
-  step: 'Much fresher than usual',
-  syncedOn: TODAY,
-  recent: { rides: 20, unmeasured: 2 },
-  otherSports: 0,
-  today: TODAY,
-};
 
 describe('isStale', () => {
   it('allows a day without a sync, and no more', () => {
@@ -102,52 +92,6 @@ describe('freshness', () => {
   });
 });
 
-describe('overviewHeadline', () => {
-  it('leads with fitness against last year', () => {
-    assert.deepEqual(overviewHeadline(base), {
-      title: 'Fitness 73, up 33 on last year',
-      detail: 'Much fresher than usual. Form +40.',
-    });
-    assert.equal(overviewHeadline({ ...base, change: -5 }).title, 'Fitness 73, down 5 on last year');
-    assert.equal(overviewHeadline({ ...base, change: 0 }).title, 'Fitness 73, level with last year');
-    assert.equal(overviewHeadline({ ...base, change: null }).title, 'Fitness 73');
-  });
-
-  it('says the figures rest on assumed rest when the data is old', () => {
-    assert.deepEqual(
-      overviewHeadline({ ...base, fitness: 14, form: 14, syncedOn: '2026-10-22' }),
-      {
-        title: 'No sync for 70 days',
-        detail:
-          'Fitness 14 and form +14 count every day since 22 Oct as rest. Sync to bring in your rides.',
-      },
-    );
-  });
-
-  it('asks for a sync when there is nothing yet', () => {
-    assert.deepEqual(overviewHeadline({ ...base, fitness: null }), {
-      title: 'No rides yet',
-      detail: 'Run a sync to bring in your Garmin history.',
-    });
-  });
-
-  it('does not ask for a sync that has already brought in only other sports', () => {
-    const only = (otherSports: number) => overviewHeadline({ ...base, fitness: null, otherSports });
-    assert.deepEqual(only(48), {
-      title: 'No cycling yet',
-      detail: 'Garmin sent 48 activities of other sports. This app counts only cycling.',
-    });
-    assert.equal(
-      only(1).detail,
-      'Garmin sent 1 activity of another sport. This app counts only cycling.',
-    );
-  });
-
-  it('gives the figure alone while there is no usual to hold it against', () => {
-    assert.equal(overviewHeadline({ ...base, step: null }).detail, 'Form +40.');
-  });
-});
-
 describe('formStep', () => {
   const step = (band: FormBand, measuredDays = 400) => formStep({ band, measuredDays });
 
@@ -173,13 +117,6 @@ describe('formStep', () => {
   });
 });
 
-describe('noFormText', () => {
-  it('waits for the first six weeks only once there is a ride to count them from', () => {
-    assert.equal(noFormText(true), 'The first six weeks are still settling.');
-    assert.equal(noFormText(false), 'No rides yet.');
-  });
-});
-
 describe('dayRank', () => {
   const day = (rank: number, form: number, streak = 3) =>
     dayRank({ rank, form, streak, measuredDays: 1430 });
@@ -197,6 +134,64 @@ describe('dayRank', () => {
   it('leaves the rank out in between', () => {
     assert.equal(day(700, -3, 12), 'The 12th day running below zero.');
     assert.equal(day(700, 0, 21), 'The 21st day running above zero.');
+  });
+});
+
+describe('nothingYet', () => {
+  it('asks for a sync when there is nothing yet', () => {
+    assert.deepEqual(nothingYet(0), {
+      title: 'No rides yet',
+      detail: 'Run a sync to bring in your Garmin history.',
+    });
+  });
+
+  it('does not ask for a sync that has already brought in only other sports', () => {
+    assert.deepEqual(nothingYet(48), {
+      title: 'No cycling yet',
+      detail: 'Garmin sent 48 activities of other sports. This app counts only cycling.',
+    });
+    assert.equal(
+      nothingYet(1).detail,
+      'Garmin sent 1 activity of another sport. This app counts only cycling.',
+    );
+  });
+});
+
+describe('overviewNotice', () => {
+  const blind = (rides: number, unmeasured: number, syncedOn = TODAY) =>
+    overviewNotice({ syncedOn, today: TODAY, recent: { rides, unmeasured } });
+
+  it('says nothing over figures that can stand for themselves', () => {
+    assert.equal(blind(20, 2), null);
+    assert.equal(blind(0, 0), null);
+  });
+
+  it('says the figures rest on assumed rest when the data is old', () => {
+    assert.deepEqual(blind(20, 2, '2026-10-22'), {
+      title: 'No sync for 70 days',
+      detail:
+        'Every day since 22 Oct counts as rest, so fitness and fatigue read low and form reads high.',
+      sync: true,
+    });
+  });
+
+  it('does not let a gap in the measuring pass for a drop in fitness', () => {
+    assert.equal(blind(36, 34)?.title, '34 of your last 36 rides are not measured');
+    assert.equal(blind(36, 34)?.sync, false);
+  });
+
+  it('does not count when it is every one of them', () => {
+    assert.equal(blind(33, 33)?.title, 'Your last 33 rides are not measured');
+  });
+
+  it('starts at half of the riding, and at more than a ride or two', () => {
+    assert.equal(blind(20, 9), null);
+    assert.equal(blind(20, 10)?.title, '10 of your last 20 rides are not measured');
+    assert.equal(blind(2, 2), null);
+  });
+
+  it('puts a missing sync first', () => {
+    assert.equal(blind(36, 34, '2026-10-22')?.title, 'No sync for 70 days');
   });
 });
 
@@ -223,19 +218,12 @@ describe('seasonPair', () => {
     assert.equal(before?.km, 8054);
   });
 
-  it('says how the year stands against the last one', () => {
-    const note = (km: number) =>
-      seasonNote(seasonPair([season(2026, km), season(2025, 1000)], 2026), '2025-01-02');
-    assert.equal(note(1200), '200 more than 2025 by this day');
-    assert.equal(note(800), '200 fewer than 2025 by this day');
-    assert.equal(note(1000), 'Level with 2025 by this day');
-  });
-
-  it('calls a season the first only when it is', () => {
-    const early = seasonPair([], 2027);
-    assert.equal(seasonNote(early, '2022-10-12'), 'No ride by this day in 2026');
-    assert.equal(seasonNote(early, '2027-01-01'), 'Your first season on record');
-    assert.equal(seasonNote(early, null), 'No rides yet');
+  it('names what the year is held against, or that there is nothing', () => {
+    assert.equal(
+      seasonBase(seasonPair([season(2026, 1200), season(2025, 1000)], 2026)),
+      'on 2025 by this day',
+    );
+    assert.equal(seasonBase(seasonPair([], 2027)), 'Nothing by this day in 2026');
   });
 
   it('has nothing to compare a first season with', () => {
@@ -248,41 +236,5 @@ describe('noRidesNote', () => {
     assert.equal(noRidesNote('2026-12-30', '2026-12-28'), 'No rides since Monday');
     assert.equal(noRidesNote('2026-10-22', '2026-12-28'), 'Not synced since 22 Oct');
     assert.equal(noRidesNote(null, '2026-12-28'), 'No rides since Monday');
-  });
-});
-
-describe('overviewHeadline with rides the model cannot measure', () => {
-  const blind = (rides: number, unmeasured: number) =>
-    overviewHeadline({ ...base, fitness: 16, change: -24, form: 12, recent: { rides, unmeasured } });
-
-  it('does not call a drop in fitness what is a gap in the measuring', () => {
-    assert.deepEqual(blind(36, 34), {
-      title: '34 of your last 36 rides are not measured',
-      detail:
-        'Their training load could not be worked out, so fitness 16 and form +12 leave out most of their work.',
-    });
-  });
-
-  it('does not count when it is every one of them', () => {
-    assert.equal(blind(33, 33).title, 'Your last 33 rides are not measured');
-  });
-
-  it('keeps the usual finding while most of the riding is measured', () => {
-    assert.equal(blind(20, 9).title, 'Fitness 16, down 24 on last year');
-    assert.equal(blind(20, 10).title, '10 of your last 20 rides are not measured');
-  });
-
-  it('needs more than a ride or two to say so', () => {
-    assert.equal(blind(2, 2).title, 'Fitness 16, down 24 on last year');
-    assert.equal(blind(0, 0).title, 'Fitness 16, down 24 on last year');
-  });
-
-  it('still puts a missing sync first', () => {
-    const { title } = overviewHeadline({
-      ...base,
-      syncedOn: '2026-10-22',
-      recent: { rides: 36, unmeasured: 34 },
-    });
-    assert.equal(title, 'No sync for 70 days');
   });
 });

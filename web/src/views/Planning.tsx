@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import {
   clearPlan,
   DataVersion,
@@ -10,9 +10,20 @@ import {
 } from '../api';
 import { LineChart, LineLegend, type Annotation } from '../charts/Line';
 import { addDays, DASH, dayDate, num, shortDate, signed } from '../format';
-import { Card, LoadError, Row } from '../ui';
+import {
+  Card,
+  Delta,
+  LoadError,
+  LoadingStrip,
+  MetricStrip,
+  Notice,
+  Row,
+  ScreenTitle,
+  Segments,
+  type Metric,
+} from '../ui';
 import { PlanProgressCards } from './PlanProgress';
-import { formCaption, planningFinding, pointsText } from './planningCopy';
+import { formCaption, planningFinding, pointsText, wayRows } from './planningCopy';
 import {
   cleanName,
   isAnotherPlan,
@@ -40,14 +51,21 @@ const NAME_MAX = 60;
 const DEBOUNCE_MS = 400;
 
 const INFO = {
-  form: "What you carry into the day, before that day's riding: the same definition as on Overview.",
   projection:
-    'The same arithmetic as the history, fed an assumed load instead of a measured one. It says what would happen if you rode exactly like this, not what to ride.',
+    "The same arithmetic as the history, fed an assumed load instead of a measured one. It says what would happen if you rode exactly like this, not what to ride. Form is what you carry into a day, before that day's riding, as on Overview.",
+  way: "Form and fitness as you carry them into each day, before that day's riding.",
   scenario:
     'Rest, Usual and Taper are names for common shapes, not advice. The load is spread evenly across the days. Real riding is not, and a hard ride a day or two before the event leaves form lower than shown. The usual is your own last four weeks, not a target, and a saved plan keeps the one it began with. Every change is saved.',
 };
 
-/** The screen's question: where will I be on the day that matters? */
+/* The screen's question: where will I be on the day that matters?
+
+   Built on the dashboard-design skill, with the same differences as Overview.tsx. The figures of
+   the strip pick no chart here: they are all read off the one projection under them. */
+
+const CHART_HEIGHT = 300;
+const FIGURES = ['Form on the day', 'Fitness on the day', 'Peak form', 'To go'];
+
 export function Planning() {
   /* The saved plan or the default, read on the first load, after a clear and after a sync. Every
      change is saved, and the save returns the report, so nothing else is read. */
@@ -156,14 +174,27 @@ export function Planning() {
   }
 
   if (shown === undefined) {
-    return latest.state === 'error' ? <Failed message={latest.message} /> : <Loading />;
+    if (latest.state !== 'error') return <Loading />;
+    return (
+      <>
+        <ScreenTitle>Planning</ScreenTitle>
+        <LoadError what="the projection" message={latest.message} />
+      </>
+    );
   }
-  if (shown === null || !draft) return <Frames />;
+  if (shown === null || !draft) {
+    return (
+      <>
+        <ScreenTitle>Planning</ScreenTitle>
+        <p className="state">No rides yet, so there is nothing to project from.</p>
+      </>
+    );
+  }
 
   const report = shown;
-  const { start, usual, series, event, peak, switchDay, scenario } = report;
+  const { usual, event, peak } = report;
   /* Today from the report's own dates, not the browser clock: the day after the start. */
-  const today = addDays(start.date, 1);
+  const today = addDays(report.start.date, 1);
   const name = cleanName(draft.name);
   const busy = pending || saving > 0;
   const datesOk = ISO_DATE.test(draft.eventDate);
@@ -178,35 +209,59 @@ export function Planning() {
     }
   }
 
+  const toGo = daysBetween(today, event.date);
+  const change = Number(event.fitnessChange.toFixed(1));
+  const metrics: Metric[] = [
+    {
+      id: 'form',
+      name: FIGURES[0]!,
+      figure: signed(event.form, 1),
+      base: formCaption(event),
+    },
+    {
+      id: 'fitness',
+      name: FIGURES[1]!,
+      figure: num(event.fitness, 1),
+      /* A fall in a hypothetical is neither good nor bad, so the change stays grey. */
+      base: (
+        <>
+          <Delta
+            value={change}
+            text={change === 0 ? 'level' : num(Math.abs(change), 1)}
+            tone="even"
+          />{' '}
+          {change === 0 ? 'with' : 'on'} this morning
+        </>
+      ),
+    },
+    {
+      id: 'peak',
+      name: FIGURES[2]!,
+      figure: signed(peak.form, 1),
+      base: peak.date === event.date ? 'on the day itself' : shortDate(peak.date),
+    },
+    {
+      id: 'togo',
+      name: FIGURES[3]!,
+      figure: num(toGo),
+      unit: toGo === 1 ? 'day' : 'days',
+      base: `${dayDate(event.date)}${name ? ` · ${name}` : ''}`,
+    },
+  ];
+
   return (
     <>
-      <div className="title-row">
-        <div className="title-block">
-          <h1>Planning</h1>
-          <p className="subtitle">{planningFinding(report, today)}</p>
-        </div>
-      </div>
+      <ScreenTitle>Planning</ScreenTitle>
 
       <div className="stack">
-        <div className="grid grid-1-1-1">
-          <Card title="Projected form on the day" info={INFO.form}>
-            <Kpi figure={signed(event.form, 1)} caption={formCaption(event)} />
-          </Card>
-          <Card title="Projected fitness on the day">
-            {/* A fall in a hypothetical is neither good nor bad, so the change stays grey. */}
-            <Kpi
-              figure={num(event.fitness, 1)}
-              caption={`${signed(Number(event.fitnessChange.toFixed(1)), 1)} on yesterday`}
-            />
-          </Card>
-          <Card title="To go">
-            <Kpi
-              figure={num(daysBetween(today, event.date))}
-              unit={daysBetween(today, event.date) === 1 ? 'day' : 'days'}
-              caption={`${dayDate(event.date)}${name ? ` · ${name}` : ''}`}
-            />
-          </Card>
-        </div>
+        {report.past && (
+          <Notice
+            title={`Your event on ${shortDate(report.past)} has passed`}
+            detail="What stands here is a scenario to start from, not your saved plan. Change it, and it becomes the new plan."
+          />
+        )}
+
+        <MetricStrip metrics={metrics} label="On the day" />
 
         <div className="grid grid-2-1">
           <Card
@@ -216,16 +271,17 @@ export function Planning() {
               <LineLegend
                 series={[
                   { name: 'Form', colour: 'var(--chart-1)' },
-                  { name: 'Fitness', colour: 'var(--chart-2)' },
+                  { name: 'Fitness', colour: 'var(--chart-2)', dashed: true },
+                  {
+                    name: 'Projected',
+                    colour: 'var(--chart-1-dim)',
+                    title: 'An assumed load, not a measured one',
+                  },
                 ]}
               />
             }
           >
             <ProjectionChart report={report} today={today} name={name} />
-            <p className="note">
-              Dimmed from {shortDate(series.find((d) => d.projected)?.date ?? today)}: an assumed
-              load, not a measured one.
-            </p>
           </Card>
 
           <Card title="Scenario" info={INFO.scenario}>
@@ -260,20 +316,9 @@ export function Planning() {
                 />
               </label>
 
-              <div className="control" role="group" aria-label="Plan">
+              <div className="control">
                 <span className="control-label">Plan</span>
-                <div className="seg seg-fill">
-                  {PRESETS.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      aria-pressed={p.id === preset}
-                      onClick={() => choose(p.id)}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
+                <Segments options={PRESETS} value={preset} onChange={choose} label="Plan" fill />
                 {preset !== 'custom' && (
                   <span className="caption">{presetCaption(preset, usual.perWeek)}</span>
                 )}
@@ -350,66 +395,71 @@ export function Planning() {
           <PlanProgressCards progress={report.progress} name={report.plan?.name ?? null} />
         )}
 
-        <div className="grid grid-1-1">
-          <Card title="Along the way">
-            <div className="rows">
-              <Row
-                name="Form turns positive"
-                sub={start.form >= 0 ? 'Form is already above zero' : 'The first day at zero or more'}
-                figure={
-                  report.turnsPositive
-                    ? shortDate(report.turnsPositive)
-                    : start.form >= 0
-                      ? 'Already positive'
-                      : 'Not before the event'
-                }
-              />
-              <Row
-                name="Peak form"
-                sub={`${shortDate(peak.date)} · fitness ${num(peak.fitness, 1)}`}
-                figure={signed(peak.form, 1)}
-              />
-              {scenario.switchDate !== today && scenario.switchDate !== scenario.eventDate && (
-                <Row
-                  name="At the switch"
-                  sub={`${shortDate(switchDay.date)} · fitness ${num(switchDay.fitness, 1)}`}
-                  figure={signed(switchDay.form, 1)}
-                />
-              )}
-            </div>
-          </Card>
-
-          <Card title="What this rests on">
-            <div className="rows">
-              <Row
-                name="The start"
-                sub={`${shortDate(start.date)} · fitness ${num(start.fitness, 1)}, fatigue ${num(start.fatigue, 1)}`}
-                figure={signed(start.form, 1)}
-                unit="form"
-              />
+        <div className="grid grid-2-1">
+          <WayCard report={report} today={today} />
+          <Card
+            title="What this rests on"
+            info="The usual is your own last four weeks."
+          >
+            <div className="rows fill rows-top">
               <Row
                 name="The usual"
-                sub={`From ${num(usual.rides)} ${usual.rides === 1 ? 'ride' : 'rides'} in the ${num(
-                  daysBetween(usual.from, usual.to) + 1,
-                )} days to ${shortDate(usual.to)}`}
+                sub={`${num(usual.rides)} ${usual.rides === 1 ? 'ride' : 'rides'}, ${shortDate(usual.from)} to ${shortDate(usual.to)}`}
                 figure={num(usual.perWeek)}
                 unit="a week"
               />
               {usual.unmeasured > 0 && (
                 <Row
-                  name="Reads low"
-                  sub={`${num(usual.unmeasured)} of them ${
-                    usual.unmeasured === 1 ? 'has' : 'have'
-                  } no usable load, so the usual reads low`}
+                  name="Not measured"
+                  sub="No load, so the usual reads low"
                   figure={num(usual.unmeasured)}
+                  unit={usual.unmeasured === 1 ? 'ride' : 'rides'}
                 />
               )}
-              <LessSure until={report.lessSureUntil} />
+              <Row
+                name="Less sure"
+                sub="Estimated or unmeasured rides in the six weeks before"
+                figure={
+                  report.lessSureUntil == null ? 'No' : `until ${shortDate(report.lessSureUntil)}`
+                }
+              />
             </div>
           </Card>
         </div>
       </div>
     </>
+  );
+}
+
+/** The days worth a look between now and the event. */
+function WayCard({ report, today }: { report: PlanningReport; today: string }) {
+  const cell = (value: number | null, print: (v: number) => string) =>
+    value == null ? <span className="dash">{DASH}</span> : print(value);
+  return (
+    <Card title="Along the way" info={INFO.way} flush>
+      <table className="fill">
+        <thead>
+          <tr>
+            <th>Day</th>
+            <th>Date</th>
+            <th className="num">Form</th>
+            <th className="num">Fitness</th>
+          </tr>
+        </thead>
+        <tbody>
+          {wayRows(report, today).map((row) => (
+            <tr key={row.name}>
+              <td style={{ fontWeight: 500 }}>{row.name}</td>
+              <td className="date fig">{row.date == null ? 'Not before it' : dayDate(row.date)}</td>
+              <td className="num" style={{ fontWeight: 600 }}>
+                {cell(row.form, (v) => signed(v, 1))}
+              </td>
+              <td className="num">{cell(row.fitness, (v) => num(v, 1))}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Card>
   );
 }
 
@@ -489,8 +539,8 @@ function ProjectionChart({
     <LineChart
       labels={series.map((d) => shortDate(d.date))}
       tipLabels={series.map((d) => `${dayDate(d.date)}${d.projected ? ' · projected' : ''}`)}
-      height={300}
-      yUnit="points"
+      height={CHART_HEIGHT}
+      summary={planningFinding(report, today)}
       format={(v) => num(v, 1)}
       annotations={annotations}
       series={[
@@ -498,6 +548,7 @@ function ProjectionChart({
           name: 'Fitness',
           colour: 'var(--chart-2)',
           width: 1.5,
+          dashed: true,
           values: series.map((d) => d.fitness),
           dimFrom,
           dimColour: 'var(--chart-2-dim)',
@@ -528,101 +579,17 @@ function Phase({
   onChange: (pct: number) => void;
 }) {
   return (
-    <div className="control" role="group" aria-label={label}>
+    <div className="control">
       <span className="control-label">{label}</span>
-      <div className="seg seg-fill">
-        {levelsWith(value).map((pct) => (
-          <button
-            key={pct}
-            type="button"
-            aria-pressed={pct === value}
-            onClick={() => onChange(pct)}
-          >
-            {pct}%
-          </button>
-        ))}
-      </div>
+      <Segments
+        options={levelsWith(value).map((pct) => ({ id: String(pct), label: `${pct}%` }))}
+        value={String(value)}
+        onChange={(pct) => onChange(Number(pct))}
+        label={label}
+        fill
+      />
       <span className="caption">{pointsText(value, perWeek)}</span>
     </div>
-  );
-}
-
-/** Until when the projection rests on a 42-day window with a ride Garmin did not measure. */
-function LessSure({ until }: { until: string | null }) {
-  if (until == null) return null;
-  return (
-    <Row
-      name="Less sure until"
-      sub="A ride in the six weeks before was estimated or not measured"
-      figure={shortDate(until)}
-    />
-  );
-}
-
-function Kpi({ figure, unit, caption }: { figure: string; unit?: string; caption: ReactNode }) {
-  return (
-    <>
-      <div className="figure">
-        {figure}
-        {unit && <span className="unit"> {unit}</span>}
-      </div>
-      <div className="caption">{caption}</div>
-    </>
-  );
-}
-
-const KPI_TITLES = ['Projected form on the day', 'Projected fitness on the day', 'To go'];
-
-function Failed({ message }: { message: string }) {
-  return (
-    <>
-      <div className="title-row">
-        <div className="title-block">
-          <h1>Planning</h1>
-          <p className="subtitle">Your figures could not be loaded.</p>
-        </div>
-      </div>
-      <LoadError what="the projection" message={message} />
-    </>
-  );
-}
-
-/** Every card's frame with nothing to show, because there is no history yet. */
-function Frames() {
-  return (
-    <>
-      <div className="title-row">
-        <div className="title-block">
-          <h1>Planning</h1>
-          <p className="subtitle">No rides yet, so there is nothing to project from.</p>
-        </div>
-      </div>
-      <div className="stack">
-        <div className="grid grid-1-1-1">
-          {KPI_TITLES.map((title) => (
-            <Card title={title} key={title}>
-              <Kpi figure={DASH} caption={' '} />
-            </Card>
-          ))}
-        </div>
-        <div className="grid grid-2-1">
-          <Card title="Projection" info={INFO.projection}>
-            <p className="state">No rides yet, so there is nothing to project from.</p>
-          </Card>
-          <Card title="Scenario" info={INFO.scenario}>
-            <p className="state">The controls open once there is a history to project from.</p>
-          </Card>
-        </div>
-        <div className="grid grid-1-1">
-          <Card title="Along the way">
-            <p className="state">Nothing to project yet.</p>
-          </Card>
-          <Card title="What this rests on">
-            <p className="state">No rides yet.</p>
-          </Card>
-        </div>
-      </div>
-    </>
   );
 }
 
@@ -630,24 +597,12 @@ function Frames() {
 function Loading() {
   return (
     <>
-      <div className="title-row">
-        <div className="title-block">
-          <h1>Planning</h1>
-          <p className="subtitle">Loading your figures…</p>
-        </div>
-      </div>
+      <ScreenTitle>Planning</ScreenTitle>
       <div className="stack">
-        <div className="grid grid-1-1-1">
-          {KPI_TITLES.map((title) => (
-            <Card title={title} key={title}>
-              <div className="skeleton skeleton-value" />
-              <div className="caption">&nbsp;</div>
-            </Card>
-          ))}
-        </div>
+        <LoadingStrip names={FIGURES} />
         <div className="grid grid-2-1">
           <Card title="Projection">
-            <div className="skeleton skeleton-plot" style={{ height: 300 }} />
+            <div className="skeleton skeleton-plot" style={{ height: CHART_HEIGHT }} />
           </Card>
           <Card title="Scenario">
             {Array.from({ length: 4 }, (_, i) => (
@@ -655,17 +610,12 @@ function Loading() {
             ))}
           </Card>
         </div>
-        <div className="grid grid-1-1">
-          <Card title="Along the way">
-            {Array.from({ length: 3 }, (_, i) => (
-              <div className="skeleton skeleton-row" key={i} style={{ width: '100%' }} />
-            ))}
-          </Card>
-          <Card title="What this rests on">
-            {Array.from({ length: 4 }, (_, i) => (
-              <div className="skeleton skeleton-row" key={i} style={{ width: '100%' }} />
-            ))}
-          </Card>
+        <div className="grid grid-2-1">
+          {['Along the way', 'What this rests on'].map((title) => (
+            <Card title={title} key={title}>
+              <div className="skeleton skeleton-plot" style={{ height: 200 }} />
+            </Card>
+          ))}
         </div>
       </div>
     </>

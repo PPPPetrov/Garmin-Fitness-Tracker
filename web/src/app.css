@@ -1,8 +1,12 @@
-/* Dark glass over mountains at dusk.
+/* Dark glass, with mountains at dusk behind the header.
 
-   The screen is near-black, with a drawn mountain scene behind its top part. A rail of round
-   buttons sits on the left, the header carries the mark, the ride search and the sync, and
-   every block of figures is a card: a pane of dark glass with 22px corners.
+   The screen is near-black, with a band of a drawn mountain scene across its top. A rail of
+   round buttons sits on the left, the header carries the mark, the ride search and the sync,
+   and every block of figures is a card: a pane of dark glass with 22px corners.
+
+   A dashboard opens with a strip of figures and one large chart under it, which draws the
+   figure that is picked. Smaller cards follow. What a figure means is under an info mark; the
+   screen itself carries names, numbers and units.
 
    Its face: two warm steps. Amber (--chart-1) draws the main data mark. Orange (--accent) is
    the one primary button, the period in progress and the hardest work. Everything that is
@@ -10,7 +14,7 @@
 
    Grid arithmetic at 1440:
      page   = 1440 − 24 − 56 rail − 24 − 24                = 1312
-     bento  = 6 equal columns and one of 1.7 for the form gauge, 14px apart
+     strip  = as many equal tiles as there are figures, five of them 262 wide
      thirds = (1312 − 2 × 14) / 3 = 428, two thirds 870    → 870 + 14 + 428 = 1312
    One gutter, 14px, horizontally and vertically. */
 
@@ -145,9 +149,9 @@ a {
   top: 0;
   left: 0;
   width: 100%;
-  height: 720px;
+  height: 220px;
   /* The foot dissolves into the ground, so no edge shows whatever the display's scaling. */
-  mask-image: linear-gradient(#000 60%, transparent 98%);
+  mask-image: linear-gradient(#000 30%, transparent 96%);
   pointer-events: none;
 }
 
@@ -159,7 +163,7 @@ a {
   grid-template-columns: minmax(0, 1fr) minmax(260px, 420px) minmax(0, 1fr);
   align-items: start;
   gap: var(--pad);
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 
 .brand {
@@ -256,47 +260,6 @@ a {
   border-color: var(--accent);
 }
 
-/* On Overview the header opens up: the day's finding, and the search as the big line under it. */
-.top-hero {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 760px) minmax(0, 1fr);
-  min-height: 268px;
-  margin-bottom: 20px;
-}
-
-.top-hero .top-centre {
-  padding-top: 56px;
-  text-align: center;
-}
-
-.headline {
-  font-size: 34px;
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
-}
-
-.headline-detail {
-  max-width: 62ch;
-  margin: 10px auto 0;
-  font-size: 15px;
-  text-wrap: balance;
-}
-
-.top-hero .search {
-  max-width: 440px;
-  margin: 22px auto 0;
-}
-
-.top-hero .search input {
-  height: 48px;
-  padding-left: 48px;
-  font-size: 16px;
-}
-
-.top-hero .search svg {
-  left: 18px;
-}
-
 /* ---------------- the rail ---------------- */
 
 .rail {
@@ -307,11 +270,6 @@ a {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-/* Beside the hero the rail starts right under the mark, as the finding needs no room there. */
-.top-hero + .rail {
-  margin-top: -208px;
 }
 
 .rail-item {
@@ -384,10 +342,11 @@ a {
 
 .title-row {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 22px;
+  min-height: 42px;
+  margin-bottom: 16px;
 }
 
 .title-block {
@@ -412,8 +371,22 @@ h1 {
   font-size: 15px;
 }
 
-.subtitle strong {
-  font-weight: 600;
+.subtitle .info {
+  margin-left: 8px;
+  vertical-align: -3px;
+}
+
+/* The name of a screen, and a fact of a few words after it. */
+.title-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  min-width: 0;
+}
+
+.title-fact {
+  font-size: 15px;
 }
 
 .title-actions {
@@ -524,6 +497,11 @@ h1 {
   color: var(--text);
 }
 
+.seg button:disabled {
+  color: #7d7c72;
+  cursor: not-allowed;
+}
+
 .seg button[aria-pressed='true'],
 .seg a[aria-current='page'] {
   background: var(--text);
@@ -536,15 +514,6 @@ h1 {
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
-}
-
-/* The finding keeps room for a line of words, and the switch beside it scrolls in the rest. */
-.season-title .title-block {
-  flex: 1 0 280px;
-}
-
-.season-title .seg {
-  min-width: 0;
 }
 
 /* A track that takes the full width, its options sharing it. */
@@ -702,34 +671,16 @@ h1 {
   flex: 1;
 }
 
-.grid-6 {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-
 .grid-2-1 {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-}
-
-.grid-1-2 {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
 }
 
 .grid-1-1-1 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.grid-1-1-1-1 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
 .grid-1-1 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-/* A ride's main figures: as many columns as it has figures. */
-.ride-figures {
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
 }
 
 /* The shorter of a ride's two columns shares out among its cards, and among the rows in them, what
@@ -745,36 +696,9 @@ h1 {
   justify-content: space-between;
 }
 
-/* On the narrowest phone a note beside the title goes under it instead of cutting it short. */
-.ride-figures .card-head {
-  flex-wrap: wrap;
-  row-gap: 0;
-}
-
 /* What is left of a ride with neither zones nor power: one card, or two side by side. */
 .ride-facts {
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-}
-
-/* Overview's opening block: three cards, two wider ones under them, the form gauge beside. */
-.bento {
-  grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(270px, 1.7fr);
-}
-
-.bento > .third {
-  grid-column: span 2;
-}
-
-.bento > .half {
-  grid-column: span 3;
-}
-
-.bento > .whole {
-  grid-column: span 6;
-}
-
-.bento > .tall {
-  grid-area: 1 / 7 / span 2 / auto;
 }
 
 /* ---------------- cards ---------------- */
@@ -797,10 +721,6 @@ h1 {
   z-index: 3;
 }
 
-.card.tall {
-  background: linear-gradient(170deg, rgba(74, 56, 35, 0.86), rgba(44, 39, 28, 0.88) 60%);
-}
-
 .card-head {
   position: relative;
   display: flex;
@@ -816,17 +736,6 @@ h1 {
   align-items: center;
   gap: 8px;
   min-width: 0;
-}
-
-.card-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  margin-right: 4px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.13);
 }
 
 .card-title {
@@ -923,6 +832,117 @@ h1 {
   visibility: visible;
 }
 
+/* ---------------- the strip of figures ---------------- */
+
+/* One card, its tiles divided by hairlines. Each draws the line on its left and on its top, and
+   the card cuts off those of the first column and the first row. */
+.strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.metric {
+  min-width: 0;
+  padding: 7px;
+  border: 0;
+  background: none;
+  box-shadow: -1px -1px 0 0 var(--rule);
+  text-align: left;
+}
+
+button.metric {
+  cursor: pointer;
+  outline: none;
+}
+
+.metric-in {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 9px 13px 10px;
+  border-radius: 15px;
+  transition: background-color 0.13s;
+}
+
+.metric-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  color: var(--muted);
+}
+
+.metric .figure,
+.metric .skeleton-value {
+  margin-top: 4px;
+}
+
+/* As tall as the figure it stands for. */
+.metric .skeleton-value {
+  height: calc(var(--fs-kpi) * 1.05);
+}
+
+.metric-base {
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+button.metric:hover .metric-in {
+  background: var(--hover);
+}
+
+.metric[aria-pressed='true'] .metric-in {
+  background: rgba(255, 176, 46, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 176, 46, 0.38);
+}
+
+.metric[aria-pressed='true'] .metric-name {
+  font-weight: 500;
+  color: var(--text);
+}
+
+button.metric:focus-visible .metric-in {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* Past a line worth a look: a word in a warm chip, so it is not told by colour alone. */
+.flag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 196, 107, 0.16);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--warning);
+  white-space: nowrap;
+}
+
+/* What makes the figures wrong, over them. */
+.notice {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 7px 8px 7px 18px;
+  border: 1px solid rgba(255, 196, 107, 0.4);
+  border-radius: var(--radius-card);
+  background: #2a2417;
+}
+
+.notice strong {
+  font-weight: 500;
+  color: var(--warning);
+}
+
+.notice .btn-quiet {
+  margin-left: auto;
+}
+
 /* ---------------- figures ---------------- */
 
 .figure {
@@ -933,8 +953,8 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
-.figure-sm {
-  font-size: 24px;
+.figure-mid {
+  font-size: 28px;
 }
 
 .unit {
@@ -981,66 +1001,6 @@ h1 {
 
 .even {
   color: var(--muted);
-}
-
-/* A card whose picture comes first and whose figure closes it. */
-.lead {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 18px;
-}
-
-/* A card that opens on its figure, centred, with the picture and two small figures below. */
-.centred {
-  text-align: center;
-}
-
-.centred .figure {
-  color: var(--figure-accent);
-}
-
-.centred-name {
-  margin-top: 4px;
-  font-size: 15px;
-}
-
-.centred .caption {
-  margin-top: 2px;
-}
-
-.pair {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: auto;
-  padding-top: 16px;
-  font-size: 17px;
-  font-variant-numeric: tabular-nums;
-}
-
-.pair > :last-child {
-  text-align: right;
-}
-
-.pair small {
-  display: block;
-  font-size: var(--fs-small);
-  color: var(--muted);
-}
-
-/* A figure and its caption, side by side on a wide card. */
-.summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  margin-bottom: 14px;
-}
-
-.summary .caption {
-  margin-top: 0;
 }
 
 /* ---------------- legend: every swatch is the mark it explains ---------------- */
@@ -1278,11 +1238,6 @@ code {
   gap: 18px;
 }
 
-/* Seven rows in little more than the height of five. */
-.bars-tight {
-  gap: 10px;
-}
-
 .bar-row-head {
   display: flex;
   align-items: baseline;
@@ -1328,108 +1283,103 @@ code {
   background: var(--chart-1);
 }
 
-/* ---------------- the small pictures ---------------- */
-
-.mini svg {
-  display: block;
-}
-
-/* A figure with a small line at its side, in the room a card has left there. */
-.figure-line {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.figure-line > :first-child {
-  flex: none;
-}
-
-.figure-line .mini {
-  flex: 0 1 116px;
-  min-width: 0;
-}
-
-.mini-bars {
-  display: flex;
-  gap: 4px;
-  height: 72px;
-}
-
-.mini-bars > span {
-  display: flex;
+/* Rows that share out what the card beside them is taller by. */
+.bars-spread {
   flex: 1;
-  align-items: flex-end;
-  border-radius: 3px;
-  background: var(--hover);
-  overflow: hidden;
+  justify-content: space-between;
 }
 
-.mini-bars i {
-  width: 100%;
-  border-radius: 3px;
+/* One bar in parts, by where a ride's load comes from: whole, dimmed, or only outlined, so that
+   the parts are told apart without colour. */
+.split {
+  display: flex;
+  gap: 2px;
+}
+
+.split i {
+  height: 100%;
+  min-width: 3px;
+  border-radius: 2px;
+}
+
+.split .measured {
   background: var(--chart-1);
 }
 
-.mini-bars .now i {
-  background: var(--accent);
+.split .estimated {
+  background: var(--chart-1-dim);
 }
 
-.zone-kinds {
-  margin-bottom: 18px;
+.split .unmeasured {
+  border: 1px solid var(--chart-1);
 }
 
-.zone-columns {
-  display: flex;
+.split-legend {
+  display: grid;
+  gap: 6px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.split-legend > div {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
   gap: 8px;
-  height: 72px;
 }
 
-.zone-columns > span {
+.split-legend .split {
+  height: 8px;
+}
+
+.split-legend .split i {
+  width: 100%;
+}
+
+.split-legend b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* A zone a row: its number, its bar, its share, its time. */
+.zone-rows {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 4px;
-  font-size: 11px;
-  line-height: 1;
-  color: var(--muted);
-  text-align: center;
-}
-
-.zone-columns b {
-  display: flex;
-  flex: 1;
-  align-items: flex-end;
-  border-radius: 6px;
-  background: var(--hover);
-  overflow: hidden;
-}
-
-.zone-columns i {
-  width: 100%;
-  border-radius: 6px;
-}
-
-/* The same picture as the main one of its card, with each zone's time over its column. */
-.zone-columns-tall {
-  flex: 1;
-  height: auto;
-  min-height: 200px;
-  gap: 12px;
-  font-size: var(--fs-small);
-}
-
-.zone-columns-tall > span {
-  min-width: 0;
-}
-
-.zone-columns-tall em {
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
   font-size: 13px;
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-  white-space: nowrap;
+}
+
+.zone-rows > div {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 36px 52px;
+  align-items: center;
+  gap: 10px;
+}
+
+.zone-rows .share {
+  color: var(--muted);
+  text-align: right;
+}
+
+.zone-rows b {
+  font-weight: 600;
+  text-align: right;
+}
+
+.season-bar {
+  width: 34%;
+}
+
+/* ---------------- the small pictures ---------------- */
+
+.zone-kinds {
+  margin-bottom: 18px;
 }
 
 /* One ride among the others: the line is their span, the grey mark the usual one. */
@@ -1472,15 +1422,104 @@ code {
   margin-top: 0;
 }
 
-/* Two seasons as two bars, the longer one the full width. */
-.season-bars {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 10px 12px;
-  margin-top: 20px;
+/* Today among five even steps, from the hardest days to the freshest. */
+.fifths {
+  padding-top: 34px;
+}
+
+.fifths-track {
+  position: relative;
+  display: flex;
+  gap: 3px;
+}
+
+.fifths-track i {
+  flex: 1;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--raised);
+}
+
+.fifths-track i:first-child {
+  border-radius: 6px 3px 3px 6px;
+}
+
+.fifths-track i:nth-of-type(5) {
+  border-radius: 3px 6px 6px 3px;
+}
+
+.fifths-track .here {
+  background: rgba(255, 176, 46, 0.42);
+}
+
+.fifths-track span {
+  position: absolute;
+  top: -5px;
+  width: 4px;
+  height: 22px;
+  border-radius: 2px;
+  background: var(--chart-1);
+  box-shadow: 0 0 0 2px var(--surface);
+  transform: translateX(-50%);
+}
+
+.fifths-track b {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+}
+
+.fifths-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
   font-size: var(--fs-small);
   color: var(--muted);
+}
+
+.form-place {
+  margin-top: 14px;
+}
+
+.form-place strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* A list that shares out what the card beside it is taller by. */
+.rows.fill {
+  flex: 1;
+  margin-top: 12px;
+}
+
+.rows.rows-top {
+  margin-top: 0;
+}
+
+.rows.fill .row {
+  flex: 1 0 auto;
+}
+
+/* Two seasons as two bars, the longer one the full width, each with its figure. */
+.season-bars {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.season-km {
+  text-align: right;
+  color: var(--text);
 }
 
 /* ---------------- a season ---------------- */
@@ -1523,140 +1562,21 @@ code {
   margin-top: 10px;
 }
 
-/* ---------------- gauge and ring ---------------- */
+/* ---------------- the load calendar ---------------- */
 
-.gauge {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.gauge-dial {
-  position: relative;
-  width: 100%;
-  max-width: 300px;
-}
-
-.gauge-dial svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.gauge-centre {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  text-align: center;
-}
-
-.gauge-centre .figure {
-  font-size: 44px;
-}
-
-.gauge-ends {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  max-width: 300px;
-  margin-top: 8px;
-  font-size: var(--fs-small);
-  color: var(--muted);
-}
-
-/* The gauge card is as tall as the two rows beside it: dial, then where it sits, then why. */
-.form-card {
+/* The squares are as wide as the card allows, and what it is taller by goes over the legend. */
+.calendar-fit {
   display: flex;
   flex: 1;
   flex-direction: column;
   justify-content: space-between;
-  gap: 18px;
-}
-
-.form-card .gauge {
-  padding-top: 8px;
-}
-
-.form-place {
-  text-align: center;
-}
-
-.form-place strong {
-  display: block;
-  font-size: 17px;
-  font-weight: 500;
-}
-
-.ring-block {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 14px;
-}
-
-.ring {
-  position: relative;
-  flex: none;
-}
-
-.ring svg {
-  display: block;
-}
-
-.ring-label {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 17px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---------------- the load calendar ---------------- */
-
-/* On a card wider than the calendar needs, the summary moves beside it rather than leaving
-   the right half of the card empty. */
-.calendar-body {
-  container-type: inline-size;
-}
-
-@container (min-width: 600px) {
-  .calendar-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
-    grid-template-areas:
-      'cal head'
-      'cal legend';
-    align-content: start;
-    column-gap: 40px;
-  }
-
-  .calendar-layout .summary {
-    grid-area: head;
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .calendar-layout .calendar {
-    grid-area: cal;
-    grid-row: 1 / span 2;
-  }
-
-  .calendar-layout .calendar-legend {
-    grid-area: legend;
-    align-self: end;
-    flex-direction: column;
-    align-items: flex-start;
-  }
 }
 
 .calendar {
   display: grid;
   gap: 4px;
-  max-width: 440px;
+  width: 100%;
+  max-width: 480px;
 }
 
 .calendar-day {
@@ -1690,7 +1610,7 @@ code {
 
 /* A load worked out from power: filled as usual, but its edge is not a solid one. */
 .calendar-cell.estimated {
-  border: 1px dashed rgba(244, 242, 234, 0.7);
+  border: 1px dashed rgba(244, 242, 234, 0.45);
 }
 
 /* A ride the model cannot measure: the work happened, the load is unknown. The hatch is
@@ -1833,8 +1753,6 @@ code {
   display: none;
 }
 
-/* ---------------- between laptop and desktop ---------------- */
-
 /* ---------------- setup ---------------- */
 
 /* The one card in front of the app: the Garmin key, and the first import. No rail and no search,
@@ -1931,57 +1849,6 @@ code {
   color: var(--muted);
 }
 
-@media (max-width: 1280px) {
-  .grid-6 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  /* The gauge card takes its own row, with what it rests on beside the dial. */
-  .bento {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .bento > .tall {
-    grid-area: auto / span 6;
-  }
-
-  .form-card {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: center;
-    column-gap: 40px;
-  }
-
-  .form-card .gauge {
-    grid-row: span 2;
-  }
-
-  .top-hero {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
-  .top-hero .top-centre {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    padding-top: 0;
-  }
-
-  .top-hero .top-actions {
-    grid-column: 3;
-  }
-
-  .top-hero + .rail {
-    margin-top: 0;
-  }
-}
-
-/* Narrower than this, four in a row cut their titles short. */
-@media (max-width: 1200px) {
-  .grid-1-1-1-1 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 /* ---------------- tablet and phone: the rail becomes a bar at the foot ---------------- */
 
 @media (max-width: 900px) {
@@ -1999,8 +1866,7 @@ code {
     padding-bottom: var(--pad);
   }
 
-  .top,
-  .top-hero {
+  .top {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 16px;
     min-height: 0;
@@ -2010,14 +1876,6 @@ code {
   .top .top-centre {
     grid-column: 1 / -1;
     grid-row: 2;
-  }
-
-  .top-hero .top-actions {
-    grid-column: 2;
-  }
-
-  .top-hero .top-centre {
-    padding: 20px 0 8px;
   }
 
   .brand {
@@ -2070,24 +1928,17 @@ code {
   }
 
   .grid-2-1,
-  .grid-1-2,
   .grid-1-1 {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* Two to a row, and an odd last one takes the row it is alone in. */
-  .ride-figures {
-    grid-auto-flow: row;
+  /* Two and one: the calendar beside the scale, and the season under both. */
+  .trio {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .ride-figures > :last-child:nth-child(odd) {
+  .trio > :last-child {
     grid-column: 1 / -1;
-  }
-
-  /* Three across leaves room for the title or the period, and the title says more. */
-  .bento > .third .card-aside {
-    display: none;
   }
 
   /* Below this width the table scrolls in its own frame; the page never scrolls sideways,
@@ -2117,10 +1968,6 @@ code {
     padding: 22px 18px;
   }
 
-  .headline {
-    font-size: 26px;
-  }
-
   .stamp {
     padding: 0 12px;
   }
@@ -2145,61 +1992,70 @@ code {
     align-self: flex-start;
   }
 
-  .season-title .title-block {
-    flex: none;
-  }
-
   /* Close enough that the one past the edge is cut in the middle, and so seen to be there. */
   .seg-scroll a {
     padding: 0 8px;
   }
 
-  /* Two marks beside a title: under it, rather than cutting it short. */
-  .season-hours .card-head {
+  /* A title that is one word leaves room for the range beside it. */
+  .title-short {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .title-short .seg button {
+    padding: 0 12px;
+  }
+
+  /* A filter and two downloads take a row of their own, the filter what is left of it. */
+  .title-short .title-actions {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  /* The marks of a chart go under its title, rather than cutting it short. */
+  .card-head:has(.legend) {
     flex-wrap: wrap;
-    row-gap: 0;
+    row-gap: 2px;
   }
 
-  .season-hours .legend {
-    flex-wrap: nowrap;
+  .legend {
+    gap: 4px 12px;
   }
 
-  .grid-6 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .grid-1-1-1,
-  .grid-1-1-1-1,
-  .bento {
+  .grid-1-1-1 {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .bento > .third,
-  .bento > .half,
-  .bento > .whole,
-  .bento > .tall {
-    grid-column: auto;
+  /* Two to a row, and an odd last one takes the row it is alone in. */
+  .strip {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .bento > .third .card-aside {
-    display: flex;
+  .strip > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 
-  .form-card {
-    display: flex;
+  .metric {
+    padding: 5px;
   }
 
-  /* Seven columns, each just wide enough for the time over it. */
-  .zone-columns-tall {
-    gap: 6px;
-  }
-
-  .zone-columns-tall em {
-    font-size: 11px;
+  .metric-in {
+    padding: 7px 10px 8px;
   }
 
   .hide-phone {
     display: none;
+  }
+
+  .hide-phone:first-child + * {
+    padding-left: var(--card-pad);
+  }
+
+  :is(th, td):has(+ .hide-phone:last-child) {
+    padding-right: var(--card-pad);
   }
 
   /* With the other columns folded into its subline, the ride takes the row. */
@@ -2244,8 +2100,7 @@ code {
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .card,
-  .card.tall {
+  .card {
     background: var(--surface);
     backdrop-filter: none;
   }

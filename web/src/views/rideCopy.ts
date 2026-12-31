@@ -23,7 +23,13 @@ export function comparedWith(type: string, compared: number): string {
   if (compared < MIN_COMPARED) {
     return `Only ${compared} ${rides} in the year before, too few to say what is usual.`;
   }
-  return `Against your ${num(compared)} ${rides} in the year before. The mark on each line is the usual one.`;
+  return `Against your ${num(compared)} ${rides} in the year before. The line goes from the lowest of them to the highest, the mark on it is the usual one, and the dot is this ride.`;
+}
+
+/** The same beside the date, only when there is nothing usual to draw. */
+export function tooFew(type: string, compared: number): string | null {
+  if (compared >= MIN_COMPARED) return null;
+  return `${compared === 0 ? 'No' : 'Few'} ${typeName(type).toLowerCase()} rides to compare`;
 }
 
 /** Where this ride and the usual one stand on a line from the lowest to the highest, 0 to 1. */
@@ -164,12 +170,11 @@ export function dayRows(
   ];
 }
 
-/** What the figures of the day hold besides this ride, or leave out of it. */
+/** What the figures of the day hold besides this ride, or leave out of it, in a few words. */
 export function dayNote({ day, measures }: RideDetail): string | null {
   const notes = [
-    day != null && day.rides > 1 && `${num(day.rides)} rides that day, counted together.`,
-    measures.load.value == null &&
-      'This ride has no load to count, so its work is missing here.',
+    day != null && day.rides > 1 && `${num(day.rides)} rides that day, together`,
+    measures.load.value == null && 'This ride has no load, so it is not in here',
   ].filter(Boolean);
-  return notes.length > 0 ? notes.join(' ') : null;
+  return notes.length > 0 ? notes.join(' · ') : null;
 }

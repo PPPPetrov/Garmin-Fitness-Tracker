@@ -9,7 +9,6 @@ import { rideHref } from './route';
  */
 export function Card({
   title,
-  icon,
   info,
   aside,
   foot,
@@ -19,8 +18,6 @@ export function Card({
   children,
 }: {
   title: string;
-  /** For the cards that open Overview, where the icon says which kind of figure this is. */
-  icon?: ReactNode;
   /** The definition behind the title, kept out of the body so the body shows figures. */
   info?: ReactNode;
   aside?: ReactNode;
@@ -35,7 +32,6 @@ export function Card({
     <section className={className ? `card ${className}` : 'card'}>
       <header className="card-head">
         <div className="card-title-wrap">
-          {icon != null && <span className="card-icon">{icon}</span>}
           <h2 className="card-title">{title}</h2>
           {info != null && <Info>{info}</Info>}
         </div>
@@ -49,8 +45,29 @@ export function Card({
   );
 }
 
+/** The name of a screen with a fact about it, and beside them whatever the whole screen follows. */
+export function ScreenTitle({
+  children: name,
+  fact,
+  beside,
+}: {
+  children: string;
+  fact?: string | null;
+  beside?: ReactNode;
+}) {
+  return (
+    <div className="title-row title-short">
+      <div className="title-name">
+        <h1>{name}</h1>
+        {fact && <span className="title-fact fig">{fact}</span>}
+      </div>
+      {beside}
+    </div>
+  );
+}
+
 /** An info mark whose tooltip opens on hover and on keyboard focus. */
-function Info({ children }: { children: ReactNode }) {
+export function Info({ children }: { children: ReactNode }) {
   const id = useId();
   return (
     <button type="button" className="info" aria-label="About this figure" aria-describedby={id}>
@@ -188,12 +205,148 @@ export function Delta({
         strokeWidth="1.6"
         strokeLinecap="round"
         strokeLinejoin="round"
-        aria-hidden="true"
+        role="img"
+        aria-label={value < 0 ? 'down' : 'up'}
         style={value < 0 ? { transform: 'rotate(180deg)' } : undefined}
       >
         <path d="M6 10V2M2.5 5.5 6 2l3.5 3.5" />
       </svg>
       {text}
     </span>
+  );
+}
+
+export interface Metric<Id extends string = string> {
+  id: Id;
+  name: string;
+  figure: string;
+  unit?: string;
+  /** What the figure is held against, in a few words. */
+  base?: ReactNode;
+  /** A small picture under the figure. */
+  picture?: ReactNode;
+  /** The figure is past a line worth a look, and says so by a mark as well as by colour. */
+  flag?: string;
+}
+
+/**
+ * The figures a screen opens with, in one card. With `onSelect` each is a button, and the chart
+ * under the strip draws the one that is picked; without it they only report.
+ */
+export function MetricStrip<Id extends string>({
+  metrics,
+  selected,
+  onSelect,
+  label,
+}: {
+  metrics: Metric<Id>[];
+  selected?: Id;
+  onSelect?: (id: Id) => void;
+  label: string;
+}) {
+  return (
+    <div className="card strip" role="group" aria-label={label} data-count={metrics.length}>
+      {metrics.map((m) => {
+        const inside = (
+          <span className="metric-in">
+            <span className="metric-name">
+              {m.name}
+              {m.flag != null && <span className="flag">{m.flag}</span>}
+            </span>
+            <span className="figure">
+              {m.figure === DASH ? <span className="dash">{DASH}</span> : m.figure}
+              {m.unit != null && m.figure !== DASH && <span className="unit">{m.unit}</span>}
+            </span>
+            {m.picture}
+            <span className="metric-base fig">{m.base ?? '\u00a0'}</span>
+          </span>
+        );
+        return onSelect ? (
+          <button
+            key={m.id}
+            type="button"
+            className="metric"
+            aria-pressed={m.id === selected}
+            onClick={() => onSelect(m.id)}
+          >
+            {inside}
+          </button>
+        ) : (
+          <div key={m.id} className="metric">
+            {inside}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The strip while its figures are being read: every value a flat bar, so nothing shifts. */
+export function LoadingStrip({ names }: { names: string[] }) {
+  return (
+    <div className="card strip" aria-hidden="true" data-count={names.length}>
+      {names.map((name) => (
+        <div key={name} className="metric">
+          <span className="metric-in">
+            <span className="metric-name">{name}</span>
+            <span className="skeleton skeleton-value" />
+            <span className="metric-base">&nbsp;</span>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A choice of a few, one of them made. */
+export function Segments<Id extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  fill,
+}: {
+  /** One that is `off` cannot be picked now, and says why when it is pointed at. */
+  options: readonly { id: Id; label: string; off?: string }[];
+  value: Id;
+  onChange: (id: Id) => void;
+  label: string;
+  /** Takes the full width, its options sharing it. */
+  fill?: boolean;
+}) {
+  return (
+    <div className={fill ? 'seg seg-fill' : 'seg'} role="group" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          aria-pressed={o.id === value}
+          disabled={o.off != null}
+          title={o.off}
+          onClick={() => onChange(o.id)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What makes the figures under it wrong or old, with the way to put it right beside it. */
+export function Notice({
+  title,
+  detail,
+  children,
+}: {
+  title: string;
+  detail: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="notice" role="status">
+      <strong>{title}</strong>
+      <Info>{detail}</Info>
+      {children}
+    </div>
   );
 }

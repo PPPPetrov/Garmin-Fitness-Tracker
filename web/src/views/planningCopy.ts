@@ -41,34 +41,31 @@ function finalPct(s: PlanScenario): number {
   return s.switchDate === s.eventDate ? s.beforePct : s.afterPct;
 }
 
-/** Where the event's form sits in the rider's own history, as a caption. */
+/** Where the event's form sits in the rider's own history. */
 export function formCaption(e: PlanningReport['event']): string {
-  if (e.percentile == null) return 'Too few weeks of riding to compare with';
-  if (e.form >= 0) return `Fresher than ${e.percentile}% of your days`;
+  if (e.percentile == null) return 'too few weeks to compare';
+  if (e.form >= 0) return `fresher than ${e.percentile}% of days`;
   const share = Math.floor((100 * (e.rank - 1)) / e.measuredDays);
-  return `More tired than ${share}% of your days`;
+  return `more tired than ${share}% of days`;
 }
 
 /**
- * The one sentence the screen leads with. A scenario that ends in rest reports its peak, any
- * other the event day. It ends on the before share when the switch is the event day, so the
- * after share is then not what decides. A saved event that has gone by is said first.
+ * The projection in one sentence, for a rider who cannot see the chart. A scenario that ends in
+ * rest reports its peak, any other the event day. It ends on the before share when the switch is
+ * the event day, so the after share is then not what decides.
  */
 export function planningFinding(r: PlanningReport, today: string): string {
   const clause = scenarioClause(r.scenario, today);
-  const prefix = r.past ? `Your event on ${shortDate(r.past)} has passed. ` : '';
 
   if (finalPct(r.scenario) === 0) {
     return (
-      `${prefix}${clause}, form peaks at ${signed(r.peak.form, 1)} on ${shortDate(r.peak.date)}, ` +
+      `${clause}, form peaks at ${signed(r.peak.form, 1)} on ${shortDate(r.peak.date)}, ` +
       `and fitness falls to ${num(r.peak.fitness, 1)} by then.`
     );
   }
 
   const e = r.event;
-  const caption = formCaption(e);
-  const standing =
-    e.percentile == null ? '' : `${caption.charAt(0).toLowerCase()}${caption.slice(1)}, `;
+  const standing = e.percentile == null ? '' : `${formCaption(e)}, `;
   const change = Number(e.fitnessChange.toFixed(1));
   const against =
     change < 0
@@ -77,9 +74,50 @@ export function planningFinding(r: PlanningReport, today: string): string {
         ? `${num(change, 1)} above yesterday`
         : 'level with yesterday';
   return (
-    `${prefix}${clause}, form on ${shortDate(e.date)} is ${signed(e.form, 1)}, ` +
+    `${clause}, form on ${shortDate(e.date)} is ${signed(e.form, 1)}, ` +
     `${standing}with fitness ${num(e.fitness, 1)}, ${against}.`
   );
+}
+
+export interface WayRow {
+  name: string;
+  /** Null for a day that does not come before the event. */
+  date: string | null;
+  form: number | null;
+  fitness: number | null;
+}
+
+/**
+ * The days worth a look between now and the event, in their order, each with what is carried
+ * into it. Zero is left out when form already stands above it.
+ */
+export function wayRows(r: PlanningReport, today: string): WayRow[] {
+  const { start, switchDay, turnsPositive, peak, event, scenario, series } = r;
+  const rows: WayRow[] = [
+    { name: 'This morning', date: today, form: start.form, fitness: start.fitness },
+  ];
+  if (scenario.switchDate !== today && scenario.switchDate !== scenario.eventDate) {
+    rows.push({ name: 'The switch', ...switchDay });
+  }
+  if (turnsPositive != null) {
+    /* A day holds the form it begins with and the fitness it ends with, so the fitness carried
+       into it is the one of the day before. */
+    const i = series.findIndex((day) => day.date === turnsPositive);
+    rows.push({
+      name: 'Form above zero',
+      date: turnsPositive,
+      form: series[i]?.form ?? null,
+      fitness: series[i - 1]?.fitness ?? null,
+    });
+  }
+  /* A peak on the day itself is the row of the day. */
+  if (peak.date !== event.date) rows.push({ name: 'Peak form', ...peak });
+  rows.sort((a, b) => a.date!.localeCompare(b.date!));
+  if (turnsPositive == null && start.form < 0) {
+    rows.push({ name: 'Form above zero', date: null, form: null, fitness: null });
+  }
+  rows.push({ name: 'The day', date: event.date, form: event.form, fitness: event.fitness });
+  return rows;
 }
 
 /** Where the comparison starts while the plan runs, and where it ended once it is over. */

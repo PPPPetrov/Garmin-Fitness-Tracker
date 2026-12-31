@@ -3,11 +3,11 @@ import { describe, it } from 'node:test';
 import {
   efficiencyEmptyText,
   noEstimateReason,
-  noFindingText,
   noPowerFilesText,
-  noPowerFinding,
-  noSeasonPowerText,
   performanceParts,
+  rampFlag,
+  rampPlace,
+  rampSeries,
   spanLabel,
   vo2maxReading,
 } from './performanceCopy.js';
@@ -49,52 +49,11 @@ describe('efficiencyEmptyText', () => {
   });
 });
 
-describe('noFindingText', () => {
-  it('does not call a ride old when its power file has yet to come down', () => {
-    assert.equal(
-      noFindingText(false, 0),
-      'Your rides have power, but their power files are not here yet.',
-    );
-  });
-
-  it('says nothing is current when powered rides exist but are old', () => {
-    assert.equal(
-      noFindingText(true, 0),
-      'No ride with power in the last 90 days, so there is nothing current to measure.',
-    );
-  });
-
-  it('does not deny the rides of somebody who has only ridden easy', () => {
-    assert.equal(
-      noFindingText(true, 6),
-      'Critical power needs a few hard efforts, and the last 90 days hold too few of them.',
-    );
-  });
-});
-
 describe('noPowerFilesText', () => {
   it('asks for a sync only while none is running', () => {
     assert.equal(noPowerFilesText(false), 'No power files yet. Press Sync.');
     /* On a first run the screens open before the power files are in, and Sync cannot be pressed. */
     assert.equal(noPowerFilesText(true), 'The power files are still coming in.');
-  });
-});
-
-describe('noSeasonPowerText', () => {
-  it('does not ask for a sync when the files are here and only the season is young', () => {
-    assert.equal(
-      noSeasonPowerText({ filesRead: true, syncing: false, year: 2027 }),
-      'No ride with power by this day in 2027 or 2026.',
-    );
-  });
-
-  it('says what the other cards say while there are no files at all', () => {
-    for (const syncing of [true, false]) {
-      assert.equal(
-        noSeasonPowerText({ filesRead: false, syncing, year: 2027 }),
-        noPowerFilesText(syncing),
-      );
-    }
   });
 });
 
@@ -124,19 +83,30 @@ describe('performanceParts', () => {
   });
 });
 
-describe('noPowerFinding', () => {
-  it('says which way fitness is moving, to the figure on the card', () => {
-    assert.equal(noPowerFinding(1.38), 'Fitness is up 1.4 a week.');
-    assert.equal(noPowerFinding(-0.4), 'Fitness is down 0.4 a week.');
-    assert.equal(noPowerFinding(0.04), 'Fitness is level.');
-    assert.equal(noPowerFinding(-0.04), 'Fitness is level.');
+describe('rampSeries', () => {
+  const day = (fitness: number, is_warmup = 0) => ({ fitness, is_warmup });
+
+  it('is the change over the seven days before each day', () => {
+    const days = [10, 11, 12, 13, 14, 15, 16, 20, 21].map((f) => day(f));
+    assert.deepEqual(rampSeries(days).slice(6), [null, 10, 10]);
   });
 
-  it('asks for more riding while there is no rate yet', () => {
-    assert.equal(
-      noPowerFinding(null),
-      'A few more weeks of riding will show how fast your fitness moves.',
-    );
+  it('has none against a day of the warm-up', () => {
+    const days = [day(10, 1), ...[11, 12, 13, 14, 15, 16, 20, 21].map((f) => day(f))];
+    assert.deepEqual(rampSeries(days).slice(7), [null, 10]);
+  });
+});
+
+describe('rampPlace and rampFlag', () => {
+  it('reads a rise by its speed and a fall by its steepness', () => {
+    assert.equal(rampPlace({ perWeek: 1.4, percentile: 62, percentAbove: 37 }), 'faster than 62% of weeks');
+    assert.equal(rampPlace({ perWeek: -2, percentile: 20, percentAbove: 79 }), 'steeper than 79% of weeks');
+  });
+
+  it('marks only a rise faster than nine weeks in ten', () => {
+    assert.equal(rampFlag({ perWeek: 6, percentile: 90 }), 'Fast');
+    assert.equal(rampFlag({ perWeek: 6, percentile: 89 }), undefined);
+    assert.equal(rampFlag({ perWeek: -0.1, percentile: 95 }), undefined);
   });
 });
 
