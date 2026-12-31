@@ -35,10 +35,10 @@ falls exactly as it rises when fatigue does, and only the pair tells a taper fro
 off. It does not tell you what to ride.
 
 **Measures performance**, not just load. Fitness in the load model rises with any month of hard
-riding, so a separate screen shows three figures that move only when the rider gets stronger:
+riding, so a separate screen shows the figures that move only when the rider gets stronger:
 efficiency (normalized power per heartbeat, on road rides), critical power fitted from the
-90-day best efforts and drawn beside Garmin's own FTP, and the weekly ramp in fitness placed
-against the rider's own weeks. The maths is in [`docs/performance.md`](docs/performance.md).
+90-day best efforts and drawn beside Garmin's own FTP, the weekly ramp in fitness placed against
+the rider's own weeks, and Garmin's VO2 max by month. The maths is in [`docs/performance.md`](docs/performance.md).
 
 **Projects form forward.** Pick an event date and a share of your own usual load (rest, half,
 the usual, more) and the Planning screen carries fitness, fatigue and form to that day with the

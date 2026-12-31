@@ -30,8 +30,8 @@ On top of it sit three things:
 ```
 
 One gutter, 14px, horizontally and vertically. Rows are `bento`, `grid-6`, `grid-2-1`,
-`grid-1-2`, `grid-1-1` and `grid-1-1-1`; a `column` stacks two cards in one cell. Cards in a row
-share a bottom edge, so each row is balanced by its content.
+`grid-1-2`, `grid-1-1`, `grid-1-1-1` and `grid-1-1-1-1`; a `column` stacks two cards in one cell. Cards
+in a row share a bottom edge, so each row is balanced by its content.
 
 ## Overview opens on the finding
 
@@ -104,7 +104,7 @@ Each answers one question, and the biggest block on it is the answer.
 | --- | --- | --- |
 | Overview | Am I fitter than I was, and how much fatigue am I carrying into today? | The finding and the search; the bento block; a year of fitness and fatigue beside best power; the load calendar and the coverage ring beside the ten most recent rides |
 | Trends | How has the load moved over this period? | A range track in the title row; six KPI cards; training load beside the zones; form beside ride types stacked over untrusted rides; season and biggest-week tables |
-| Performance | Is my body getting stronger, not just busier? | Three KPI cards (critical power, efficiency, ramp rate); critical power beside Garmin's FTP, next to power by season; efficiency by month beside the efforts and rides these rest on. No range control |
+| Performance | Is my body getting stronger, not just busier? | Four KPI cards (critical power, efficiency, ramp rate, VO2 max with a small line of its months), or three while no month has enough VO2 max values; critical power beside Garmin's FTP, next to power by season; efficiency by month beside the efforts and rides these rest on. No range control |
 | Planning | Where would my form be on the day, if I rode this much until then? | Three KPI cards (form and fitness on the day, what is left to go); the projection chart beside the scenario controls; what happens along the way beside what the figures rest on. One saved plan, picked as Rest, Usual, Taper or Custom and saved as it changes |
 | Activities | Find the ride I am thinking of. | A type filter in the title row, one card holding the table, paging in its footer with the range stated |
 | One ride | Was this ride hard or easy for me? | Four cards (time, distance, climb, load), each beside the usual ride of its kind; time in zone and best power beside the effort and what the day did to fitness and form |
@@ -236,9 +236,9 @@ row can be clicked, opened in a new tab or reached with Tab, and the focus ring 
 
 ## The phone and the tablet
 
-Below 1280px the form card takes its own row, with the figures beside the dial. Below 900px the
-rail becomes a labelled bar at the foot of the screen, the search moves under the mark, and the
-two- and three-column rows stack. Below 640px the bento is one column, the recent rides fold
+Below 1280px the form card takes its own row, with the figures beside the dial. Below 1200px four
+cards in a row become two by two. Below 900px the rail becomes a labelled bar at the foot of the
+screen, the search moves under the mark, and the two- and three-column rows stack. Below 640px the bento is one column, the recent rides fold
 their date, type, time and distance into a subline, and a wide table scrolls inside its own
 frame with the date column fixed. The page never scrolls sideways.
 

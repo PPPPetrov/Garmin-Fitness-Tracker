@@ -109,7 +109,8 @@ export interface ActivityListItem {
   avgPower: number | null;
   normPower: number | null;
   calories: number | null;
-  /* The time in zone is in here too. It is read from the stored payload: see promoteZones. */
+  /* The time in zone and VO2 max are in here too. They are read from the stored payload: see
+     promoteFields. */
 }
 
 export interface ActivitySummary {

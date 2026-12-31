@@ -708,6 +708,10 @@ h1 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.grid-1-1-1-1 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .grid-1-1 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -1309,6 +1313,23 @@ code {
   display: block;
 }
 
+/* A figure with a small line at its side, in the room a card has left there. */
+.figure-line {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.figure-line > :first-child {
+  flex: none;
+}
+
+.figure-line .mini {
+  flex: 0 1 116px;
+  min-width: 0;
+}
+
 .mini-bars {
   display: flex;
   gap: 4px;
@@ -1837,6 +1858,13 @@ code {
   }
 }
 
+/* Narrower than this, four in a row cut their titles short. */
+@media (max-width: 1200px) {
+  .grid-1-1-1-1 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* ---------------- tablet and phone: the rail becomes a bar at the foot ---------------- */
 
 @media (max-width: 900px) {
@@ -2013,6 +2041,7 @@ code {
   }
 
   .grid-1-1-1,
+  .grid-1-1-1-1,
   .bento {
     grid-template-columns: minmax(0, 1fr);
   }

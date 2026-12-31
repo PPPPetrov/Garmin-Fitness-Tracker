@@ -187,7 +187,7 @@ not "deferred until available". They would need a watch.
 Fitness age is likewise absent: `/userprofile-service/userprofile/settings` returns display
 preferences only (units, formats, timezone), no physiological values. VO2 max is not there either,
 but the activity list carries it as `vO2MaxValue`: on 28 of 471 rides at 31 December 2026, the first
-on 22 July 2026 and all of them with heart rate.
+on 22 July 2026 and all of them with heart rate. Promoted to `activity.vo2max`.
 
 ## Fields the importer does not read
 

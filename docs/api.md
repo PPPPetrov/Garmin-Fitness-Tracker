@@ -327,8 +327,8 @@ held over ten months against one held over twelve is not a comparison.
 ## `GET /api/performance`
 
 Everything the Performance screen shows: efficiency on road rides, critical power beside
-Garmin's FTP, and ramp rate placed against the rider's own weeks. No parameters. Computed on
-each request; nothing is stored. The maths is in [`performance.md`](performance.md).
+Garmin's FTP, ramp rate placed against the rider's own weeks, and Garmin's VO2 max by month. No
+parameters. Computed on each request; nothing is stored. The maths is in [`performance.md`](performance.md).
 
 ```json
 {
@@ -350,8 +350,9 @@ each request; nothing is stored. The maths is in [`performance.md`](performance.
     "date": "2026-10-22", "perWeek": -6.93, "percentile": 5, "percentAbove": 94,
     "band": "lowest", "lastInBand": "2026-10-02", "estimated": true
   },
+  "vo2max": [ { "month": "2026-05", "median": 40.5, "rides": 4 } ],
   "heldBack": 0,
-  "formula": { "efficiency": "…", "criticalPower": "…", "ramp": "…" }
+  "formula": { "efficiency": "…", "criticalPower": "…", "ramp": "…", "vo2max": "…" }
 }
 ```
 
@@ -370,6 +371,9 @@ each request; nothing is stored. The maths is in [`performance.md`](performance.
   A duration with no effort in the window is absent rather than zero.
 - `ramp` is `null` until the history is longer than the warm-up plus a week. `date` is the
   latest day the load model holds, which is today.
+- `vo2max` runs from the first month with a median to the last one, the months between included, and
+  is empty when there is none. `median` is `null` for a month with fewer than 3 rides that carry a
+  value. The month in progress is in it once it has 3.
 - Rides held back by the Garmin cross-check are left out of critical power, which reads the
   FIT-derived curves, and counted in `heldBack`. Efficiency uses Garmin's own normalized power
   and ramp rate uses the load model, so neither depends on the FIT file.

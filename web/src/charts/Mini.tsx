@@ -33,7 +33,9 @@ export function MiniLines({
   const hi = Math.max(...all);
   const pad = 5;
   const x = (i: number) => pad + (count < 2 ? 0.5 : i / (count - 1)) * (width - 2 * pad);
-  const y = (v: number) => height - pad - ((v - lo) / (hi - lo || 1)) * (height - 2 * pad);
+  /* Without a zero to stand on, a level line goes through the middle and not along the foot. */
+  const share = (v: number) => (hi === lo && !includeZero ? 0.5 : (v - lo) / (hi - lo || 1));
+  const y = (v: number) => height - pad - share(v) * (height - 2 * pad);
 
   return (
     <div ref={ref} className="mini">
