@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useApi, type Activity, type RideType } from '../api';
 import { DASH, duration, km, num, rideName, typeName, watts } from '../format';
 import { Card } from '../ui';
+import { rideLoad } from './rideLoad';
 
 interface Page {
   total: number;
@@ -13,27 +14,10 @@ interface Page {
 const PAGE = 50;
 
 /**
- * The same test the load model uses, so a row flagged here is a row the curve discounts:
- * no training load at all, or no heart-rate strap on a ride long enough to matter.
+ * The screen's question: find the ride I am thinking of. The search lives at the top of the
+ * app, so it is the same field on every screen.
  */
-function unusableLoad(a: Activity): string | null {
-  if (a.activity_training_load == null) return 'no training load';
-  if (a.avg_hr == null && (a.duration_s ?? 0) > 600) return 'no heart-rate strap';
-  return null;
-}
-
-/**
- * The screen's question: find the ride I am thinking of. The search lives in the top bar,
- * so it is the same field on every screen; on a phone, where the top bar has no room for
- * it, it sits on the card instead.
- */
-export function Activities({
-  search,
-  onSearch,
-}: {
-  search: string;
-  onSearch: (term: string) => void;
-}) {
+export function Activities({ search }: { search: string }) {
   const [type, setType] = useState('');
   const [offset, setOffset] = useState(0);
   const [lastSearch, setLastSearch] = useState(search);
@@ -64,15 +48,7 @@ export function Activities({
             never a zero.
           </p>
         </div>
-        <div className="title-actions toolbar">
-          <input
-            className="field phone-only"
-            type="search"
-            placeholder="Search name or place"
-            value={search}
-            aria-label="Search rides by name or place"
-            onChange={(e) => onSearch(e.target.value)}
-          />
+        <div className="title-actions">
           <select
             className="field"
             value={type}
@@ -177,15 +153,15 @@ export function Activities({
 
                 {page.state === 'ready' &&
                   page.data.rows.map((a) => {
-                    const flag = unusableLoad(a);
+                    const load = rideLoad(a);
                     return (
                       <tr key={a.activity_id}>
                         <td className="date fig">{a.local_date}</td>
                         <td className="name">
                           <div className="cell-name">{rideName(a.activity_name, DASH)}</div>
-                          {(a.location_name || flag) && (
+                          {(a.location_name || load.note) && (
                             <div className="sub">
-                              {[a.location_name, flag].filter(Boolean).join(' · ')}
+                              {[a.location_name, load.note].filter(Boolean).join(' · ')}
                             </div>
                           )}
                         </td>
@@ -210,7 +186,7 @@ export function Activities({
                           <Cell value={a.training_stress_score} format={(v) => num(v, 0)} />
                         </td>
                         <td className="num" style={{ fontWeight: 600 }}>
-                          <Cell value={a.activity_training_load} format={(v) => num(v, 0)} />
+                          {load.figure ?? <span className="dash">{DASH}</span>}
                         </td>
                         <td className="num">
                           <Cell value={a.avg_hr} />

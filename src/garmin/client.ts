@@ -175,14 +175,6 @@ export function getActivity(activityId: number): Promise<ActivityDetail | null> 
   return getJson<ActivityDetail>(`/activity-service/activity/${activityId}`);
 }
 
-export function getUserProfileSettings(): Promise<Record<string, unknown> | null> {
-  return getJson('/userprofile-service/userprofile/settings');
-}
-
-export function getHeartRateZones(): Promise<unknown[] | null> {
-  return getJson<unknown[]>('/biometric-service/heartRateZones/v2');
-}
-
 /** Returns the original activity file as ZIP bytes. The archive holds one `{id}_ACTIVITY.fit`. */
 export async function downloadActivityFile(activityId: number): Promise<Buffer> {
   if (!Number.isInteger(activityId) || activityId <= 0) {

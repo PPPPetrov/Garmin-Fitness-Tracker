@@ -1,6 +1,6 @@
 # Garmin Personal API — verified data inventory
 
-Probed: 22 October 2026, against Peter's live account.
+Probed: 22 October 2026, against a live account: an Edge 530, a power meter and a heart-rate strap.
 Everything below was observed from real responses, not from documentation.
 
 ## Connection
@@ -22,7 +22,7 @@ Reference implementation: [garmin/connect-personal-api-python](https://github.co
 (Apache-2.0) — its `client.py` is the authoritative endpoint list.
 
 Declared surface: [Swagger docs](https://developer.garmin.com/gc-developer-program/personal/swagger-docs/)
-— 22 endpoints and their schemas. It says what Garmin offers; this document says what Peter's
+— 22 endpoints and their schemas. It says what Garmin offers; this document says what the
 account returns. Where they disagree, this document wins.
 
 ### Four gotchas that cost real time
@@ -92,7 +92,7 @@ Activity types:
 because it is derived from heart rate and EPOC rather than power.
 
 Any continuous fitness curve must therefore be built on `activityTrainingLoad`.
-A curve built on TSS would read Peter's main riding — mountain biking — as rest.
+A curve built on TSS would read most of this riding — the mountain biking — as rest.
 
 ### The trap: a ride without a heart-rate strap gets a load that is wrong, not missing
 
@@ -118,7 +118,8 @@ By power the 19 Oct ride was the harder of the two. By training load it barely h
 
 A `NULL` announces itself and can be flagged. A plausible-looking wrong number cannot, and
 it silently drags the curve down for the next 42 days. **53 of 423 rides (13 %) have a load
-that is either missing or recorded without a strap**, and the tracker marks both.
+that is either missing or recorded without a strap**. The tracker estimates the ones with power
+and marks them all: see [`load-model.md`](load-model.md#rides-the-model-cannot-trust).
 
 ### FTP needs no separate history table
 
@@ -164,7 +165,7 @@ at ~793 KB per ride ≈ **335 MB**.
 
 ## What the account does NOT contain
 
-Peter rides an Edge 530 and owns no wearable. The wellness endpoints all respond, but with
+The only device on the account is an Edge 530; there is no wearable. The wellness endpoints all respond, but with
 no values. This was checked, not assumed:
 
 | Endpoint | Result |
@@ -181,7 +182,7 @@ Also note: **days without a ride are absent from `dailysummaries` entirely.** It
 activity log, not a calendar, and cannot be used as a date spine.
 
 Sleep, HRV, Body Battery, stress, steps and Training Readiness are therefore **out of scope** —
-not "deferred until available". They would require Peter to buy a watch.
+not "deferred until available". They would need a watch.
 
 VO2 max and fitness age are likewise absent: `/userprofile-service/userprofile/settings` returns
 display preferences only (units, formats, timezone), no physiological values.
@@ -194,7 +195,7 @@ promotes 34 columns; these are populated and left in the JSON.
 | Field | Populated on | Note |
 | --- | --- | --- |
 | `hrTimeInZone_1` … `_5` | **264 / 423** | 2024: 19 · 2025: 103 · 2026: **142 of 147**. By type: MTB 158, road 98, indoor 5, virtual 3. Buckets sum to **0.80 of ride duration** on average — paused and strapless time is in neither — so they are a share of recorded time, not of the ride. |
-| `maxAvgPower_1 … _300` | **135 / 135 powered** | Nine durations up to five minutes, with no FIT download. Garmin-computed, so also a cross-check: **133 of 135 rides agree with our FIT-derived curve within 1 %**. The three that do not are the sample-rate defect recorded in [`plan.md`](plan.md#4-sharpen-from-use). |
+| `maxAvgPower_1 … _300` | **135 / 135 powered** | Nine durations up to five minutes, with no FIT download. Garmin-computed, so also a cross-check: **133 of 135 rides agree with our FIT-derived curve within 1 %**. The rest were a sample-rate defect in the first parser, since fixed: see [`architecture.md`](architecture.md#fit-files). |
 | `avgRespirationRate`, `min`, `max` | 369 / 423 | From the Edge, not a wearable. |
 | `startLatitude/Longitude`, `endLatitude/Longitude` | 360 / 423 | |
 | `minElevation`, `maxElevation`, `maxVerticalSpeed` | 362 / 423 | |
@@ -209,11 +210,10 @@ Three candidates the same pass **closed**, so the Swagger listing does not reope
 
 ## Declared but never probed
 
-Seven endpoints in the Swagger listing have no measurement here. Peter's key returned 401 on
+Seven endpoints in the Swagger listing have no measurement here. The key returned 401 on
 22 October 2026, so they could not be tested.
 
-`/biometric-service/heartRateZones/v2` (a `fetchHeartRateZones()` exists in `client.ts` and is
-never called) · `/wellnessactivity-service/activity/summary/range/{fromDate}/{untilDate}`
+`/biometric-service/heartRateZones/v2` · `/wellnessactivity-service/activity/summary/range/{fromDate}/{untilDate}`
 (carries `TimeInZoneDTO`, and is a range query) · `/fitnessage-service/fitnessage/v2/{calendarDate}`
 · `/weight-service/weight/range/{startDate}/{endDate}` ·
 `/activity-service/activity/{activityId}/workouts` · `/usersummary-service/usersummary/daily` ·

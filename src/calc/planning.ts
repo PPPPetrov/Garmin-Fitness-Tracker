@@ -47,7 +47,7 @@ export interface Usual {
   perDay: number;
   perWeek: number;
   rides: number;
-  /** Rides in the window whose load is missing or untrustworthy. */
+  /** Rides in the window with no usable load, not even an estimated one. */
   unmeasured: number;
   from: string;
   to: string;
@@ -83,7 +83,7 @@ export interface Projection {
   peak: { date: string; form: number; fitness: number };
   switchDay: { date: string; form: number; fitness: number };
   /**
-   * The first day whose 42-day window is clear of the last unmeasured ride: the projection
+   * The first day whose 42-day window is clear of rides Garmin did not measure: the projection
    * is less sure until then. It may fall after the event. Null when no projected day is
    * less sure.
    */
@@ -206,7 +206,7 @@ export function project(
   const fed = new Map(perDay);
   for (let date = today; date < eventDate; date = addDays(date, 1)) {
     if (!fed.has(date)) {
-      fed.set(date, { load: scenarioLoad(scenario, usual.perDay, date), rides: 0, unmeasured: 0 });
+      fed.set(date, { load: scenarioLoad(scenario, usual.perDay, date), rides: 0, unmeasured: 0, estimated: 0 });
     }
   }
 
@@ -256,12 +256,12 @@ export function project(
   }
 
   /* The same boundary as `isEstimated` in computeLoadSeries: a day is less sure while the
-     window ending on it holds an unmeasured ride. */
-  let lastUnmeasured: string | null = null;
+     window ending on it holds a ride that was estimated or not measured. */
+  let lastUnsure: string | null = null;
   for (const [date, day] of perDay) {
-    if (day.unmeasured > 0 && (lastUnmeasured == null || date > lastUnmeasured)) lastUnmeasured = date;
+    if (day.unmeasured + day.estimated > 0 && (lastUnsure == null || date > lastUnsure)) lastUnsure = date;
   }
-  const clearFrom = lastUnmeasured == null ? null : addDays(lastUnmeasured, FITNESS_TIME_CONSTANT_DAYS);
+  const clearFrom = lastUnsure == null ? null : addDays(lastUnsure, FITNESS_TIME_CONSTANT_DAYS);
   const lessSureUntil = clearFrom != null && clearFrom > today ? clearFrom : null;
 
   const onTheEve = (date: string) => {

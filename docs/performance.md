@@ -117,8 +117,8 @@ ramp(d) = fitness(d) − fitness(d − 7)
 ```
 
 A day is measured only when both `d` and `d − 7` are past the warm-up window. "Today" is the
-latest day the model holds, which is the last sync and not necessarily today's date; the screen
-names that day.
+latest day the model holds, which the API brings up to today before it reads; the screen names
+that day.
 
 **Placed against the rider's own weeks.** The usual ramp limits — five to eight a week — are
 written in TSS, a different scale from Garmin's load points, so they would be wrong here by an
@@ -131,7 +131,7 @@ unknown factor. Ramp rate is read the way form is, as a rank in this rider's own
 - **band**: the fifth of the distribution, from `lowest` to `highest`.
 - **lastInBand**: the last day before the current spell that was in the same fifth. The current
   spell is skipped first, or the answer would always be yesterday.
-- **estimated**: copied from that day's `is_estimated`, so a week resting on an untrusted ride
+- **estimated**: copied from that day's `is_estimated`, so a week resting on a ride Garmin did not measure
   is marked as less sure.
 
 The ranking arithmetic is shared with form in [`src/calc/rank.ts`](../src/calc/rank.ts).

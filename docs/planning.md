@@ -16,14 +16,14 @@ The code is [`src/calc/planning.ts`](../src/calc/planning.ts), with the routes i
 There are no planned rides and no points to type in. The rider's assumption is a **share of
 their own usual load**, so every figure on the screen reads "if you rode this much".
 
-**The usual load** is the average of `activityTrainingLoad` per day over the 28 complete days
+**The usual load** is the average training load per day over the 28 complete days
 ending yesterday. Today is left out because it is not over. A history shorter than 28 days
-divides by the days there are. On 25 October 2026 that is 65.5 points a day, 458 a week, over
-14 rides, 5 of them unmeasured, from 27 September to 24 October.
+divides by the days there are. On 25 October 2026 that is 72.0 points a day, 504 a week, over
+14 rides, 5 of them estimated from power, from 27 September to 24 October.
 
 **The share** is one of 0, 25, 50, 75, 100, 125 or 150 percent. 0 is rest and 100 is the
 usual. The screen offers 0, 50, 100 and 125, and a saved share outside them as well, and shows
-the chosen one beside its weekly points, so "50%" reads as "229 a week".
+the chosen one beside its weekly points, so "50%" reads as "252 a week".
 
 ## The scenario
 
@@ -113,26 +113,26 @@ with yesterday's. A saved event that has gone by is said first.
 ## The even-spread assumption
 
 The model feeds the assumed load as the same number every day of a phase. A rider who plans
-458 points a week and rides it on Saturday and Sunday will see a different path between the
+504 points a week and rides it on Saturday and Sunday will see a different path between the
 weekends, because fatigue moves faster than that gap can average out. Over weeks the totals
 match; day by day they do not. The projection says nothing about which days to ride, and
 spreading load by the rider's weekly rhythm is not attempted.
 
 ## Where the projection is less sure
 
-The load model cannot see rides that have no usable training load (see
-[Rides the model cannot trust](load-model.md#rides-the-model-cannot-trust)). That blind spot
+Rides without heart rate have their load estimated from power, or have none at all (see
+[Rides the model cannot trust](load-model.md#rides-the-model-cannot-trust)). That doubt
 does not end at today: any day within 42 days of one is `estimated`, and the projection starts
 from a state that was.
 
-`lessSureUntil` is the first day the 42-day window is clear of the last unmeasured ride, or
+`lessSureUntil` is the first day the 42-day window is clear of the last such ride, or
 null when no projected day is affected. On 25 October 2026 it is 4 December. It can fall after
 the event, and then the event itself is less sure. The screen says how long it lasts.
 
-## The usual reading is low
+## When the usual reads low
 
-The usual load is taken from rides the model can see. The 5 unmeasured rides in the window
-contributed little or nothing to it, though the work happened, so a share of the usual load is
+The usual load counts a ride estimated from power like any other. A ride with neither heart rate
+nor power contributes little or nothing to it, though the work happened, so a share of the usual load is
 a share of a number that is, if anything, **too low**. A rider who rode a steady week and had
 the strap off for part of it is being assumed to ride a little less than that week. The count
 of unmeasured rides is shown under "What this rests on".
@@ -145,7 +145,7 @@ of unmeasured rides is shown under "What this rests on".
   suggested taper, because arithmetic over Garmin's load figures cannot know what an event
   demands.
 - **Not a recovery model.** Illness, sleep, travel and heat are not in the series.
-- **Not stored.** It is drawn in the pale step of its series, continuous with the history, so
+- **Not stored.** It is drawn in the dim step of its series, continuous with the history, so
   it is never mistaken for a measurement.
 
 ## What the tests pin down
@@ -168,9 +168,9 @@ of unmeasured rides is shown under "What this rests on".
 - the peak takes the earliest day on a plateau, and fitness is the eve's at both the peak and
   the switch;
 - the event form is placed among the measured forms only;
-- projected days are marked estimated for 42 days after an unmeasured ride;
-- `lessSureUntil` is the first clear day, may fall after the event, and is null with no
-  unmeasured ride or when the window is clear by today;
+- projected days are marked estimated for 42 days after a ride that was not measured;
+- `lessSureUntil` is the first clear day, counts an estimated ride like an unmeasured one, may
+  fall after the event, and is null with no such ride or when the window is clear by today;
 - the first thing wrong with a scenario is named as a sentence, and the default scenario, the
   180-day limit and a 60-character name are accepted;
 - the default scenario is rest from today for 28 days;

@@ -5,6 +5,7 @@ export interface CalendarDay {
   load_points: number;
   ride_count: number;
   unmeasured_rides: number;
+  estimated_rides: number;
 }
 
 /** Garmin training load per day, in four steps: an easy hour, a solid ride, a hard one, a big day. */
@@ -21,11 +22,11 @@ function level(load: number): string {
  * The last weeks as a calendar: a column per week, Monday at the top, each day coloured
  * by its training load.
  *
- * A day carrying a ride Garmin gave no usable load — no value at all, or a ride recorded
- * without a heart-rate strap, where Garmin returns a figure about eight times too low — is
- * hatched instead of filled. The work happened; the model cannot see it. Everywhere else
- * in this project that fact is a sentence, and a sentence is easy to skip. Here it is a
- * mark. A rest day is an empty square, not a zero.
+ * A day with a ride that has no usable load, neither from Garmin nor estimated from power, is
+ * hatched instead of filled. The work happened; the model cannot see it. A day resting on an
+ * estimate is filled like any other, inside a dashed edge. Everywhere else in this project
+ * those facts are a sentence, and a sentence is easy to skip. Here they are a mark. A rest day
+ * is an empty square, not a zero.
  */
 export function LoadCalendar({
   days,
@@ -53,7 +54,7 @@ export function LoadCalendar({
       className="calendar"
       style={{ gridTemplateColumns: `30px repeat(${weeks}, minmax(0, 1fr))` }}
       role="img"
-      aria-label={`Training load per day over the last ${weeks} weeks, with rides the model cannot measure hatched`}
+      aria-label={`Training load per day over the last ${weeks} weeks, with estimated days dashed and unmeasured ones hatched`}
     >
       <span />
       {columns.map((monday, w) => (
@@ -78,7 +79,9 @@ export function LoadCalendar({
               title = `${dayDate(date)} · ${rides} ride${rides === 1 ? '' : 's'}, load not measured`;
             } else if (day && rides > 0) {
               classes.push(level(day.load_points));
-              title = `${dayDate(date)} · ${rides} ride${rides === 1 ? '' : 's'}, ${num(day.load_points)} points`;
+              const estimated = day.estimated_rides > 0;
+              if (estimated) classes.push('estimated');
+              title = `${dayDate(date)} · ${rides} ride${rides === 1 ? '' : 's'}, ${estimated ? 'about ' : ''}${num(day.load_points)} points`;
             }
             if (date === today) classes.push('today');
 
@@ -111,6 +114,10 @@ export function CalendarLegend() {
         <span className="calendar-cell l3" />
         <span className="calendar-cell l4" />
         More
+      </span>
+      <span className="steps">
+        <span className="calendar-cell l1 estimated" />
+        Estimated
       </span>
       <span className="steps">
         <span className="calendar-cell unmeasured" />

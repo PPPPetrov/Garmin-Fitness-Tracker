@@ -1,20 +1,24 @@
+import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   useApi,
   type Activity,
-  type FormBand,
+  type Async,
   type FormPosition,
   type FormReading,
   type LoadDay,
+  type PerformanceReport,
   type PowerCurve,
   type PowerPoint,
+  type Season,
   type Status,
   type Week,
+  type ZoneReading,
 } from '../api';
-import { BarChart } from '../charts/Bars';
-import { DayBars } from '../charts/DayBars';
 import { Gauge, Ring } from '../charts/Gauge';
 import { LineChart, LineLegend } from '../charts/Line';
 import { CalendarLegend, LoadCalendar, LOAD_STEPS } from '../charts/LoadCalendar';
+import { MiniBars, MiniLines, ZoneColumns } from '../charts/Mini';
 import {
   addDays,
   DASH,
@@ -25,14 +29,19 @@ import {
   km,
   longDate,
   mondayOf,
+  monthYear,
   num,
+  pct,
   rideName,
   shortDate,
   signed,
   typeName,
   watts,
 } from '../format';
+import { BikeIcon, HeartIcon, TrendIcon } from '../icons';
 import { Card, Delta, More } from '../ui';
+import { BAND_NAME, noRidesNote, overviewHeadline, seasonPair } from './overviewCopy';
+import { rideLoad } from './rideLoad';
 
 interface OverviewData {
   today: LoadDay | null;
@@ -40,22 +49,66 @@ interface OverviewData {
   recent: Activity[];
 }
 
-/** The screen's question: am I fitter than I was, and what am I carrying into today? */
-export function Overview() {
+/** How many weeks the hours card draws, and how many days the two small charts cover. */
+const WEEKS_SHOWN = 26;
+const RECENT_DAYS = 90;
+
+/** The days fitness is averaged over, and so the rides it rests on. */
+const FITNESS_WINDOW_DAYS = 42;
+
+/**
+ * The screen's question: am I fitter than I was, and what am I carrying into today?
+ * Its headline goes into the header, above the search.
+ */
+export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null }) {
   const overview = useApi<OverviewData>('/api/overview');
   const load = useApi<{ rows: LoadDay[] }>(`/api/load?from=${isoDaysAgo(365)}`);
   const status = useApi<Status>('/api/status');
   const power = useApi<PowerCurve>('/api/power-curve');
   const reading = useApi<FormReading>('/api/form');
+  const zones = useApi<ZoneReading>(`/api/zones?from=${isoDaysAgo(RECENT_DAYS)}`);
+  const seasons = useApi<{ rows: Season[] }>('/api/seasons');
+  const performance = useApi<PerformanceReport>('/api/performance');
 
-  if (overview.state === 'error') {
-    return <Failed what="the overview" message={overview.message} />;
+  const headline = (title: string, detail: string) =>
+    headlineSlot != null &&
+    createPortal(
+      <>
+        <h1 className="headline">{title}</h1>
+        <p className="headline-detail fig">{detail}</p>
+      </>,
+      headlineSlot,
+    );
+
+  const failed =
+    overview.state === 'error'
+      ? { what: 'the overview', message: overview.message }
+      : load.state === 'error'
+        ? { what: 'the load curve', message: load.message }
+        : null;
+  if (failed) {
+    return (
+      <>
+        {headline('Overview', 'The figures could not be read from the local database.')}
+        <p className="state state-error">
+          Could not load {failed.what}: {failed.message}. The API server may not be running. Start
+          it with&nbsp;<code>npm run dev</code>.
+        </p>
+      </>
+    );
   }
-  if (load.state === 'error') {
-    return <Failed what="the load curve" message={load.message} />;
-  }
-  if (overview.state === 'loading' || load.state === 'loading') {
-    return <Loading />;
+  if (
+    overview.state !== 'ready' ||
+    load.state !== 'ready' ||
+    status.state === 'loading' ||
+    reading.state === 'loading'
+  ) {
+    return (
+      <>
+        {headline('Overview', 'Reading the local database…')}
+        <Loading />
+      </>
+    );
   }
 
   const { today, weeks, recent } = overview.data;
@@ -70,47 +123,51 @@ export function Overview() {
   const position = reading.state === 'ready' ? reading.data.position : null;
 
   /* The honest comparison for "am I fitter": the same day a year ago. Twelve weeks, read
-     in October, measures him against his own August. The curve is fetched from 365 days
+     in October, measures a rider against their own August. The curve is fetched from 365 days
      back, so its first row is that day, unless the history is shorter than a year or that
      day still sat inside the 42-day warm-up, when there is nothing to compare with. */
   const yearAgo = rows[0] ?? null;
   const comparable =
     yearAgo != null && yearAgo.local_date <= isoDaysAgo(358) && yearAgo.is_warmup === 0;
-  const thenFitness = comparable && yearAgo != null ? Math.round(yearAgo.fitness) : null;
-  const change = fitness != null && thenFitness != null ? fitness - thenFitness : null;
+  const change = fitness != null && comparable ? fitness - Math.round(yearAgo.fitness) : null;
 
-  /* Fatigue against a week ago is neither good nor bad on its own, so it stays grey. */
-  const weekAgo = rows.length > 7 ? rows[rows.length - 8] : null;
-  const fatigueChange =
-    fatigue != null && weekAgo != null ? fatigue - Math.round(weekAgo.fatigue) : null;
+  const syncedOn = status.state === 'ready' ? status.data.syncedOn : null;
+  const inWindow = rows.slice(-FITNESS_WINDOW_DAYS);
+  const { title, detail } = overviewHeadline({
+    fitness,
+    change,
+    form,
+    band: position?.band ?? null,
+    syncedOn,
+    recent: {
+      rides: inWindow.reduce((sum, r) => sum + r.ride_count, 0),
+      unmeasured: inWindow.reduce((sum, r) => sum + r.unmeasured_rides, 0),
+      estimated: inWindow.reduce((sum, r) => sum + r.estimated_rides, 0),
+    },
+    today: todayIso,
+  });
 
   const peak = rows.reduce(
     (best, r, i) => (r.fitness > (rows[best]?.fitness ?? -Infinity) ? i : best),
     0,
   );
   const estimated = rows.filter((r) => r.is_estimated === 1).length;
+  const lately = rows.slice(-RECENT_DAYS);
 
-  /* This week, Monday to today, from the ten most recent rides. If all ten fall inside the
-     week there may be more, and the days cannot be drawn honestly from them. */
+  /* Monday-weeks, including the ones without a ride, which the rollup leaves out. */
   const monday = mondayOf(todayIso);
-  const thisWeekRides = recent.filter((a) => a.local_date >= monday);
-  const weekComplete = thisWeekRides.length < recent.length;
-  const secondsByDay = new Map<string, number>();
-  for (const a of thisWeekRides) {
-    secondsByDay.set(a.local_date, (secondsByDay.get(a.local_date) ?? 0) + (a.duration_s ?? 0));
-  }
-  const thisWeek = weeks.find((w) => mondayOf(w.week_start) === monday) ?? null;
-
-  /* 26 Monday-weeks, including the ones without a ride, which the rollup leaves out. */
   const weekHours = new Map<string, number>();
   for (const w of weeks) {
     const key = mondayOf(w.week_start);
     weekHours.set(key, (weekHours.get(key) ?? 0) + w.hours);
   }
-  const mondays = Array.from({ length: 26 }, (_, k) => addDays(monday, -7 * (25 - k)));
+  const mondays = Array.from({ length: WEEKS_SHOWN }, (_, k) =>
+    addDays(monday, -7 * (WEEKS_SHOWN - 1 - k)),
+  );
   const hoursByWeek = mondays.map((m) => weekHours.get(m) ?? 0);
   const fullWeeks = hoursByWeek.slice(0, -1);
   const averageHours = fullWeeks.reduce((sum, h) => sum + h, 0) / Math.max(1, fullWeeks.length);
+  const thisWeek = weeks.find((w) => mondayOf(w.week_start) === monday) ?? null;
 
   /* The calendar's thirteen weeks, totalled from the same rows it draws. */
   const calendarStart = addDays(monday, -7 * 12);
@@ -118,126 +175,158 @@ export function Overview() {
   const calendarRides = calendarDays.reduce((sum, r) => sum + r.ride_count, 0);
   const ridingDays = calendarDays.filter((r) => r.ride_count > 0).length;
   const unmeasuredDays = calendarDays.filter((r) => r.unmeasured_rides > 0).length;
+  const estimatedDays = calendarDays.filter(
+    (r) => r.estimated_rides > 0 && r.unmeasured_rides === 0,
+  ).length;
 
   const coverage = status.state === 'ready' ? status.data.fieldCoverage : null;
-  const trusted = coverage ? coverage.total - coverage.unreliableLoad : null;
-  const noLoad = coverage ? coverage.total - coverage.withLoad : null;
-  const noStrap = coverage && noLoad != null ? coverage.unreliableLoad - noLoad : null;
+  const measured = coverage
+    ? coverage.total - coverage.estimatedLoad - coverage.unmeasuredLoad
+    : null;
 
   const bests = power.state === 'ready' ? pickDurations(power.data.rows) : [];
 
   return (
     <>
-      <div className="title-row">
-        <div className="title-block">
-          <h1>Overview</h1>
-          <p className="subtitle">
-            {fitness == null ? (
-              'No rides imported yet. Run a sync to build the curve.'
-            ) : (
-              <>
-                Fitness is <strong className="fig">{num(fitness)}</strong> points
-                {change != null && (
-                  <>
-                    , <strong className="fig">{signed(change)}</strong> on this day last year
-                  </>
-                )}
-                . Form <strong className="fig">{signed(form ?? 0)}</strong>
-                {position != null && <> sits in {BAND_LABEL[position.band]}</>}.
-              </>
-            )}
-          </p>
-        </div>
-      </div>
-
+      {headline(title, detail)}
       <div className="stack">
-        <div className="grid grid-4">
+        <div className="grid bento">
           <Card
-            title="Fitness"
-            info="The 42-day weighted average of daily Garmin training load: what months of riding have built."
+            className="third"
+            title="This week"
+            icon={<BikeIcon />}
+            info="Garmin ride time since Monday, not moving time: a long café stop counts. Each bar is a week, and this one, still in progress, is orange."
+            aside={`${WEEKS_SHOWN} weeks`}
           >
-            <div className="kpi">
-              <div className="kpi-text">
+            <div className="lead">
+              <MiniBars
+                values={hoursByWeek}
+                titles={mondays.map(
+                  (m, i) =>
+                    `Week of ${longDate(m)} · ${num(hoursByWeek[i], 1)} h${m === monday ? ' so far' : ''}`,
+                )}
+                label={`Hours ridden in each of the last ${WEEKS_SHOWN} weeks, ${num(averageHours, 1)} on average`}
+              />
+              <div>
+                <div className="figure">
+                  {num(thisWeek?.hours ?? 0, 1)}
+                  <span className="unit">h</span>
+                </div>
+                <div className="caption fig">
+                  {thisWeek == null
+                    ? noRidesNote(syncedOn, monday)
+                    : `${num(thisWeek.rides)} ride${thisWeek.rides === 1 ? '' : 's'}, ${num(thisWeek.km)} km`}
+                  {' · '}
+                  {num(averageHours, 1)} h in a usual week
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          <Card
+            className="third"
+            title="Fitness"
+            icon={<TrendIcon />}
+            info="Fitness is the 42-day weighted average of daily Garmin training load: what months of riding have built. Fatigue is the 7-day one: how much of the last week you are still carrying."
+            aside={`${RECENT_DAYS} days`}
+          >
+            <div className="lead">
+              <MiniLines
+                label={`Fitness and fatigue over the last ${RECENT_DAYS} days, now ${num(fitness)} and ${num(fatigue)}`}
+                series={[
+                  {
+                    name: 'Fatigue',
+                    colour: 'var(--chart-2)',
+                    dashed: true,
+                    values: lately.map((r) => r.fatigue),
+                  },
+                  {
+                    name: 'Fitness',
+                    colour: 'var(--chart-1)',
+                    values: lately.map((r) => r.fitness),
+                  },
+                ]}
+              />
+              <div>
                 <div className="figure">{num(fitness)}</div>
-                <div className="caption">
-                  {change == null ? (
-                    '42-day average load'
-                  ) : (
+                <div className="caption fig">
+                  {change != null && (
                     <>
                       <Delta
                         value={change}
                         text={num(Math.abs(change))}
                         tone={change < 0 ? 'bad' : 'good'}
                       />{' '}
-                      on this day last year
+                      on last year ·{' '}
                     </>
                   )}
+                  fatigue {num(fatigue)}, dashed
                 </div>
               </div>
             </div>
           </Card>
 
-          <Card
-            title="Fatigue"
-            info="The 7-day weighted average of daily training load: how much of the last week you are still carrying."
-          >
-            <div className="kpi">
-              <div className="kpi-text">
-                <div className="figure">{num(fatigue)}</div>
-                <div className="caption">
-                  {fatigueChange == null ? (
-                    '7-day average load'
-                  ) : (
-                    <>
-                      <Delta
-                        value={fatigueChange}
-                        text={num(Math.abs(fatigueChange))}
-                        tone="even"
-                      />{' '}
-                      on a week ago
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-          </Card>
+          <ZonesCard zones={zones} />
+          <SeasonCard seasons={seasons} todayIso={todayIso} />
+          <EfficiencyCard report={performance} power={power} />
 
           <Card
+            className="tall"
             title="Form"
-            info="Fitness minus fatigue, lagged a day. Above zero you are fresher than your training; below it you are carrying the work. Neither is a measurement of recovery."
+            info="Fitness minus fatigue, lagged a day, placed among every measured day of your own history. Above zero you are fresher than your training; below it you are carrying the work. It is not a measurement of recovery. A day is less sure when a ride in the 42 days before it was estimated from power or not measured at all."
+            aside={<More href="#trends">Trends</More>}
           >
-            <div className="kpi">
-              <div className="kpi-text">
-                <div className="figure">{form == null ? DASH : signed(form)}</div>
-                <div className="caption">Fitness minus fatigue</div>
-              </div>
-            </div>
-          </Card>
-
-          <Card
-            title="This week"
-            info="Garmin ride time since Monday, not moving time: a long café stop counts."
-          >
-            <div className="kpi">
-              <div className="kpi-text">
-                <div className="figure">
-                  {thisWeek == null ? '0.0' : num(round1(thisWeek.hours), 1)}
-                  <span className="unit">h</span>
-                </div>
-                <div className="caption">
-                  {thisWeek == null ? (
-                    'No rides since Monday'
-                  ) : (
+            {reading.state === 'error' && <p className="state state-error">{reading.message}</p>}
+            {reading.state === 'ready' && position == null && (
+              <p className="state">
+                The history is still inside its 42-day warm-up, so there is nothing to place today
+                against yet.
+              </p>
+            )}
+            {position != null && (
+              <div className="form-card">
+                <Gauge
+                  value={position.percentile / 100}
+                  label={`Form is higher than ${position.percentile}% of measured days`}
+                  ends={['Hardest', 'Freshest']}
+                  centre={
                     <>
-                      <span className="fig">{num(thisWeek.rides)}</span> ride
-                      {thisWeek.rides === 1 ? '' : 's'} ·{' '}
-                      <span className="fig">{num(thisWeek.km, 0)}</span> km
+                      <div className="figure">{signed(form ?? 0)}</div>
+                      <div className="caption fig">Above {position.percentile}% of days</div>
                     </>
-                  )}
+                  }
+                />
+                <div className="form-place">
+                  <strong>Your {BAND_NAME[position.band]}</strong>
+                  <div className="caption">{placing(position)}</div>
+                </div>
+                <div className="rows">
+                  <KeyValue
+                    label={`Form over ${position.change.days} days`}
+                    value={signed(position.change.form)}
+                  />
+                  <KeyValue
+                    label={`Fitness over ${position.change.days} days`}
+                    value={signed(position.change.fitness)}
+                    tone={
+                      position.change.fitness < 0
+                        ? 'bad'
+                        : position.change.fitness > 0
+                          ? 'good'
+                          : undefined
+                    }
+                  />
+                  <KeyValue
+                    label="Last this fresh or tired"
+                    value={position.lastInBand ? longDate(position.lastInBand) : 'Never before'}
+                  />
+                  <KeyValue
+                    label={`Less sure days, last ${position.confidence.days}`}
+                    value={num(position.confidence.estimated)}
+                  />
                 </div>
               </div>
-              {weekComplete && <DayBars monday={monday} today={todayIso} seconds={secondsByDay} />}
-            </div>
+            )}
           </Card>
         </div>
 
@@ -291,225 +380,11 @@ export function Overview() {
                 <>
                   {' '}
                   <span className="fig">{num(estimated)}</span> of these{' '}
-                  <span className="fig">{num(rows.length)}</span> days sit within 42 days of a ride
-                  the model cannot measure, so the curve runs below the real work there.
+                  <span className="fig">{num(rows.length)}</span> days are less sure: a ride in the
+                  42 days before them was estimated from power or not measured at all.
                 </>
               )}
             </p>
-          </Card>
-
-          <Card
-            title="Where the form sits"
-            info="Today's form placed among every measured day of your own history. A +12 is a good day for one rider and a flat one for another, so the dial is yours, not a norm."
-            aside={
-              position != null && (
-                <span>
-                  <span className="fig">{num(position.measuredDays)}</span> days
-                </span>
-              )
-            }
-            foot={<More href="#trends">Form over time</More>}
-          >
-            {reading.state === 'error' && <p className="state state-error">{reading.message}</p>}
-            {reading.state === 'loading' && (
-              <div className="skeleton skeleton-plot" style={{ height: 160 }} />
-            )}
-            {reading.state === 'ready' && position == null && (
-              <p className="state">
-                The history is still inside its 42-day warm-up, so there is nothing to place today
-                against yet.
-              </p>
-            )}
-            {position != null && (
-              <>
-                <Gauge
-                  value={position.percentile / 100}
-                  label={`Form is higher than ${position.percentile}% of measured days`}
-                  ends={['Hardest', 'Freshest']}
-                  centre={
-                    <>
-                      <div className="figure">{signed(position.form, 0)}</div>
-                      <div className="caption">
-                        Higher than <span className="fig">{position.percentile}%</span> of days
-                      </div>
-                    </>
-                  }
-                />
-                <p className="note" style={{ marginBottom: 12 }}>
-                  {placing(position)}
-                </p>
-                <div className="rows">
-                  <KeyValue
-                    label={`Form over ${position.change.days} days`}
-                    value={signed(position.change.form)}
-                  />
-                  <KeyValue
-                    label={`Fitness over ${position.change.days} days`}
-                    value={signed(position.change.fitness)}
-                    tone={
-                      position.change.fitness < 0
-                        ? 'bad'
-                        : position.change.fitness > 0
-                          ? 'good'
-                          : undefined
-                    }
-                  />
-                  <KeyValue
-                    label={`Last in ${BAND_SHORT[position.band]}`}
-                    value={position.lastInBand ? longDate(position.lastInBand) : 'Never before'}
-                  />
-                </div>
-              </>
-            )}
-          </Card>
-        </div>
-
-        <div className="grid grid-1-2">
-          <div className="column">
-            <Card
-              title="Load by day"
-              info={`Each square is a day, filled by its Garmin training load: under ${LOAD_STEPS[0]}, ${LOAD_STEPS[0]}–${LOAD_STEPS[1]! - 1}, ${LOAD_STEPS[1]}–${LOAD_STEPS[2]! - 1}, and ${LOAD_STEPS[2]} points or more. A hatched square is a ride Garmin gave no usable load: no value at all, or no heart-rate strap, where the figure comes back about eight times too low.`}
-              aside="Last 13 weeks"
-              bodyClassName="calendar-body"
-            >
-              <div className="calendar-layout">
-                <div className="headline">
-                  <div className="figure">
-                    {num(calendarRides)}
-                    <span className="unit">rides</span>
-                  </div>
-                  <div className="caption">
-                    on <span className="fig">{num(ridingDays)}</span> days ·{' '}
-                    <span className="fig">{num(unmeasuredDays)}</span> not measured
-                  </div>
-                </div>
-                <LoadCalendar days={calendarDays} today={todayIso} />
-                <CalendarLegend />
-              </div>
-            </Card>
-
-            <Card
-              title="What the model can see"
-              info="A ride with no training load at all, or one recorded without a heart-rate strap, where Garmin's figure comes back about eight times too low, cannot feed the fitness curve. Both kinds are counted here rather than averaged in."
-              aside="All rides"
-            >
-              {coverage == null ? (
-                <div className="skeleton skeleton-plot" style={{ height: 84 }} />
-              ) : (
-                <>
-                  <div className="ring-block">
-                    <Ring
-                      share={(trusted ?? 0) / Math.max(1, coverage.total)}
-                      label={`${num(trusted)} of ${num(coverage.total)} rides carry a load the model can trust`}
-                    />
-                    <div>
-                      <div className="figure figure-sm">
-                        {num(trusted)}
-                        <span className="unit">of {num(coverage.total)}</span>
-                      </div>
-                      <div className="caption">rides carry a load it can trust</div>
-                    </div>
-                  </div>
-                  <div className="rows">
-                    <KeyValue label="No training load at all" value={num(noLoad)} />
-                    <KeyValue label="Recorded without a strap" value={num(noStrap)} />
-                    <KeyValue label="With a power-based TSS" value={num(coverage.withTss)} />
-                  </div>
-                </>
-              )}
-            </Card>
-          </div>
-
-          <Card
-            title="Recent rides"
-            aside="Load is Garmin training load"
-            flush
-            foot={
-              <More href="#activities" accent>
-                View all {num(status.state === 'ready' ? status.data.coverage.total : null)} rides
-              </More>
-            }
-          >
-            {recent.length === 0 ? (
-              <p className="state" style={{ margin: 16 }}>
-                No rides imported yet.
-              </p>
-            ) : (
-              <table>
-                <thead>
-                  <tr>
-                    <th className="hide-phone">Date</th>
-                    <th>Ride</th>
-                    <th className="hide-phone">Type</th>
-                    <th className="num hide-phone">Time</th>
-                    <th className="num hide-phone">km</th>
-                    <th className="num">Load</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recent.slice(0, RECENT_ROWS).map((a) => {
-                    const flag = unusableLoad(a);
-                    return (
-                      <tr key={a.activity_id}>
-                        <td className="date hide-phone fig">{shortDate(a.local_date)}</td>
-                        <td className="name">
-                          <div className="cell-name">
-                            {rideName(a.activity_name, typeName(a.activity_type))}
-                          </div>
-                          {flag && <div className="sub hide-phone">{flag}</div>}
-                          <div className="sub phone-only">
-                            {shortDate(a.local_date)} · {typeName(a.activity_type)} ·{' '}
-                            {duration(a.duration_s)} · {km(a.distance_m, 0)} km
-                          </div>
-                        </td>
-                        <td className="hide-phone">
-                          <span className="pill">{typeName(a.activity_type)}</span>
-                        </td>
-                        <td className="num hide-phone">{duration(a.duration_s)}</td>
-                        <td className="num hide-phone">{km(a.distance_m)}</td>
-                        <td className="num" style={{ fontWeight: 600 }}>
-                          {a.activity_training_load == null ? (
-                            <span className="dash">{DASH}</span>
-                          ) : (
-                            num(a.activity_training_load)
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </Card>
-        </div>
-
-        <div className="grid grid-2-1">
-          <Card
-            title="Weekly hours"
-            info="Garmin ride time, not moving time: a long café stop counts. This week is drawn pale until it is over."
-            aside="Last 26 weeks"
-          >
-            <div className="headline">
-              <div className="figure">
-                {num(averageHours, 1)}
-                <span className="unit">h</span>
-              </div>
-              <div className="caption">
-                a week on average over the last <span className="fig">{fullWeeks.length}</span> full
-                weeks
-              </div>
-            </div>
-            <BarChart
-              labels={mondays.map(shortDate)}
-              values={hoursByWeek}
-              pale={mondays.map((m) => m === monday)}
-              titles={mondays.map(
-                (m, i) =>
-                  `Week of ${longDate(m)} · ${num(hoursByWeek[i], 1)} h${m === monday ? ' so far' : ''}`,
-              )}
-              yUnit="hours"
-              height={300}
-            />
           </Card>
 
           <Card
@@ -543,27 +418,344 @@ export function Overview() {
             )}
           </Card>
         </div>
+
+        <div className="grid grid-1-2">
+          <div className="column">
+            <Card
+              title="Load by day"
+              info={`Each square is a day, filled by its Garmin training load: under ${LOAD_STEPS[0]}, ${LOAD_STEPS[0]}–${LOAD_STEPS[1]! - 1}, ${LOAD_STEPS[1]}–${LOAD_STEPS[2]! - 1}, and ${LOAD_STEPS[2]} points or more. A dashed edge is a ride without heart rate, its load estimated from power. A hatched square is a ride with neither, so its work is missing.`}
+              aside="Last 13 weeks"
+              bodyClassName="calendar-body"
+            >
+              <div className="calendar-layout">
+                <div className="summary">
+                  <div className="figure">
+                    {num(calendarRides)}
+                    <span className="unit">rides</span>
+                  </div>
+                  <div className="caption">
+                    on <span className="fig">{num(ridingDays)}</span> days ·{' '}
+                    <span className="fig">{num(estimatedDays)}</span> estimated
+                    {unmeasuredDays > 0 && (
+                      <>
+                        {' · '}
+                        <span className="fig">{num(unmeasuredDays)}</span> not measured
+                      </>
+                    )}
+                  </div>
+                </div>
+                <LoadCalendar days={calendarDays} today={todayIso} />
+                <CalendarLegend />
+              </div>
+            </Card>
+
+            <Card
+              title="What the model can see"
+              info="Garmin works training load out from heart rate. Where a ride has none, the load is estimated from its power, on a scale taken from your own rides that have both. A ride with neither stays out of the count."
+              aside="All rides"
+            >
+              {coverage == null ? (
+                <div className="skeleton skeleton-plot" style={{ height: 84 }} />
+              ) : (
+                <>
+                  <div className="ring-block">
+                    <Ring
+                      share={(measured ?? 0) / Math.max(1, coverage.total)}
+                      label={`${num(measured)} of ${num(coverage.total)} rides have a measured load`}
+                    />
+                    <div>
+                      <div className="figure figure-sm">
+                        {num(measured)}
+                        <span className="unit">of {num(coverage.total)}</span>
+                      </div>
+                      <div className="caption">rides have a measured load</div>
+                    </div>
+                  </div>
+                  <div className="rows">
+                    <KeyValue label="Estimated from power" value={num(coverage.estimatedLoad)} />
+                    <KeyValue label="Not measured at all" value={num(coverage.unmeasuredLoad)} />
+                    <KeyValue label="With a power-based TSS" value={num(coverage.withTss)} />
+                  </div>
+                </>
+              )}
+            </Card>
+          </div>
+
+          <Card
+            title="Recent rides"
+            aside="Load marked ~ is estimated"
+            flush
+            foot={
+              <More href="#activities">
+                View all {num(status.state === 'ready' ? status.data.coverage.total : null)} rides
+              </More>
+            }
+          >
+            {recent.length === 0 ? (
+              <p className="state" style={{ margin: 16 }}>
+                No rides imported yet.
+              </p>
+            ) : (
+              <table className={recent.length >= RECENT_ROWS ? 'fill' : undefined}>
+                <thead>
+                  <tr>
+                    <th className="hide-phone">Date</th>
+                    <th>Ride</th>
+                    <th className="hide-phone">Type</th>
+                    <th className="num hide-phone">Time</th>
+                    <th className="num hide-phone">km</th>
+                    <th className="num">Load</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recent.slice(0, RECENT_ROWS).map((a) => {
+                    const load = rideLoad(a);
+                    return (
+                      <tr key={a.activity_id}>
+                        <td className="date hide-phone fig">{shortDate(a.local_date)}</td>
+                        <td className="name">
+                          <div className="cell-name">
+                            {rideName(a.activity_name, typeName(a.activity_type))}
+                          </div>
+                          {load.note && <div className="sub hide-phone">{load.note}</div>}
+                          <div className="sub phone-only">
+                            {shortDate(a.local_date)} · {typeName(a.activity_type)} ·{' '}
+                            {duration(a.duration_s)} · {km(a.distance_m, 0)} km
+                          </div>
+                        </td>
+                        <td className="hide-phone">
+                          <span className="pill">{typeName(a.activity_type)}</span>
+                        </td>
+                        <td className="num hide-phone">{duration(a.duration_s)}</td>
+                        <td className="num hide-phone">{km(a.distance_m)}</td>
+                        <td className="num" style={{ fontWeight: 600 }}>
+                          {load.figure ?? <span className="dash">{DASH}</span>}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </Card>
+        </div>
       </div>
     </>
   );
 }
 
+/** What kind of riding the last weeks held: the share spent working hard. */
+function ZonesCard({ zones }: { zones: Async<ZoneReading> }) {
+  const period = zones.state === 'ready' ? zones.data.period : null;
+  const measured = period != null && period.zoneSeconds > 0;
+  const hard = measured ? (period.seconds[3] ?? 0) + (period.seconds[4] ?? 0) : 0;
+
+  return (
+    <Card
+      className="third"
+      title="Heart-rate zones"
+      icon={<HeartIcon />}
+      info="Shares of the time a heart rate was recorded, not of the ride: paused and strapless time falls in no zone. This is the one intensity figure that reaches the mountain biking, which has no power meter."
+      aside={`${RECENT_DAYS} days`}
+    >
+      {zones.state === 'loading' && (
+        <div className="skeleton skeleton-plot" style={{ height: 140 }} />
+      )}
+      {zones.state === 'error' && <p className="state state-error">{zones.message}</p>}
+      {period != null && !measured && (
+        <p className="state">No ride in the last {RECENT_DAYS} days carries zone data.</p>
+      )}
+      {period != null && measured && (
+        <div className="lead">
+          <ZoneColumns shares={period.seconds.map((s) => s / period.zoneSeconds)} />
+          <div>
+            <div className="figure">{pct(hard, period.zoneSeconds)}</div>
+            <div className="caption fig">
+              in zones 4 and 5, from {num(period.rides)} ride{period.rides === 1 ? '' : 's'}
+            </div>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** The year so far against the same days of the year before. */
+function SeasonCard({
+  seasons,
+  todayIso,
+}: {
+  seasons: Async<{ rows: Season[] }>;
+  todayIso: string;
+}) {
+  const year = Number(todayIso.slice(0, 4));
+
+  return (
+    <Card
+      className="half"
+      title={`Season ${year}`}
+      info="Each year counted only as far into it as today, so this one is not measured against twelve months of the last."
+      aside={<More href="#trends">All seasons</More>}
+    >
+      {seasons.state === 'loading' && (
+        <div className="skeleton skeleton-plot" style={{ height: 180 }} />
+      )}
+      {seasons.state === 'error' && <p className="state state-error">{seasons.message}</p>}
+      {seasons.state === 'ready' && <SeasonFigures {...seasonPair(seasons.data.rows, year)} />}
+    </Card>
+  );
+}
+
+function SeasonFigures({ now, before }: { now: Season; before: Season | null }) {
+  const gap = before ? Math.round(now.km) - Math.round(before.km) : 0;
+  const longest = Math.max(1, now.km, before?.km ?? 0);
+
+  return (
+    <>
+      <div className="centred">
+        <div className="figure">{num(now.km)}</div>
+        <div className="centred-name">km ridden</div>
+        <div className="caption fig">
+          {before == null
+            ? 'Your first season on record'
+            : gap === 0
+              ? `Level with ${before.year} by this day`
+              : `${num(Math.abs(gap))} ${gap > 0 ? 'more' : 'fewer'} than ${before.year} by this day`}
+        </div>
+      </div>
+      <div className="season-bars fig">
+        {[now, ...(before ? [before] : [])].map((s) => (
+          <SeasonBar key={s.year} season={s} longest={longest} current={s === now} />
+        ))}
+      </div>
+      <div className="pair">
+        <div>
+          <small>Hours</small>
+          {num(now.hours)}
+        </div>
+        <div>
+          <small>Climb</small>
+          {num(now.elevation_m)} m
+        </div>
+      </div>
+    </>
+  );
+}
+
+function SeasonBar({
+  season,
+  longest,
+  current,
+}: {
+  season: Season;
+  longest: number;
+  current: boolean;
+}) {
+  return (
+    <>
+      <span>{season.year}</span>
+      <div className="track" title={`${season.year} · ${num(season.km)} km`}>
+        <div
+          className="track-fill"
+          style={{
+            width: `${(season.km / longest) * 100}%`,
+            background: current ? 'var(--accent)' : 'var(--chart-2)',
+          }}
+        />
+      </div>
+    </>
+  );
+}
+
+/** Watts per heartbeat: the figure that moves only when the engine does. */
+function EfficiencyCard({
+  report,
+  power,
+}: {
+  report: Async<PerformanceReport>;
+  power: Async<PowerCurve>;
+}) {
+  const efficiency = report.state === 'ready' ? report.data.efficiency : null;
+  const ftp =
+    report.state === 'ready'
+      ? (report.data.criticalPower.months.filter((m) => m.garminFtp != null).at(-1)?.garminFtp ?? null)
+      : null;
+  const best =
+    power.state === 'ready'
+      ? (power.data.rows.find((r) => r.duration_s === 300)?.watts ?? null)
+      : null;
+
+  return (
+    <Card
+      className="half"
+      title="Efficiency"
+      info="Normalized power per heartbeat on road rides, over the last three full months. More watts for the same heartbeat means a better aerobic engine. The line is one point a month."
+      aside={<More href="#performance">Performance</More>}
+    >
+      {report.state === 'loading' && (
+        <div className="skeleton skeleton-plot" style={{ height: 180 }} />
+      )}
+      {report.state === 'error' && <p className="state state-error">{report.message}</p>}
+      {efficiency != null && (
+        <>
+          <div className="centred">
+            <div className="figure">
+              {efficiency.recent == null ? DASH : efficiency.recent.toFixed(2)}
+            </div>
+            <div className="centred-name">watts per beat</div>
+            <div className="caption fig">
+              {efficiency.change == null ? (
+                'Needs 5 road rides in each of two three-month spans'
+              ) : (
+                <>
+                  <Delta
+                    value={efficiency.change}
+                    text={`${Math.round(Math.abs(efficiency.change) * 100)}%`}
+                    tone={efficiency.change < 0 ? 'bad' : 'good'}
+                  />{' '}
+                  on the three months before
+                </>
+              )}
+            </div>
+          </div>
+          <MiniLines
+            height={56}
+            includeZero={false}
+            label={efficiencyLabel(efficiency.months)}
+            series={[
+              {
+                name: 'Efficiency',
+                colour: 'var(--chart-1)',
+                values: efficiency.months.map((m) => m.median),
+              },
+            ]}
+          />
+          <div className="pair">
+            <div>
+              <small>Best 5 min</small>
+              {best == null ? DASH : `${watts(best)} W`}
+            </div>
+            <div>
+              <small>Garmin’s FTP</small>
+              {ftp == null ? DASH : `${watts(ftp)} W`}
+            </div>
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function efficiencyLabel(months: PerformanceReport['efficiency']['months']): string {
+  const known = months.filter((m) => m.median != null);
+  const first = known[0];
+  const last = known.at(-1);
+  if (!first || !last) return 'Efficiency by month: no month with enough rides yet';
+  return `Efficiency by month, from ${first.median!.toFixed(2)} in ${monthYear(`${first.month}-01`, true)} to ${last.median!.toFixed(2)} in ${monthYear(`${last.month}-01`, true)}`;
+}
+
 /* As many rides as the two cards beside them are tall, so the row ends on one line. */
 const RECENT_ROWS = 10;
-
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
-}
-
-/**
- * The same test the load model uses, so a row flagged here is a row the curve discounts:
- * no training load at all, or no heart-rate strap on a ride long enough to matter.
- */
-function unusableLoad(a: Activity): string | null {
-  if (a.activity_training_load == null) return 'No training load';
-  if (a.avg_hr == null && (a.duration_s ?? 0) > 600) return 'No heart-rate strap';
-  return null;
-}
 
 /** Six durations a rider actually talks about, from whatever the curve holds. */
 function pickDurations(rows: PowerPoint[]): PowerPoint[] {
@@ -572,27 +764,6 @@ function pickDurations(rows: PowerPoint[]): PowerPoint[] {
     .map((d) => rows.find((r) => r.duration_s === d))
     .filter((r): r is PowerPoint => r != null);
 }
-
-/**
- * The fifths of the rider's own form distribution, named from the fresh end down.
- * No absolute number appears here: a +12 is a good day for one rider and a flat one
- * for another, and the whole point of the band is that it is this rider's.
- */
-const BAND_LABEL: Record<FormBand, string> = {
-  freshest: 'your freshest fifth',
-  fresh: 'your second-freshest fifth',
-  typical: 'your middle fifth',
-  tired: 'your second-hardest fifth',
-  buried: 'your hardest fifth',
-};
-
-const BAND_SHORT: Record<FormBand, string> = {
-  freshest: 'the freshest fifth',
-  fresh: 'the second-freshest fifth',
-  typical: 'the middle fifth',
-  tired: 'the second-hardest fifth',
-  buried: 'the hardest fifth',
-};
 
 function ordinal(n: number): string {
   const rest = n % 100;
@@ -603,27 +774,28 @@ function ordinal(n: number): string {
 /**
  * Where today stands. At either extreme the rank is the vivid and honest figure —
  * "the 5th freshest day in 1,430" says something a percentile rounds away — and in
- * the broad middle the percentile, already on the dial, is the one that means anything.
+ * the broad middle the percentile and the band, both already on the card, say enough.
  */
-function placing(p: FormPosition): React.ReactNode {
+function placing(p: FormPosition): ReactNode {
   const total = <span className="fig">{num(p.measuredDays)}</span>;
   const where =
     p.rank <= 10 ? (
       <>
-        The <span className="fig">{ordinal(p.rank)}</span> freshest day in {total}
+        The <span className="fig">{ordinal(p.rank)}</span> freshest day in {total}, and the{' '}
       </>
     ) : p.rank > p.measuredDays - 10 ? (
       <>
         The <span className="fig">{ordinal(p.measuredDays - p.rank + 1)}</span> hardest day in{' '}
-        {total}
+        {total}, and the{' '}
       </>
     ) : (
-      <>In {BAND_SHORT[p.band]}</>
+      'The '
     );
 
   return (
     <>
-      {where}, and the <span className="fig">{ordinal(p.streak)}</span> day running{' '}
+      {where}
+      <span className="fig">{ordinal(p.streak)}</span> day running{' '}
       {p.form >= 0 ? 'above' : 'below'} zero.
     </>
   );
@@ -641,61 +813,39 @@ function KeyValue({
 }) {
   return (
     <div className="row row-tight">
-      <div className="row-main">
-        <div className="row-sub" style={{ fontSize: 13, color: 'var(--text)' }}>
-          {label}
-        </div>
-      </div>
+      <span>{label}</span>
       <div className={tone ? `row-figure ${tone}` : 'row-figure'}>{value}</div>
     </div>
-  );
-}
-
-function Failed({ what, message }: { what: string; message: string }) {
-  return (
-    <>
-      <div className="title-row">
-        <div className="title-block">
-          <h1>Overview</h1>
-          <p className="subtitle">The numbers below could not be read from the local database.</p>
-        </div>
-      </div>
-      <p className="state state-error">
-        Could not load {what}: {message}. The API server may not be running. Start it with{' '}
-        <code>npm run dev</code>.
-      </p>
-    </>
   );
 }
 
 /** The final layout with each value a flat bar at its real size: nothing shifts. */
 function Loading() {
   return (
-    <>
-      <div className="title-row">
-        <div className="title-block">
-          <h1>Overview</h1>
-          <p className="subtitle">Reading the local database…</p>
-        </div>
-      </div>
-      <div className="stack">
-        <div className="grid grid-4">
-          {['Fitness', 'Fatigue', 'Form', 'This week'].map((label) => (
-            <Card title={label} key={label}>
-              <div className="skeleton skeleton-value" />
-              <div className="caption">&nbsp;</div>
-            </Card>
-          ))}
-        </div>
-        <div className="grid grid-2-1">
-          <Card title="Fitness and fatigue">
-            <div className="skeleton skeleton-plot" style={{ height: 300 }} />
+    <div className="stack">
+      <div className="grid bento">
+        {['This week', 'Fitness', 'Heart-rate zones'].map((title) => (
+          <Card title={title} key={title} className="third">
+            <div className="skeleton skeleton-plot" style={{ height: 142 }} />
           </Card>
-          <Card title="Where the form sits">
-            <div className="skeleton skeleton-plot" style={{ height: 300 }} />
+        ))}
+        {['Season', 'Efficiency'].map((title) => (
+          <Card title={title} key={title} className="half">
+            <div className="skeleton skeleton-plot" style={{ height: 200 }} />
           </Card>
-        </div>
+        ))}
+        <Card title="Form" className="tall">
+          <div className="skeleton skeleton-plot" style={{ height: 160 }} />
+        </Card>
       </div>
-    </>
+      <div className="grid grid-2-1">
+        <Card title="Fitness and fatigue">
+          <div className="skeleton skeleton-plot" style={{ height: 300 }} />
+        </Card>
+        <Card title="Best power held">
+          <div className="skeleton skeleton-plot" style={{ height: 300 }} />
+        </Card>
+      </div>
+    </div>
   );
 }

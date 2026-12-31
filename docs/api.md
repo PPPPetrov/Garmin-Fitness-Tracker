@@ -10,6 +10,10 @@ Dates are `YYYY-MM-DD` strings in Garmin's own local calendar (`local_date`). Ti
 ISO 8601 instants. A field that is `null` means the sensor or the value was absent — never
 zero.
 
+**"Today" is today.** The load series is computed by a sync, so before answering any `GET` the
+server carries it on to the current day if it stops short. The days since the last sync count as
+rest until they are imported; `syncedOn` below says how many there are.
+
 ---
 
 ## `GET /api/status`
@@ -19,8 +23,10 @@ Coverage, data quality and sync state. The dashboard's top bar is built from thi
 ```json
 {
   "coverage":      { "start": "2022-10-12", "end": "2026-10-21", "total": 423 },
-  "fieldCoverage": { "total": 423, "withLoad": 381, "withTss": 132, "unreliableLoad": 53 },
+  "fieldCoverage": { "total": 423, "withLoad": 381, "withTss": 132,
+                     "estimatedLoad": 47, "unmeasuredLoad": 6 },
   "lastSync":      { "finished_at": "2026-10-22T05:03:40.450Z", "status": "ok", "...": "..." },
+  "syncedOn":      "2026-10-22",
   "syncing":       false,
   "timeZone":      "Europe/Athens"
 }
@@ -31,22 +37,25 @@ Coverage, data quality and sync state. The dashboard's top bar is built from thi
 | `coverage` | First and last ride, and how many there are. |
 | `fieldCoverage.withLoad` | Rides where `activity_training_load` is not null. |
 | `fieldCoverage.withTss` | Rides with a power-derived training stress score. |
-| `fieldCoverage.unreliableLoad` | Rides the model cannot trust: no load at all, **or** no heart-rate strap on a ride over ten minutes. The two groups do not overlap in the count, so `total − unreliableLoad` is the number of trustworthy rides. |
+| `fieldCoverage.estimatedLoad` | Rides Garmin gave no usable load, whose load is [estimated from power](load-model.md#estimated-from-power). |
+| `fieldCoverage.unmeasuredLoad` | Rides with no usable load and no power to estimate one from. The two do not overlap, so `total − estimatedLoad − unmeasuredLoad` is the number of rides with a measured load. |
 | `lastSync` | The most recent `sync_run` row, or `null`. |
-| `syncing` | Whether a sync started through this server is still running. |
+| `syncedOn` | The local day of the last sync that **finished**, or `null` before the first. Days after it are unknown, not rested. |
+| `syncing` | Whether a sync started through this server is still running. `lastSync` can already say `ok` while this is `true`: the rides are in and the power files are still coming. |
 
 ---
 
 ## `POST /api/sync`
 
-Starts an incremental sync in-process, then recomputes the load model. Returns immediately;
-it does not wait for the import to finish.
+Starts an incremental sync in-process, recomputes the load model, then downloads the FIT file
+of every powered ride that does not have one yet. Returns immediately; it does not wait for any
+of that to finish.
 
 - `200 { "started": true }`
 - `409 { "started": false, "reason": "A sync is already running" }`
 
 Requires `GARMIN_PERSONAL_API_KEY`; without it the import throws and the run is recorded as
-failed.
+failed. A failed sync is written to the server's log and leaves the server running.
 
 ---
 
@@ -62,7 +71,7 @@ Everything the Overview screen needs, in one request.
 }
 ```
 
-- `today` — the newest `daily_load` row, or `null` if nothing is imported.
+- `today` — the `daily_load` row for today, or `null` if nothing is imported.
 - `weeks` — weekly rollups over the last 182 days, oldest first.
 - `recent` — the ten newest rides.
 
@@ -84,21 +93,22 @@ The daily load series.
       "local_date": "2026-10-21",
       "load_points": 0, "ride_count": 1,
       "fitness": 75.12, "fatigue": 35.19, "form": 35.9,
-      "is_warmup": 0, "unmeasured_rides": 1, "is_estimated": 1
+      "is_warmup": 0, "unmeasured_rides": 1, "estimated_rides": 0, "is_estimated": 1
     }
   ],
-  "formula": "EWMA of Garmin activity training load; 42d fitness, 7d fatigue"
+  "formula": "EWMA of Garmin activity training load, estimated from power where there was no heart rate; 42d fitness, 7d fatigue"
 }
 ```
 
 **Every calendar day has a row**, including rest days, which carry `load_points: 0` rather
-than being absent. The three flags are what the dashboard draws:
+than being absent. The flags are what the dashboard draws:
 
 | Flag | Meaning |
 | --- | --- |
 | `is_warmup` | Within the first 42 days of the history, where the curve has not settled. |
-| `unmeasured_rides` | Rides **on this day** whose load the model cannot trust. |
-| `is_estimated` | Some day within the preceding 42 days had an unmeasured ride, so this day's fitness is built on an incomplete window. |
+| `unmeasured_rides` | Rides **on this day** with no usable load, not even an estimated one. |
+| `estimated_rides` | Rides **on this day** whose load was estimated from power. |
+| `is_estimated` | Some day within the preceding 42 days had a ride of either kind, so this day's fitness is less sure. |
 
 ---
 
@@ -297,7 +307,7 @@ each request; nothing is stored. The maths is in [`performance.md`](performance.
 - `window.bests` holds at most four rows, one per duration in seconds (120, 300, 600, 1200).
   A duration with no effort in the window is absent rather than zero.
 - `ramp` is `null` until the history is longer than the warm-up plus a week. `date` is the
-  latest day the load model holds, which is the last sync.
+  latest day the load model holds, which is today.
 - Rides held back by the Garmin cross-check are left out of critical power, which reads the
   FIT-derived curves, and counted in `heldBack`. Efficiency uses Garmin's own normalized power
   and ramp rate uses the load model, so neither depends on the FIT file.
@@ -327,8 +337,8 @@ share tables.
 ```json
 {
   "rows": [
-    { "activity_type": "mountain_biking", "n": 245, "powered": 0,  "no_load": 0,  "no_strap": 6 },
-    { "activity_type": "road_biking",     "n": 112, "powered": 90, "no_load": 0,  "no_strap": 5 }
+    { "activity_type": "mountain_biking", "n": 245, "powered": 0,  "estimated": 0,  "unmeasured": 5 },
+    { "activity_type": "road_biking",     "n": 112, "powered": 90, "estimated": 5,  "unmeasured": 0 }
   ]
 }
 ```
@@ -337,11 +347,10 @@ share tables.
 | --- | --- |
 | `n` | Rides of this type. |
 | `powered` | Rides with an average power reading. |
-| `no_load` | Rides Garmin gave no training load at all. |
-| `no_strap` | Rides with a load but no heart-rate reading, so the load is far too low. |
+| `estimated` | Rides whose load was estimated from power. |
+| `unmeasured` | Rides with no usable load and no power to estimate one from. |
 
-`no_load` and `no_strap` are disjoint, so `no_load + no_strap` is the number of rides of that
-type the model cannot trust.
+The two are the same rules as in `/api/status`, so the types add up to its totals.
 
 ---
 

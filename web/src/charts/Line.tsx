@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useWidth } from './useWidth';
-import { linePath } from './linePath';
+import { linePath, lonePoints } from './linePath';
 import { niceScale } from './scale';
 
 export interface Series {
@@ -9,11 +9,11 @@ export interface Series {
   width?: number;
   values: (number | null)[];
   /**
-   * From this index on the series is a projection and is drawn in `paleColour`. The two
+   * From this index on the series is a projection and is drawn in `dimColour`. The two
    * parts share the point at this index, so the line stays continuous.
    */
-  paleFrom?: number;
-  paleColour?: string;
+  dimFrom?: number;
+  dimColour?: string;
 }
 
 export interface Annotation {
@@ -96,10 +96,11 @@ export function LineChart({
       Math.round((k * (labels.length - 1)) / Math.max(1, tickCount - 1)),
     );
 
+  const place = (values: (number | null)[]) =>
+    values.map((v, i) => (v == null ? null : { x: x(i), y: y(v) }));
+
   /** Straight segments, broken wherever the data is missing rather than interpolated. */
-  function path(values: (number | null)[]): string {
-    return linePath(values.map((v, i) => (v == null ? null : { x: x(i), y: y(v) })));
-  }
+  const path = (values: (number | null)[]) => linePath(place(values));
 
   function onMove(event: React.PointerEvent<SVGSVGElement>) {
     const box = event.currentTarget.getBoundingClientRect();
@@ -192,8 +193,8 @@ export function LineChart({
                 x2={ax}
                 y1={padTop - 6}
                 y2={padTop + plotH}
-                stroke="var(--accent-200)"
-                strokeWidth="2"
+                stroke="var(--control)"
+                strokeWidth="1"
               />
               <text
                 x={ax}
@@ -223,17 +224,22 @@ export function LineChart({
                 vectorEffect="non-scaling-stroke"
               />
             );
-            const from = s.paleFrom;
+            const from = s.dimFrom;
             if (from === undefined) return line(path(s.values), s.colour, 'all');
             return [
               line(path(s.values.map((v, i) => (i > from ? null : v))), s.colour, 'measured'),
               line(
                 path(s.values.map((v, i) => (i < from ? null : v))),
-                s.paleColour ?? s.colour,
+                s.dimColour ?? s.colour,
                 'projected',
               ),
             ];
           })}
+          {series.flatMap((s) =>
+            lonePoints(place(s.values)).map((p) => (
+              <circle key={`${s.name}-${p.x}`} cx={p.x} cy={p.y} r="3" fill={s.colour} />
+            )),
+          )}
         </g>
 
         {hover != null && (
@@ -256,8 +262,8 @@ export function LineChart({
                   r="4"
                   fill="var(--surface)"
                   stroke={
-                    s.paleFrom !== undefined && hover >= s.paleFrom
-                      ? (s.paleColour ?? s.colour)
+                    s.dimFrom !== undefined && hover >= s.dimFrom
+                      ? (s.dimColour ?? s.colour)
                       : s.colour
                   }
                   strokeWidth="2"
