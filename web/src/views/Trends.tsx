@@ -21,6 +21,7 @@ import {
   signed,
   typeName,
 } from '../format';
+import { seasonHref } from '../route';
 import { Card } from '../ui';
 import { hardShare, mainZones, ZONES } from './zonesCopy';
 
@@ -383,9 +384,11 @@ export function Trends() {
                 </thead>
                 <tbody>
                   {seasonRows.map((s) => (
-                    <tr key={s.year}>
+                    <tr key={s.year} className="linked">
                       <td className="fig" style={{ fontWeight: 500 }}>
-                        {s.year}
+                        <a className="row-link" href={seasonHref(s.year)}>
+                          {s.year}
+                        </a>
                       </td>
                       <td className="num">{num(s.rides)}</td>
                       <td className="num">{num(s.hours, 0)}</td>

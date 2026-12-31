@@ -1,7 +1,9 @@
 import { useId, useState } from 'react';
-import { useWidth } from './useWidth';
+import { DASH } from '../format';
+import { ChartTip, YAxis } from './frame';
 import { linePath, lonePoints } from './linePath';
 import { niceScale } from './scale';
+import { useWidth } from './useWidth';
 
 export interface Series {
   name: string;
@@ -109,9 +111,7 @@ export function LineChart({
     setHover(Math.max(0, Math.min(labels.length - 1, index)));
   }
 
-  /* The tooltip sits on the side of the cursor with room for it. */
   const hx = hover == null ? 0 : x(hover);
-  const tipOnLeft = hx > padLeft + plotW * 0.62;
 
   return (
     <div ref={ref} className="chart" style={{ width: '100%' }}>
@@ -131,29 +131,7 @@ export function LineChart({
           </clipPath>
         </defs>
 
-        {ticks.map((t) => (
-          <g key={t}>
-            <line
-              x1={padLeft}
-              x2={width - padRight}
-              y1={y(t)}
-              y2={y(t)}
-              stroke={t === baseline ? 'var(--control)' : 'var(--grid)'}
-              strokeWidth="1"
-              vectorEffect="non-scaling-stroke"
-            />
-            <text
-              x={padLeft - 10}
-              y={y(t) + 4}
-              textAnchor="end"
-              fontSize="12"
-              fill="var(--muted)"
-              style={{ fontVariantNumeric: 'tabular-nums' }}
-            >
-              {t}
-            </text>
-          </g>
-        ))}
+        <YAxis ticks={ticks} baseline={baseline} y={y} left={padLeft} right={width - padRight} />
 
         {reference && (
           <g>
@@ -288,26 +266,16 @@ export function LineChart({
       </svg>
 
       {hover != null && (
-        <div
-          className="chart-tip"
-          style={{
-            left: tipOnLeft ? hx - 12 : hx + 12,
-            top: padTop,
-            transform: tipOnLeft ? 'translateX(-100%)' : undefined,
-          }}
-        >
-          <div className="chart-tip-date">{(tipLabels ?? labels)[hover]}</div>
-          {[...series].reverse().map((s) => {
+        <ChartTip
+          x={hx}
+          top={padTop}
+          onLeft={hx > padLeft + plotW * 0.62}
+          title={(tipLabels ?? labels)[hover]!}
+          rows={[...series].reverse().map((s) => {
             const v = s.values[hover];
-            return (
-              <div className="chart-tip-row" key={s.name}>
-                <i style={{ background: s.colour }} />
-                {s.name}
-                <b>{v == null ? '–' : format(v)}</b>
-              </div>
-            );
+            return { name: s.name, colour: s.colour, text: v == null ? DASH : format(v) };
           })}
-        </div>
+        />
       )}
     </div>
   );

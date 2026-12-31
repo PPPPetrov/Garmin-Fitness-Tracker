@@ -20,6 +20,7 @@ import { freshness } from './views/overviewCopy';
 import { Performance } from './views/Performance';
 import { Planning } from './views/Planning';
 import { Ride } from './views/Ride';
+import { Season } from './views/Season';
 import { Trends } from './views/Trends';
 
 const VIEWS: { id: ScreenId; label: string; icon: () => JSX.Element }[] = [
@@ -54,6 +55,7 @@ function Mark() {
 export function App() {
   const [place, setPlace] = useState<Place>(() => placeOf(window.location.hash));
   const [search, setSearch] = useState('');
+  const [recordType, setRecordType] = useState<string | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [version, setVersion] = useState(0);
   const [pressed, setPressed] = useState(false);
@@ -145,8 +147,10 @@ export function App() {
     if (term.trim() !== '') window.location.hash = 'activities';
   }
 
-  /* A ride is part of the list it was opened from, so the rail keeps that one marked. */
-  const marked = place.screen === 'ride' ? 'activities' : place.screen;
+  /* A ride is part of the list of them, and a season one of those on Trends: the rail keeps
+     that screen marked. */
+  const marked =
+    place.screen === 'ride' ? 'activities' : place.screen === 'season' ? 'trends' : place.screen;
   const coverage = status?.coverage ?? null;
   const fresh = status ? freshness(status, isoDaysAgo(0)) : { text: '…', warn: false };
 
@@ -219,6 +223,13 @@ export function App() {
           <DataVersion.Provider value={version}>
             {place.screen === 'overview' && <Overview headlineSlot={headlineSlot} />}
             {place.screen === 'trends' && <Trends />}
+            {place.screen === 'season' && (
+              <Season
+                season={place.season}
+                recordType={recordType}
+                onRecordType={setRecordType}
+              />
+            )}
             {place.screen === 'performance' && <Performance />}
             {place.screen === 'planning' && <Planning />}
             {marked === 'activities' && (

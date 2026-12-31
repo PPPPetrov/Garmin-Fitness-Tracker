@@ -39,6 +39,7 @@ import {
   watts,
 } from '../format';
 import { BikeIcon, HeartIcon, PowerIcon, TrendIcon } from '../icons';
+import { seasonHref } from '../route';
 import { Card, Delta, More, RideLink } from '../ui';
 import { EfficiencyCaption } from './EfficiencyCaption';
 import { BAND_NAME, noRidesNote, overviewHeadline, seasonPair } from './overviewCopy';
@@ -595,7 +596,7 @@ function SeasonCard({
       className="half"
       title={`Season ${year}`}
       info="Each year counted only as far into it as today, so this one is not measured against twelve months of the last."
-      aside={<More href="#trends">All seasons</More>}
+      aside={<More href={seasonHref('latest')}>Season review</More>}
     >
       {seasons.state === 'loading' && (
         <div className="skeleton skeleton-plot" style={{ height: 180 }} />
