@@ -16,3 +16,25 @@ export const ownNamesOnly: MiddlewareHandler = async (c, next) => {
   }
   await next();
 };
+
+/**
+ * Lets in a request that can change something only from a page of this computer, or from no page.
+ *
+ * A page of any site can send a plain POST straight to 127.0.0.1. It cannot read the answer, but the
+ * sync has started by then. The browser names the page's site in `Origin`, or says "null" when the
+ * page hides it; curl sends none. The port is left out: the interface has another one than the API.
+ *
+ * Not `hono/csrf`: that refuses curl, and lets through anything not sent as a form.
+ */
+export const ownWritesOnly: MiddlewareHandler = async (c, next) => {
+  const origin = c.req.header('origin');
+  const reads = c.req.method === 'GET' || c.req.method === 'HEAD';
+  if (!reads && origin !== undefined && !isOwnOrigin(origin)) {
+    return c.json({ error: 'Only a page opened from this computer can change anything here.' }, 403);
+  }
+  await next();
+};
+
+function isOwnOrigin(origin: string): boolean {
+  return URL.canParse(origin) && OWN_NAMES.includes(new URL(origin).hostname);
+}
