@@ -6,7 +6,10 @@ import { addDays, computeLoadSeries, dailyInputs, type DayInput } from './load.j
 import {
   clearPlan,
   defaultScenario,
+  phasesOf,
   planningReport,
+  planProgress,
+  planUsual,
   project,
   readPlan,
   savePlan,
@@ -209,6 +212,149 @@ describe('usualLoad', () => {
   });
 });
 
+describe('planUsual', () => {
+  const from = addDays(TODAY, -100);
+  const begun = addDays(TODAY, -14);
+  const phases = [{ from: begun, pct: 100 }];
+
+  it('takes the usual load from the days before the plan began, not from the days since', () => {
+    const perDay = history(steady(from, addDays(begun, -1), 60));
+    const usual = planUsual(perDay, from, TODAY, phases);
+    assert.equal(usual.perDay, 60);
+    assert.equal(usual.to, addDays(begun, -1));
+    assert.deepEqual(project(perDay, from, TODAY, scenario(), [], usual).usual, usual);
+    assert.equal(project(perDay, from, TODAY, scenario(), []).usual.perDay, 30);
+  });
+
+  it('takes the weeks before today when there were none to go by at the start', () => {
+    const sinceBreak = history(steady(begun, addDays(TODAY, -1), 60));
+    assert.equal(planUsual(sinceBreak, from, TODAY, phases).perDay, 30);
+    assert.equal(planUsual(sinceBreak, begun, TODAY, phases).perDay, 60);
+    assert.equal(planUsual(sinceBreak, from, TODAY, []).perDay, 30);
+  });
+});
+
+describe('planProgress', () => {
+  const from = addDays(TODAY, -100);
+  const BEGUN = addDays(TODAY, -10);
+  const before = steady(from, addDays(BEGUN, -1), 40);
+  const stored = (overrides: Partial<Scenario> = {}, begun = BEGUN) => {
+    const plan = { name: null, ...scenario(overrides) };
+    return { ...plan, phases: phasesOf(plan, begun) };
+  };
+
+  it('is level when the plan was ridden as planned', () => {
+    const perDay = history({ ...before, ...steady(BEGUN, addDays(TODAY, -1), 40) });
+    const progress = planProgress(perDay, from, TODAY, stored())!;
+    assert.equal(progress.from, BEGUN);
+    assert.equal(progress.to, addDays(TODAY, -1));
+    assert.equal(progress.eventDate, addDays(TODAY, 30));
+    assert.equal(progress.finished, false);
+    assert.deepEqual(progress.load, { planned: 400, actual: 400 });
+    assert.equal(progress.fitness.actual, progress.fitness.planned);
+    assert.equal(progress.form.actual, progress.form.planned);
+    assert.equal(progress.unmeasured, 0);
+  });
+
+  it('adds up both sides by day, from nothing on the eve to the event day', () => {
+    const perDay = history({ ...before, [addDays(BEGUN, 1)]: 90, [addDays(BEGUN, 4)]: 30 });
+    const s = { eventDate: addDays(TODAY, 3), switchDate: addDays(TODAY, 1), afterPct: 50 };
+    const { days, load } = planProgress(perDay, from, TODAY, stored(s))!;
+    assert.deepEqual(days.slice(0, 3), [
+      { date: addDays(BEGUN, -1), planned: 0, actual: 0 },
+      { date: BEGUN, planned: 40, actual: 0 },
+      { date: addDays(BEGUN, 1), planned: 80, actual: 90 },
+    ]);
+    assert.deepEqual(days.slice(-5), [
+      { date: addDays(TODAY, -1), planned: 400, actual: 120 },
+      { date: TODAY, planned: 440, actual: null },
+      { date: addDays(TODAY, 1), planned: 460, actual: null },
+      { date: addDays(TODAY, 2), planned: 480, actual: null },
+      /* The event day is fed nothing, as in the projection. */
+      { date: addDays(TODAY, 3), planned: 480, actual: null },
+    ]);
+    assert.deepEqual(load, { planned: 400, actual: 120 });
+  });
+
+  it('counts today once it has a ride, on both sides', () => {
+    const progress = planProgress(history({ ...before, [TODAY]: 70 }), from, TODAY, stored())!;
+    assert.equal(progress.to, TODAY);
+    assert.deepEqual(progress.load, { planned: 440, actual: 70 });
+  });
+
+  it('stops at the last sync, as the days after it are unknown and not rested', () => {
+    const perDay = history({ ...before, ...steady(BEGUN, addDays(TODAY, -4), 40) });
+    const synced = (day: string) => planProgress(perDay, from, TODAY, stored(), day)!;
+    assert.equal(synced(addDays(TODAY, -4)).to, addDays(TODAY, -4));
+    assert.deepEqual(synced(addDays(TODAY, -4)).load, { planned: 280, actual: 280 });
+    /* On the day of the sync itself a ride may still have come after it. */
+    assert.equal(synced(addDays(TODAY, -3)).to, addDays(TODAY, -4));
+    assert.equal(synced(addDays(TODAY, -2)).to, addDays(TODAY, -3));
+    /* A ride that is there is known, whatever the last whole sync says. */
+    assert.equal(synced(addDays(TODAY, -6)).to, addDays(TODAY, -4));
+    assert.equal(planProgress(history(before), from, TODAY, stored(), BEGUN), null);
+  });
+
+  it('waits for a first day to count', () => {
+    assert.equal(planProgress(history(before), from, TODAY, stored({}, TODAY)), null);
+    const ridden = planProgress(history({ ...before, [TODAY]: 70 }), from, TODAY, stored({}, TODAY))!;
+    assert.equal(ridden.from, TODAY);
+    assert.equal(ridden.to, TODAY);
+  });
+
+  it('is null when the history starts after the plan, with no usual load to plan from', () => {
+    const perDay = history(steady(BEGUN, addDays(TODAY, -1), 40));
+    assert.equal(planProgress(perDay, BEGUN, TODAY, stored()), null);
+  });
+
+  it('plans each day at the share it had, not at the one on the controls now', () => {
+    const plan = { name: null, ...scenario({ beforePct: 0, afterPct: 0 }) };
+    const phases = [
+      { from: BEGUN, pct: 100 },
+      { from: addDays(BEGUN, 4), pct: 50 },
+      { from: TODAY, pct: 0 },
+    ];
+    const progress = planProgress(history(before), from, TODAY, { ...plan, phases })!;
+    assert.equal(progress.load.planned, 4 * 40 + 6 * 20);
+    assert.equal(progress.days.at(-1)!.planned, 280);
+  });
+
+  it('is under the plan in fitness and over it in form when less was ridden', () => {
+    const progress = planProgress(history(before), from, TODAY, stored({ eventDate: addDays(TODAY, 5) }))!;
+    assert.ok(progress.fitness.actual < progress.fitness.planned);
+    assert.ok(progress.form.actual > progress.form.planned);
+  });
+
+  it('plans nothing under rest', () => {
+    const perDay = history({ ...before, [addDays(BEGUN, 2)]: 25 });
+    const progress = planProgress(perDay, from, TODAY, stored({ beforePct: 0, afterPct: 0 }))!;
+    assert.deepEqual(progress.load, { planned: 0, actual: 25 });
+  });
+
+  it('counts the rides since the start that have no load', () => {
+    const perDay = history(before);
+    perDay.set(addDays(BEGUN, -2), { load: 0, rides: 1, unmeasured: 1, estimated: 0 });
+    perDay.set(addDays(BEGUN, 2), { load: 0, rides: 2, unmeasured: 2, estimated: 0 });
+    assert.equal(planProgress(perDay, from, TODAY, stored())!.unmeasured, 2);
+  });
+
+  it('ends on the eve of the event once the event has come', () => {
+    const event = addDays(TODAY, -4);
+    const perDay = history({ ...before, ...steady(BEGUN, addDays(TODAY, -1), 50) });
+    const progress = planProgress(perDay, from, TODAY, stored({ eventDate: event, switchDate: event }))!;
+    assert.equal(progress.finished, true);
+    assert.equal(progress.to, addDays(event, -1));
+    assert.deepEqual(progress.load, { planned: 240, actual: 300 });
+    assert.equal(progress.days.at(-1)!.date, event);
+    const onTheDay = computeLoadSeries(perDay, from, event).at(-1)!;
+    assert.equal(progress.form.actual, onTheDay.form);
+
+    const today = planProgress(perDay, from, event, stored({ eventDate: event, switchDate: event }))!;
+    assert.equal(today.finished, true);
+    assert.equal(today.to, addDays(event, -1));
+  });
+});
+
 describe('project / turnsPositive', () => {
   const tiredFrom = addDays(TODAY, -60);
   const tired = history(steady(tiredFrom, addDays(TODAY, -1), 100));
@@ -346,6 +492,150 @@ describe('defaultScenario', () => {
   });
 });
 
+describe('phasesOf', () => {
+  it('names each stretch of days with its share, from the day given', () => {
+    const s = scenario({ switchDate: addDays(TODAY, 5), beforePct: 100, afterPct: 50 });
+    assert.deepEqual(phasesOf(s, TODAY), [
+      { from: TODAY, pct: 100 },
+      { from: addDays(TODAY, 5), pct: 50 },
+    ]);
+    assert.deepEqual(phasesOf(s, addDays(TODAY, 8)), [{ from: addDays(TODAY, 8), pct: 50 }]);
+  });
+
+  it('leaves out a stretch with no day in it, and joins two of the same share', () => {
+    const event = addDays(TODAY, 30);
+    assert.deepEqual(phasesOf(scenario({ switchDate: event, beforePct: 75, afterPct: 0 }), TODAY), [
+      { from: TODAY, pct: 75 },
+    ]);
+    assert.deepEqual(phasesOf(scenario({ switchDate: addDays(TODAY, 5) }), TODAY), [{ from: TODAY, pct: 100 }]);
+  });
+});
+
+describe('savePlan / a ride already on today', () => {
+  const BEGUN = addDays(TODAY, -20);
+  const usual = { name: null, ...scenario() };
+  const rest = { ...usual, beforePct: 0, afterPct: 0 };
+
+  function ridden() {
+    const database = openDatabase(':memory:');
+    database
+      .prepare(
+        `INSERT INTO activity (activity_id, activity_type, start_time_local, local_date, imported_at)
+         VALUES (1, 'road_biking', '2026-10-25 09:00:00', ?, '2026-10-25')`,
+      )
+      .run(TODAY);
+    return database;
+  }
+
+  it('begins a new plan tomorrow, as today was not ridden under it', () => {
+    const database = ridden();
+    savePlan(rest, database, TODAY);
+    assert.deepEqual(readPlan(database)!.phases, [{ from: addDays(TODAY, 1), pct: 0 }]);
+    database.close();
+  });
+
+  it('leaves today the share it was ridden under when a running plan changes', () => {
+    const database = ridden();
+    savePlan(usual, database, BEGUN);
+    savePlan(rest, database, TODAY);
+    assert.deepEqual(readPlan(database)!.phases, [
+      { from: BEGUN, pct: 100 },
+      { from: addDays(TODAY, 1), pct: 0 },
+    ]);
+    database.close();
+  });
+
+  it('has no day to plan for an event tomorrow, and keeps those of a running plan', () => {
+    const tomorrow = { ...usual, eventDate: addDays(TODAY, 1) };
+    const database = ridden();
+    savePlan(tomorrow, database, TODAY);
+    assert.deepEqual(readPlan(database)!.phases, []);
+    clearPlan(database);
+    savePlan(usual, database, BEGUN);
+    savePlan(tomorrow, database, TODAY);
+    assert.deepEqual(readPlan(database)!.phases, [{ from: BEGUN, pct: 100 }]);
+    database.close();
+  });
+});
+
+describe('savePlan / the days gone by', () => {
+  const BEGUN = addDays(TODAY, -20);
+  const usual = { name: null, ...scenario() };
+  const taper = {
+    name: null,
+    ...scenario({ eventDate: addDays(TODAY, 4), switchDate: addDays(TODAY, -3), afterPct: 50 }),
+  };
+
+  /** The phases stored after saving each plan on its day, in order. */
+  function phasesAfter(...saves: [plan: Parameters<typeof savePlan>[0], day: string][]) {
+    const database = openDatabase(':memory:');
+    for (const [plan, day] of saves) savePlan(plan, database, day);
+    const { phases } = readPlan(database)!;
+    database.close();
+    return phases;
+  }
+
+  it('keeps the start when the name, the event or the days ahead change', () => {
+    assert.deepEqual(phasesAfter([usual, BEGUN], [{ ...usual, name: 'Vitosha' }, TODAY]), [
+      { from: BEGUN, pct: 100 },
+    ]);
+    assert.deepEqual(
+      phasesAfter([usual, BEGUN], [{ ...usual, eventDate: addDays(TODAY, 60) }, TODAY]),
+      [{ from: BEGUN, pct: 100 }],
+    );
+    assert.deepEqual(phasesAfter([usual, BEGUN], [{ ...usual, beforePct: 0, afterPct: 0 }, TODAY]), [
+      { from: BEGUN, pct: 100 },
+      { from: TODAY, pct: 0 },
+    ]);
+  });
+
+  it('keeps it through a third share', () => {
+    const harder = { ...usual, switchDate: addDays(TODAY, 23), beforePct: 125, afterPct: 50 };
+    assert.deepEqual(phasesAfter([usual, BEGUN], [harder, TODAY]), [
+      { from: BEGUN, pct: 100 },
+      { from: TODAY, pct: 125 },
+      { from: addDays(TODAY, 23), pct: 50 },
+    ]);
+  });
+
+  it('forgets a share tried and taken back on the same day', () => {
+    const rest = { ...usual, beforePct: 0, afterPct: 0 };
+    assert.deepEqual(phasesAfter([usual, BEGUN], [rest, TODAY], [usual, TODAY]), [{ from: BEGUN, pct: 100 }]);
+  });
+
+  it('leaves the ridden part of a taper alone when it is renamed after its switch', () => {
+    /* The page shows a switch that has gone by as today, and saves it so. */
+    const renamed = { ...taper, name: 'Vitosha', switchDate: TODAY };
+    assert.deepEqual(phasesAfter([taper, BEGUN], [renamed, TODAY]), [
+      { from: BEGUN, pct: 100 },
+      { from: addDays(TODAY, -3), pct: 50 },
+    ]);
+  });
+
+  it('starts over once the event has been, and after a clear', () => {
+    const past = { ...usual, eventDate: TODAY, switchDate: BEGUN };
+    assert.deepEqual(phasesAfter([past, BEGUN], [usual, TODAY]), [{ from: TODAY, pct: 100 }]);
+
+    const database = openDatabase(':memory:');
+    savePlan(usual, database, BEGUN);
+    clearPlan(database);
+    savePlan(usual, database, TODAY);
+    assert.deepEqual(readPlan(database)!.phases, [{ from: TODAY, pct: 100 }]);
+    database.close();
+  });
+
+  it('reads a plan stored without phases from the day it was last saved', () => {
+    const database = openDatabase(':memory:');
+    savePlan(taper, database, BEGUN);
+    database.exec(`UPDATE plan SET phases_json = NULL, updated_at = '${addDays(TODAY, -9)}T12:00:00.000Z'`);
+    assert.deepEqual(readPlan(database)!.phases, [
+      { from: addDays(TODAY, -9), pct: 100 },
+      { from: addDays(TODAY, -3), pct: 50 },
+    ]);
+    database.close();
+  });
+});
+
 describe('plan storage and planningReport', () => {
   /** An in-memory database with one ride a day from `from` to yesterday, and daily_load filled. */
   function seeded(from: string | null = addDays(TODAY, -100)) {
@@ -413,12 +703,12 @@ describe('plan storage and planningReport', () => {
   it('round-trips a saved plan, name null included, and keeps one row', () => {
     const database = seeded();
     const first = saved({ switchDate: addDays(TODAY, 5), beforePct: 50, afterPct: 125 });
-    savePlan(first, database);
-    assert.deepEqual(readPlan(database), first);
+    savePlan(first, database, TODAY);
+    assert.deepEqual(readPlan(database), { ...first, phases: phasesOf(first, TODAY) });
 
     const second = { ...saved({ afterPct: 25 }), name: null };
-    savePlan(second, database);
-    assert.deepEqual(readPlan(database), second);
+    savePlan(second, database, TODAY);
+    assert.deepEqual(readPlan(database), { ...second, phases: phasesOf(second, TODAY) });
     const count = database.prepare(`SELECT COUNT(*) AS n FROM plan`).get() as { n: number };
     assert.equal(count.n, 1);
     database.close();
@@ -426,7 +716,7 @@ describe('plan storage and planningReport', () => {
 
   it('projects a saved future plan', () => {
     const database = seeded();
-    savePlan(saved(), database);
+    savePlan(saved(), database, TODAY);
     const report = planningReport(null, database, TODAY)!;
     assert.equal(report.scenario.source, 'saved');
     assert.equal(report.scenario.eventDate, addDays(TODAY, 30));
@@ -436,15 +726,18 @@ describe('plan storage and planningReport', () => {
 
   it('projects a saved plan whose switch has passed from today, and leaves the row alone', () => {
     const database = seeded();
+    const begun = addDays(TODAY, -10);
     const plan = saved({ switchDate: addDays(TODAY, -3), beforePct: 50, afterPct: 25 });
-    savePlan(plan, database);
+    /* That day had its ride already, so the plan starts on the next one. */
+    const stored = { ...plan, phases: phasesOf(plan, addDays(begun, 1)) };
+    savePlan(plan, database, begun);
     const aged = planningReport(null, database, TODAY)!;
     assert.equal(aged.scenario.source, 'saved');
     assert.equal(aged.scenario.switchDate, TODAY);
-    assert.deepEqual(aged.plan, plan);
-    assert.deepEqual(readPlan(database), plan);
+    assert.deepEqual(aged.plan, stored);
+    assert.deepEqual(readPlan(database), stored);
 
-    savePlan({ ...plan, switchDate: TODAY }, database);
+    savePlan({ ...plan, switchDate: TODAY }, database, TODAY);
     const current = planningReport(null, database, TODAY)!;
     const { plan: _agedPlan, ...agedRest } = aged;
     const { plan: _currentPlan, ...currentRest } = current;
@@ -452,10 +745,82 @@ describe('plan storage and planningReport', () => {
     database.close();
   });
 
+  it('compares a saved plan with what was ridden, against the usual load at its start', () => {
+    const database = seeded();
+    const begun = addDays(TODAY, -10);
+    database.prepare(`DELETE FROM activity WHERE local_date >= ?`).run(begun);
+    savePlan(saved(), database, begun);
+    const report = planningReport(null, database, TODAY)!;
+    assert.equal(report.usual.perDay, 40);
+    assert.equal(report.usual.to, addDays(begun, -1));
+    assert.deepEqual(report.progress!.load, { planned: 400, actual: 0 });
+    assert.equal(report.progress!.form.actual, report.event.form);
+
+    /* A scenario only tried out, and the default, are counted from today. */
+    assert.equal(planningReport(scenario(), database, TODAY)!.usual.to, addDays(TODAY, -1));
+    clearPlan(database);
+    const none = planningReport(null, database, TODAY)!;
+    assert.equal(none.usual.to, addDays(TODAY, -1));
+    assert.equal(none.progress, null);
+    database.close();
+  });
+
+  it('plans the form the screen projected when the plan was saved after a ride', () => {
+    const database = seeded();
+    const ride = database.prepare(
+      `INSERT INTO activity (activity_id, activity_type, start_time_local, local_date,
+                             duration_s, avg_hr, activity_training_load, imported_at)
+       VALUES (?, 'road_biking', '2026-10-25 09:00:00', ?, 3600, 140, ?, '2026-10-25')`,
+    );
+    ride.run(1001, TODAY, 100);
+    savePlan(saved({ eventDate: addDays(TODAY, 3), beforePct: 0, afterPct: 0 }), database, TODAY);
+    const then = planningReport(null, database, TODAY)!;
+    assert.equal(then.scenario.source, 'saved');
+    assert.equal(then.progress, null);
+
+    ride.run(1002, addDays(TODAY, 1), 50);
+    const next = planningReport(null, database, addDays(TODAY, 1))!;
+    assert.deepEqual(next.progress!.load, { planned: 0, actual: 50 });
+    assert.equal(next.progress!.form.planned, then.event.form);
+    database.close();
+  });
+
+  it('counts a plan only as far as the last sync that finished', () => {
+    const database = seeded();
+    database.prepare(`DELETE FROM activity WHERE local_date > ?`).run(addDays(TODAY, -4));
+    savePlan(saved(), database, addDays(TODAY, -11));
+    database.exec(`INSERT INTO sync_run (started_at, mode, status) VALUES ('${addDays(TODAY, -4)}T12:00:00.000Z', 'manual', 'ok')`);
+    const report = planningReport(null, database, TODAY)!;
+    assert.equal(report.progress!.to, addDays(TODAY, -4));
+    assert.deepEqual(report.progress!.load, { planned: 280, actual: 280 });
+    database.close();
+  });
+
+  it('keeps the result of a plan whose event has been, beside the default', () => {
+    const database = seeded();
+    const plan = saved({ eventDate: addDays(TODAY, -2), switchDate: addDays(TODAY, -5) });
+    savePlan(plan, database, addDays(TODAY, -13));
+    const report = planningReport(null, database, TODAY)!;
+    assert.equal(report.scenario.source, 'default');
+    assert.equal(report.usual.to, addDays(TODAY, -1));
+    assert.equal(report.progress!.finished, true);
+    assert.deepEqual(report.progress!.load, { planned: 400, actual: 400 });
+    database.close();
+  });
+
+  it('projects a plan made before there was any history from today', () => {
+    const database = seeded(addDays(TODAY, -5));
+    savePlan(saved(), database, addDays(TODAY, -8));
+    const report = planningReport(null, database, TODAY)!;
+    assert.equal(report.usual.to, addDays(TODAY, -1));
+    assert.equal(report.progress, null);
+    database.close();
+  });
+
   it('falls back to the default for a plan in the past, and names it', () => {
     const database = seeded();
     const yesterday = addDays(TODAY, -1);
-    savePlan(saved({ eventDate: yesterday, switchDate: addDays(TODAY, -10) }), database);
+    savePlan(saved({ eventDate: yesterday, switchDate: addDays(TODAY, -10) }), database, addDays(TODAY, -20));
     const report = planningReport(null, database, TODAY)!;
     assert.equal(report.past, yesterday);
     assert.equal(report.scenario.source, 'default');
@@ -464,7 +829,7 @@ describe('plan storage and planningReport', () => {
 
   it('treats a plan whose event is today as neither past nor current', () => {
     const database = seeded();
-    savePlan(saved({ eventDate: TODAY, switchDate: addDays(TODAY, -10) }), database);
+    savePlan(saved({ eventDate: TODAY, switchDate: addDays(TODAY, -10) }), database, addDays(TODAY, -20));
     const report = planningReport(null, database, TODAY)!;
     assert.equal(report.past, null);
     assert.equal(report.scenario.source, 'default');
@@ -474,17 +839,17 @@ describe('plan storage and planningReport', () => {
   it('lets a query override the saved plan without touching it', () => {
     const database = seeded();
     const plan = saved();
-    savePlan(plan, database);
+    savePlan(plan, database, TODAY);
     const report = planningReport(scenario({ afterPct: 50 }), database, TODAY)!;
     assert.equal(report.scenario.source, 'query');
     assert.equal(report.scenario.afterPct, 50);
-    assert.deepEqual(report.plan, plan);
+    assert.deepEqual(report.plan, { ...plan, phases: phasesOf(plan, TODAY) });
     database.close();
   });
 
   it('forgets the plan once cleared', () => {
     const database = seeded();
-    savePlan(saved(), database);
+    savePlan(saved(), database, TODAY);
     clearPlan(database);
     assert.equal(readPlan(database), null);
     database.close();

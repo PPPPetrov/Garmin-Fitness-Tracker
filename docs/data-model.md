@@ -178,6 +178,7 @@ check constraint holds it to 1, so saving replaces the plan rather than adding o
 | `event_date` | The day being planned towards. |
 | `switch_date` | The first day `after_pct` applies. Kept as typed, even once it has gone by. |
 | `before_pct`, `after_pct` | Shares of the usual load: 0, 25, 50, 75, 100, 125 or 150. |
+| `phases_json` | The share by date since the plan began, as `[{"from": "2026-12-03", "pct": 100}]`, in order; the first date is the day it began. The days gone by keep their share when the plan changes. `NULL` in a plan saved before the column existed, which is read from the day of `updated_at`. |
 | `updated_at` | When the plan was last saved. |
 
 It holds what the rider typed and nothing derived: the projection is recomputed on every

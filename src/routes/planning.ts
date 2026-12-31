@@ -94,7 +94,7 @@ export function planningRoutes(
     if (error) return c.json({ error }, 400);
 
     const database = getDb();
-    savePlan(plan, database);
+    savePlan(plan, database, today);
     return c.json(planningReport(null, database, today));
   });
 

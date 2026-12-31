@@ -48,7 +48,7 @@ src/
     ride.ts     one ride beside the usual one of its kind
     season.ts   one season or all of them: totals, records, the Eddington number
     weeks.ts    rides by the Monday of their week
-    planning.ts the projection to an event
+    planning.ts the projection to an event, and the plan against what was ridden
   routes/
     planning.ts the planning endpoints
     sync.ts     the two ways to start a sync
@@ -64,7 +64,7 @@ web/src/
                 compute
   Scene.tsx     the mountains behind the screen
   icons.tsx     every icon, in one drawing style
-  ui.tsx        Card, More, Delta, RideLink
+  ui.tsx        Card, Row, More, Delta, RideLink
   app.css       the design system; see interface.md
 data/           SQLite database, token cache, FIT scratch (git-ignored)
 ```

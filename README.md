@@ -44,7 +44,8 @@ the rider's own weeks, and Garmin's VO2 max by month. The maths is in [`docs/per
 the usual, more) and the Planning screen carries fitness, fatigue and form to that day with the
 same arithmetic as the load model, drawn in a dimmer line so it is not mistaken for a
 measurement. It says how long the projection stays less sure, given the rides without a measured
-load in the last 42 days. It is not a forecast and no scenario is suggested. The maths is in
+load in the last 42 days. It is not a forecast and no scenario is suggested. A saved plan is also held
+against what was ridden since it began. The maths is in
 [`docs/planning.md`](docs/planning.md).
 
 **Breaks the riding down by zone**, by heart rate and by power. It takes both: the mountain bike has
@@ -69,7 +70,7 @@ else.
 | Overview | Am I fitter than I was, and how much fatigue am I carrying into today? |
 | Trends | How has the load moved over this period? |
 | Performance | Is my body getting stronger, not just busier? |
-| Planning | Where would my form be on the day, if I rode this much until then? |
+| Planning | Where would my form be on the day, if I rode this much until then, and am I on plan? |
 | Activities | Find the ride I am thinking of. |
 | One ride | Was this ride hard or easy for me? |
 | One season | How did the season go, and what is there to beat? |

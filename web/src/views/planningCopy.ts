@@ -1,4 +1,4 @@
-import type { PlanningReport, PlanScenario } from '../api';
+import type { PlanningReport, PlanProgress, PlanScenario } from '../api';
 import { num, shortDate, signed } from '../format';
 
 /** What a share of the usual load is called: 0 is rest, 100 is the usual, the rest a percentage. */
@@ -78,6 +78,41 @@ export function planningFinding(r: PlanningReport, today: string): string {
     `${prefix}${clause}, form on ${shortDate(e.date)} is ${signed(e.form, 1)}, ` +
     `${standing}, with fitness ${num(e.fitness, 1)}, ${against}.`
   );
+}
+
+/** Where the comparison starts while the plan runs, and where it ended once it is over. */
+export function progressSpan(p: PlanProgress): string {
+  return p.finished ? `until ${shortDate(p.eventDate)}` : `since ${shortDate(p.from)}`;
+}
+
+/** The longest name that fits over the chart on a phone. */
+const LABEL_MAX = 24;
+
+/**
+ * What the event is marked with. A finished plan stands beside the scenario of another one, so it
+ * goes by its name; while it runs, the name is on the cards above.
+ */
+export function eventLabel(p: PlanProgress, name: string | null): string {
+  if (!p.finished || name === null) return 'event';
+  return name.length <= LABEL_MAX ? name : `${name.slice(0, LABEL_MAX - 1).trimEnd()}…`;
+}
+
+/**
+ * The plan against what was ridden, one figure a row. More than planned is neither better nor
+ * worse, so no row judges the difference.
+ */
+export function progressRows(p: PlanProgress): { name: string; sub: string; figure: string }[] {
+  const planned = p.finished ? 'planned' : 'planned by now';
+  const rows = [
+    { name: 'Load ridden', sub: `${num(p.load.planned)} ${planned}`, figure: num(p.load.actual) },
+    { name: 'Fitness', sub: `${num(p.fitness.planned, 1)} ${planned}`, figure: num(p.fitness.actual, 1) },
+    { name: 'Form on the day', sub: `${signed(p.form.planned, 1)} as planned`, figure: signed(p.form.actual, 1) },
+  ];
+  if (p.unmeasured > 0) {
+    const sub = p.unmeasured === 1 ? 'A ride with no load' : 'Rides with no load';
+    rows.push({ name: 'Not counted', sub, figure: num(p.unmeasured) });
+  }
+  return rows;
 }
 
 /** A share of the usual load as points a week, for the pickers: "50% = 229 a week". */

@@ -46,6 +46,7 @@ its months, and intensity is read from power instead.
 | Efficiency, critical power and ramp rate | [`performance.md`](performance.md) |
 | Garmin's VO2 max by month | [`performance.md`](performance.md#vo2-max) |
 | Projection to an event | [`planning.md`](planning.md) |
+| The plan against what was ridden | [`planning.md`](planning.md#the-plan-against-what-was-ridden) |
 | One ride, beside the usual one of its kind | [`interface.md`](interface.md#the-screens), [`api.md`](api.md#get-apiactivitiesid) |
 | One season, its records and the Eddington number | [`interface.md`](interface.md#the-screens), [`api.md`](api.md#get-apiseasonsseason) |
 | The five screens | [`interface.md`](interface.md) |
@@ -85,17 +86,15 @@ in the database unless it says otherwise. Counts are from 471 rides on 31 Decemb
 2. **The same route over time** (M). The only candidate that measures progress on the mountain bike,
    which has no power meter: 18 routes were ridden three times or more, 65 rides in all, matched on
    start, end, distance and climb. No road route repeats that often.
-3. **The plan against what was ridden** (M). The projection always starts from today, so nothing
-   shows whether the days since the plan was made followed it. Needs the plan's own start stored.
-4. **Backup and export** of the database and of the rides as CSV (S).
-5. **A weekly summary** (S).
-6. **Service reminders** (M): distance on the mountain bike and on the road bike since a date the
+3. **Backup and export** of the database and of the rides as CSV (S).
+4. **A weekly summary** (S).
+5. **Service reminders** (M): distance on the mountain bike and on the road bike since a date the
    rider types in.
-7. **Beats per minute on the heart-rate zones** (S), from `/biometric-service/heartRateZones/v2`.
+6. **Beats per minute on the heart-rate zones** (S), from `/biometric-service/heartRateZones/v2`.
    Never probed; needs one request.
-8. **Durability** (L): best power after 1,500 kJ of work against best power when fresh. 28 rides are
+7. **Durability** (L): best power after 1,500 kJ of work against best power when fresh. 28 rides are
    long enough. Needs most of their FIT files downloaded again.
-9. **A route map** for one ride (L). Needs the FIT file of every ride, not only the powered ones.
+8. **A route map** for one ride (L). Needs the FIT file of every ride, not only the powered ones.
 
 Further out: phone access, which needs authentication first; and W/kg, which needs a weight.
 

@@ -485,27 +485,43 @@ rider tries things out.
 ```json
 {
   "plan": { "name": "Gran fondo", "eventDate": "2026-11-15", "switchDate": "2026-11-01",
-            "beforePct": 50, "afterPct": 0 },
+            "beforePct": 50, "afterPct": 0,
+            "phases": [ { "from": "2026-10-20", "pct": 50 }, { "from": "2026-11-01", "pct": 0 } ] },
+  "progress": {
+    "from": "2026-10-20", "to": "2026-10-24", "eventDate": "2026-11-15", "finished": false,
+    "load": { "planned": 100, "actual": 120 },
+    "fitness": { "planned": 37.3, "actual": 37.72 },
+    "form": { "planned": 22.09, "actual": 22.29 },
+    "unmeasured": 0,
+    "days": [ { "date": "2026-10-19", "planned": 0, "actual": 0 },
+              { "date": "2026-10-20", "planned": 20, "actual": 60 } ]
+  },
   "scenario": { "eventDate": "2026-11-15", "switchDate": "2026-11-01",
                 "beforePct": 50, "afterPct": 0, "source": "saved" },
   "past": null,
-  "start": { "date": "2026-10-24", "fitness": 73.3, "fatigue": 40.1, "form": 33.2 },
-  "usual": { "perDay": 38.2, "perWeek": 267.4, "rides": 80, "unmeasured": 2,
-             "from": "2026-09-27", "to": "2026-10-24" },
-  "series": [ { "date": "2026-09-13", "fitness": 71.0, "fatigue": 60.2, "form": 10.8,
+  "start": { "date": "2026-10-24", "fitness": 37.72, "fatigue": 29.06, "form": 8.67 },
+  "usual": { "perDay": 40, "perWeek": 280, "rides": 14, "unmeasured": 0,
+             "from": "2026-09-22", "to": "2026-10-19" },
+  "series": [ { "date": "2026-09-13", "fitness": 39.52, "fatigue": 36.92, "form": -2.6,
                 "projected": false, "estimated": false } ],
-  "event": { "date": "2026-11-15", "form": 31.5, "fitness": 52.0, "fitnessChange": -21.3,
-             "percentile": 97, "band": "freshest", "rank": 40, "measuredDays": 1430 },
-  "turnsPositive": "2026-10-27",
-  "peak": { "date": "2026-11-14", "form": 33.0, "fitness": 53.1 },
-  "switchDay": { "date": "2026-11-01", "form": 20.4, "fitness": 63.0 },
-  "lessSureUntil": "2026-12-04",
+  "event": { "date": "2026-11-15", "form": 22.29, "fitness": 24.96, "fitnessChange": -12.76,
+             "percentile": 94, "band": "freshest", "rank": 55, "measuredDays": 1000 },
+  "turnsPositive": null,
+  "peak": { "date": "2026-11-12", "form": 22.59, "fitness": 26.83 },
+  "switchDay": { "date": "2026-11-01", "form": 11.89, "fitness": 34.97 },
+  "lessSureUntil": null,
   "formula": "…"
 }
 ```
 
-- `plan` is the saved row as stored, or `null`. `scenario` is what was projected, and
-  `source` says which it was: `saved`, `query` or `default`.
+- `plan` is the saved row as stored, or `null`; its `phases` are the share by date since it began.
+  `scenario` is what was projected, and `source` says which it was: `saved`, `query` or `default`.
+- `progress` holds the saved plan against what was ridden, or `null` with no plan or no day of it to
+  count yet. `load` and `fitness` are as of `to`; `form` is on the event day. `days` is the load added
+  up by the end of each day, from the eve of `from` to the event day, with `actual` `null` after `to`.
+  See [`planning.md`](planning.md#the-plan-against-what-was-ridden).
+- `usual` is taken from the 28 days before the saved plan began, or before today when the scenario is
+  not the saved plan.
 - `past` is the saved event's date when that date has gone by, otherwise `null`. `plan` still
   carries it and the default scenario is projected.
 - `series` holds 42 days of history, then today up to the event date. `projected` is true on
@@ -533,6 +549,9 @@ The fields are checked against the same rules as the query. `name` is optional, 
 characters; it is trimmed, and an empty name is stored as `null`. One rule is softer: a switch
 date that has gone by is saved as today, because a page left open overnight still counts from the
 day before.
+
+The fields speak of the days from today on, or from tomorrow once today has a ride. When the event of the plan being replaced is still ahead,
+the days gone by keep the share they had, and the plan the day it began.
 
 - 200 with the report.
 - 400 with `{ "error": "…" }` for a body that is not a JSON object, a field of the wrong type,

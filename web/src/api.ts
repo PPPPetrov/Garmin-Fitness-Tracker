@@ -350,6 +350,36 @@ export interface SavedPlan extends PlanScenario {
   name: string | null;
 }
 
+/** The saved plan with the share of every day since it began; the first one starts on that day. */
+export interface StoredPlan extends SavedPlan {
+  phases: { from: string; pct: number }[];
+}
+
+/** One figure as the plan has it, and as it is. */
+export interface AgainstPlan {
+  planned: number;
+  actual: number;
+}
+
+/** The saved plan beside what was ridden, both counted from the day it began to the same day. */
+export interface PlanProgress {
+  from: string;
+  to: string;
+  eventDate: string;
+  /** The event has come, so nothing more is counted. */
+  finished: boolean;
+  /** Load added up from `from` to `to`. */
+  load: AgainstPlan;
+  /** On `to`. */
+  fitness: AgainstPlan;
+  /** On the event day. `actual` is projected until the event has come. */
+  form: AgainstPlan;
+  /** Rides in the span with no usable load. */
+  unmeasured: number;
+  /** Load added up by the end of each day, from the eve of `from` at zero to the event day. */
+  days: { date: string; planned: number; actual: number | null }[];
+}
+
 export interface PlanningDay {
   date: string;
   fitness: number;
@@ -361,7 +391,9 @@ export interface PlanningDay {
 }
 
 export interface PlanningReport {
-  plan: SavedPlan | null;
+  plan: StoredPlan | null;
+  /** Null with nothing to compare: no saved plan, or no day of it to count yet. */
+  progress: PlanProgress | null;
   scenario: PlanScenario & { source: 'saved' | 'query' | 'default' };
   /** The saved event date when that date has already gone by, otherwise null. */
   past: string | null;
