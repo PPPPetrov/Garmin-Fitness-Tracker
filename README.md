@@ -10,8 +10,8 @@ to is Garmin, with your own key.
 
 You need:
 
-- **Node 22.** On Node 24 or newer, `npm install` needs a C++ compiler, because the SQLite library
-  has no ready-made build for it.
+- **Node 22, 24 or 26.** The SQLite library comes ready-made for these. Another version may need a
+  C++ compiler.
 - **A Garmin Personal API key**, from
   <https://connect.garmin.com/app/settings/personalApiToken>. Garmin shows it only once, so copy it
   right away.
@@ -56,7 +56,7 @@ time. The other settings are explained in [`.env.example`](.env.example).
 | --- | --- |
 | "Last sync failed" | The reason is in the terminal. A 401 means the key is wrong or has expired: put a new one in `.env`, restart `npm run dev` and press **Sync**. |
 | "Port 5273 is already in use" | Set `WEB_PORT` in `.env` to a free port. `API_PORT` does the same for 8787. |
-| `npm install` fails on `better-sqlite3` | Check `node --version` and use Node 22. |
+| `npm install` fails on `better-sqlite3` | Check `node --version` and use Node 22, 24 or 26. |
 
 ## The screens
 
