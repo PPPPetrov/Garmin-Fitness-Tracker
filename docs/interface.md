@@ -104,7 +104,7 @@ Each answers one question, and the biggest block on it is the answer.
 | --- | --- | --- |
 | Overview | Am I fitter than I was, and how much fatigue am I carrying into today? | The finding and the search; the bento block; a year of fitness and fatigue beside best power; the load calendar and the coverage ring beside the ten most recent rides |
 | Trends | How has the load moved over this period? | A range track in the title row; six KPI cards; training load beside the zones; form beside ride types stacked over untrusted rides; season and biggest-week tables |
-| Performance | Is my body getting stronger, not just busier? | Three KPI cards (critical power, efficiency, ramp rate); critical power beside Garmin's FTP, next to power by season; efficiency by month beside the efforts and rides these rest on. No range control |
+| Performance | Is my body getting stronger, not just busier? | Four KPI cards (critical power, efficiency, ramp rate, VO2 max with a small line of its months); critical power beside Garmin's FTP, next to power by season; efficiency by month beside the efforts and rides these rest on. No range control |
 | Planning | Where would my form be on the day, if I rode this much until then? | Three KPI cards (form and fitness on the day, what is left to go); the projection chart beside the scenario controls; what happens along the way beside what the figures rest on. One saved plan, picked as Rest, Usual, Taper or Custom and saved as it changes |
 | Activities | Find the ride I am thinking of. | A type filter in the title row, one card holding the table, paging in its footer with the range stated |
 | One ride | Was this ride hard or easy for me? | Four cards (time, distance, climb, load), each beside the usual ride of its kind; time in zone and best power beside the effort and what the day did to fitness and form |
@@ -192,7 +192,8 @@ Hand-drawn SVG in `web/src/charts/`, measured in real pixels with a `ResizeObser
 `Mini.tsx` holds the small pictures: two lines, a column per week, a column per zone, and the range
 line. They carry the shape and no axes. The figure is beside them, on Overview the card links to the
 full chart, and each has a text alternative with its values. On the ride screen the zone columns are
-taller, with the time over each.
+taller, with the time over each. On Performance the VO2 max card leaves its line out where it is too
+narrow for one.
 
 The **range line** places one ride among the others: the line runs from their lowest to their
 highest, the orange dot is this ride and the grey mark the usual one. A ride outside the others

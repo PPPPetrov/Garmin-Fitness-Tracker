@@ -44,7 +44,7 @@ src/
   calc/
     load.ts     the fitness/fatigue model, kept up to today, and the power-curve queries
     form.ts     where today's form sits in the rider's own history
-    performance.ts  efficiency, critical power, ramp rate
+    performance.ts  efficiency, critical power, ramp rate, VO2 max by month
     ride.ts     one ride beside the usual one of its kind
     season.ts   one season or all of them: totals, records, the Eddington number
     weeks.ts    rides by the Monday of their week

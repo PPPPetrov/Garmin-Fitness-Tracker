@@ -2,8 +2,9 @@
 
 The load model says how much work has piled up. Its **fitness** is the 42-day average of
 Garmin's training load, so it rises with any month of hard riding whether or not the rider got
-any stronger. This document covers the three figures on the Performance screen that move only
-when the rider does: **efficiency**, **critical power** and **ramp rate**.
+any stronger. This document covers the figures on the Performance screen that move only when the
+rider does: **efficiency**, **critical power** and **ramp rate**, all worked out here, and
+**VO2 max**, which is Garmin's.
 
 The code is [`src/calc/performance.ts`](../src/calc/performance.ts); the tests are
 [`src/calc/performance.test.ts`](../src/calc/performance.test.ts). The endpoint is
@@ -152,3 +153,28 @@ The ranking arithmetic is shared with form in [`src/calc/rank.ts`](../src/calc/r
 - The last day in the same fifth skips the current spell.
 - The estimated flag is the latest day's own.
 - A history no longer than the warm-up plus a week has no ramp, rather than a wrong one.
+
+## VO2 max
+
+Garmin's own estimate, in ml/kg/min, which it sends with some rides in the activity list. We do not
+work one out: that would need the rider's weight, which is not in the data.
+
+**Which rides have one.** Only road rides with both power and heart rate have carried it so far, and
+none before 22 July 2026. A winter on the trainer without a strap adds no value, so the card stays on
+the last month that has one and names it.
+
+**By month, as a median.** The figure is a whole number that moves up or down on most rides that have
+one, so a single ride says little. A month needs 3, as for efficiency. A median of an even count can
+fall halfway between two whole numbers, and is shown with its decimal.
+
+**The month in progress counts** as soon as it has 3 values, unlike in efficiency by month. The card
+gives a level and names its month, so nothing in it is taken for a whole month.
+
+The change is against the last month before it that has a median, however long ago that was, and the
+card names that month too.
+
+### What the VO2 max tests pin down
+
+- The median, and a month with fewer than 3 values as `null`.
+- Months at either end without a median left out, and the ones between kept, across a new year.
+- The month in progress counted, and rides without a value, or with a zero, skipped.

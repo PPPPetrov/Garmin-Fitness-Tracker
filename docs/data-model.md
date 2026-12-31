@@ -63,9 +63,15 @@ all from October 2025 on, among them every trainer ride of the winter of 2026.
 are `NULL`. On a virtual ride Garmin sends five **zeros**. Neither is time in a zone, so
 [`src/calc/zones.ts`](../src/calc/zones.ts) leaves out both. The columns keep what Garmin sent.
 
-All twelve are copied out of `activity_raw.list_json` by one function, `promoteZones`, which needs
+All twelve are copied out of `activity_raw.list_json` by one function, `promoteFields`, which needs
 no network. It runs on import, when the columns are added to an existing database, and from
 `npx tsx src/cli.ts backfill`.
+
+### VO2 max
+
+`vo2max` — Garmin's own estimate in ml/kg/min, from the list response too, and copied by the same
+function. `NULL` on every ride that came without one, which is most of them: see
+[`performance.md`](performance.md#vo2-max).
 
 ### Power fields
 
