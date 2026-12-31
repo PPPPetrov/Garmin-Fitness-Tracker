@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useApi, type RideDetail, type ZoneKind } from '../api';
 import { RangeTrack, ZoneColumns } from '../charts/Mini';
 import { duration, durationLabel, fullRideName, pct, typeName, watts } from '../format';
-import { Card, More } from '../ui';
+import { Card, LoadError, More } from '../ui';
 import {
   comparedWith,
   dayNote,
@@ -55,9 +55,7 @@ export function Ride({ id }: { id: number }) {
       </div>
 
       {ride.state === 'loading' && <Loading />}
-      {ride.state === 'error' && (
-        <p className="state state-error">Could not load this ride: {ride.message}</p>
-      )}
+      {ride.state === 'error' && <LoadError what="this ride" message={ride.message} />}
       {ride.state === 'ready' && <Cards ride={ride.data} />}
     </>
   );
@@ -139,7 +137,7 @@ function ZonesCard({ zones, kinds }: { zones: RideDetail['zones']; kinds: ZoneKi
   return (
     <Card
       title="Time in zone"
-      info="Shares are of the time recorded in a zone, not of the whole ride: paused time falls into none. The boundaries sit in the Garmin profile and are not read yet."
+      info="Shares are of the time recorded in a zone, not of the whole ride: paused time falls into none. Where a zone begins is set in your Garmin profile."
       aside={kinds.length === 1 ? ZONES[kind].tab : undefined}
     >
       {kinds.length > 1 && (

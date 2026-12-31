@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { request } from './request';
 import type { SyncApi } from './syncFollower';
 
 export interface LoadDay {
@@ -240,12 +241,8 @@ export interface SeasonReview {
   eddington: Eddington;
 }
 
-/** A 400 or a 404 carries the server's one sentence about the request; anything else, its status. */
 async function get<T>(path: string): Promise<T> {
-  const response = await fetch(path);
-  if (response.status === 400 || response.status === 404) throw await failure(response);
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-  return (await response.json()) as T;
+  return (await (await request(path)).json()) as T;
 }
 
 export type Async<T> =
@@ -472,29 +469,15 @@ export function planningPath(s: PlanScenario | null): string {
   return `/api/planning?${query.toString()}`;
 }
 
-/** The server's one sentence when it sent one, otherwise the status text. */
-async function failure(response: Response): Promise<Error> {
-  let message: string | undefined;
-  try {
-    const body = (await response.json()) as { error?: string };
-    message = body.error;
-  } catch {
-    /* No JSON body: fall back to the status text. */
-  }
-  return new Error(message ?? response.statusText);
-}
-
 export async function savePlan(plan: SavedPlan): Promise<PlanningReport> {
-  const response = await fetch('/api/planning', {
+  const response = await request('/api/planning', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(plan),
   });
-  if (!response.ok) throw await failure(response);
   return (await response.json()) as PlanningReport;
 }
 
 export async function clearPlan(): Promise<void> {
-  const response = await fetch('/api/planning', { method: 'DELETE' });
-  if (!response.ok) throw await failure(response);
+  await request('/api/planning', { method: 'DELETE' });
 }

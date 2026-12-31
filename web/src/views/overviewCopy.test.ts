@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { Season } from '../api';
+import type { FormBand, Season } from '../api';
 import {
+  dayRank,
+  formStep,
   freshness,
   isStale,
+  noFormText,
   noRidesNote,
   overviewHeadline,
   seasonNote,
@@ -15,7 +18,7 @@ const base = {
   fitness: 73,
   change: 33,
   form: 40,
-  band: 'freshest' as const,
+  step: 'Much fresher than usual',
   syncedOn: TODAY,
   recent: { rides: 20, unmeasured: 2 },
   otherSports: 0,
@@ -103,7 +106,7 @@ describe('overviewHeadline', () => {
   it('leads with fitness against last year', () => {
     assert.deepEqual(overviewHeadline(base), {
       title: 'Fitness 73, up 33 on last year',
-      detail: 'Form +40 sits in your freshest fifth.',
+      detail: 'Much fresher than usual. Form +40.',
     });
     assert.equal(overviewHeadline({ ...base, change: -5 }).title, 'Fitness 73, down 5 on last year');
     assert.equal(overviewHeadline({ ...base, change: 0 }).title, 'Fitness 73, level with last year');
@@ -140,8 +143,60 @@ describe('overviewHeadline', () => {
     );
   });
 
-  it('leaves the band out while the history is warming up', () => {
-    assert.equal(overviewHeadline({ ...base, band: null }).detail, 'Form +40.');
+  it('gives the figure alone while there is no usual to hold it against', () => {
+    assert.equal(overviewHeadline({ ...base, step: null }).detail, 'Form +40.');
+  });
+});
+
+describe('formStep', () => {
+  const step = (band: FormBand, measuredDays = 400) => formStep({ band, measuredDays });
+
+  it('says form as one of five steps', () => {
+    assert.deepEqual(
+      (['freshest', 'fresh', 'typical', 'tired', 'buried'] as const).map((band) => step(band)),
+      [
+        'Much fresher than usual',
+        'Fresher than usual',
+        'About as tired as usual',
+        'More tired than usual',
+        'Much more tired than usual',
+      ],
+    );
+  });
+
+  it('does not say what is usual from less than four weeks of days', () => {
+    /* The first of them has none below it, which reads as the lowest fifth. */
+    assert.equal(step('buried', 1), null);
+    assert.equal(step('typical', 27), null);
+    assert.equal(step('typical', 28), 'About as tired as usual');
+    assert.equal(formStep(null), null);
+  });
+});
+
+describe('noFormText', () => {
+  it('waits for the first six weeks only once there is a ride to count them from', () => {
+    assert.equal(noFormText(true), 'The first six weeks are still settling.');
+    assert.equal(noFormText(false), 'No rides yet.');
+  });
+});
+
+describe('dayRank', () => {
+  const day = (rank: number, form: number, streak = 3) =>
+    dayRank({ rank, form, streak, measuredDays: 1430 });
+
+  it('names the rank at either end, where it says more than a percentage', () => {
+    assert.equal(day(5, 40), 'The 5th freshest day in 1,430, and the 3rd day running above zero.');
+    assert.equal(day(1426, -40), 'The 5th most tired day in 1,430, and the 3rd day running below zero.');
+  });
+
+  it('does not count the very first', () => {
+    assert.match(day(1, 40), /^The freshest day in 1,430,/);
+    assert.match(day(1430, -40), /^The most tired day in 1,430,/);
+  });
+
+  it('leaves the rank out in between', () => {
+    assert.equal(day(700, -3, 12), 'The 12th day running below zero.');
+    assert.equal(day(700, 0, 21), 'The 21st day running above zero.');
   });
 });
 

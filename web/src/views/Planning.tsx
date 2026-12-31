@@ -10,7 +10,7 @@ import {
 } from '../api';
 import { LineChart, LineLegend, type Annotation } from '../charts/Line';
 import { addDays, DASH, dayDate, num, shortDate, signed } from '../format';
-import { Card, Row } from '../ui';
+import { Card, LoadError, Row } from '../ui';
 import { PlanProgressCards } from './PlanProgress';
 import { formCaption, planningFinding, pointsText } from './planningCopy';
 import {
@@ -156,7 +156,7 @@ export function Planning() {
   }
 
   if (shown === undefined) {
-    return latest.state === 'error' ? <Frames error={latest.message} /> : <Loading />;
+    return latest.state === 'error' ? <Failed message={latest.message} /> : <Loading />;
   }
   if (shown === null || !draft) return <Frames />;
 
@@ -405,7 +405,6 @@ export function Planning() {
                 />
               )}
               <LessSure until={report.lessSureUntil} />
-              <Row name="Formula" sub="The same as the history" figure={report.formula} small />
             </div>
           </Card>
         </div>
@@ -554,7 +553,7 @@ function LessSure({ until }: { until: string | null }) {
   return (
     <Row
       name="Less sure until"
-      sub="A ride estimated or not measured is in the 42-day window"
+      sub="A ride in the six weeks before was estimated or not measured"
       figure={shortDate(until)}
     />
   );
@@ -574,21 +573,28 @@ function Kpi({ figure, unit, caption }: { figure: string; unit?: string; caption
 
 const KPI_TITLES = ['Projected form on the day', 'Projected fitness on the day', 'To go'];
 
-/**
- * Every card's frame with nothing to show: no history yet, or the first load failed. The
- * failure sits in the Projection card, the screen's main block.
- */
-function Frames({ error }: { error?: string }) {
+function Failed({ message }: { message: string }) {
   return (
     <>
       <div className="title-row">
         <div className="title-block">
           <h1>Planning</h1>
-          <p className="subtitle">
-            {error
-              ? 'The numbers below could not be read from the local database.'
-              : 'No rides yet, so there is nothing to project from.'}
-          </p>
+          <p className="subtitle">Your figures could not be loaded.</p>
+        </div>
+      </div>
+      <LoadError what="the projection" message={message} />
+    </>
+  );
+}
+
+/** Every card's frame with nothing to show, because there is no history yet. */
+function Frames() {
+  return (
+    <>
+      <div className="title-row">
+        <div className="title-block">
+          <h1>Planning</h1>
+          <p className="subtitle">No rides yet, so there is nothing to project from.</p>
         </div>
       </div>
       <div className="stack">
@@ -601,14 +607,7 @@ function Frames({ error }: { error?: string }) {
         </div>
         <div className="grid grid-2-1">
           <Card title="Projection" info={INFO.projection}>
-            {error ? (
-              <p className="state state-error">
-                Could not load the projection: {error}. The API server may not be running. Start
-                it with <code>npm run dev</code>.
-              </p>
-            ) : (
-              <p className="state">No rides yet, so there is nothing to project from.</p>
-            )}
+            <p className="state">No rides yet, so there is nothing to project from.</p>
           </Card>
           <Card title="Scenario" info={INFO.scenario}>
             <p className="state">The controls open once there is a history to project from.</p>
@@ -634,7 +633,7 @@ function Loading() {
       <div className="title-row">
         <div className="title-block">
           <h1>Planning</h1>
-          <p className="subtitle">Reading the local database…</p>
+          <p className="subtitle">Loading your figures…</p>
         </div>
       </div>
       <div className="stack">
@@ -663,7 +662,7 @@ function Loading() {
             ))}
           </Card>
           <Card title="What this rests on">
-            {Array.from({ length: 5 }, (_, i) => (
+            {Array.from({ length: 4 }, (_, i) => (
               <div className="skeleton skeleton-row" key={i} style={{ width: '100%' }} />
             ))}
           </Card>

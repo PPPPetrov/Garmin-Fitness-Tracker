@@ -1,10 +1,8 @@
-import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   useApi,
   type Activity,
   type Async,
-  type FormPosition,
   type FormReading,
   type LoadDay,
   type PerformanceReport,
@@ -40,10 +38,18 @@ import {
 } from '../format';
 import { BikeIcon, HeartIcon, PowerIcon, TrendIcon } from '../icons';
 import { seasonHref } from '../route';
-import { Card, Delta, More, RideLink } from '../ui';
+import { Card, Delta, LoadError, More, RideLink } from '../ui';
 import { EfficiencyCaption } from './EfficiencyCaption';
-import { BAND_NAME, noRidesNote, overviewHeadline, seasonNote, seasonPair } from './overviewCopy';
-import { performanceParts } from './performanceCopy';
+import {
+  dayRank,
+  formStep,
+  noFormText,
+  noRidesNote,
+  overviewHeadline,
+  seasonNote,
+  seasonPair,
+} from './overviewCopy';
+import { noPowerFilesText, performanceParts } from './performanceCopy';
 import { rideLoad } from './rideLoad';
 import { hardShare, mainZones, ZONES } from './zonesCopy';
 
@@ -64,7 +70,13 @@ const FITNESS_WINDOW_DAYS = 42;
  * The screen's question: am I fitter than I was, and what am I carrying into today?
  * Its headline goes into the header, above the search.
  */
-export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null }) {
+export function Overview({
+  headlineSlot,
+  syncing,
+}: {
+  headlineSlot: HTMLElement | null;
+  syncing: boolean;
+}) {
   const overview = useApi<OverviewData>('/api/overview');
   const load = useApi<{ rows: LoadDay[] }>(`/api/load?from=${isoDaysAgo(365)}`);
   const status = useApi<Status>('/api/status');
@@ -93,11 +105,8 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
   if (failed) {
     return (
       <>
-        {headline('Overview', 'The figures could not be read from the local database.')}
-        <p className="state state-error">
-          Could not load {failed.what}: {failed.message}. The API server may not be running. Start
-          it with&nbsp;<code>npm run dev</code>.
-        </p>
+        {headline('Overview', 'Your figures could not be loaded.')}
+        <LoadError what={failed.what} message={failed.message} />
       </>
     );
   }
@@ -110,7 +119,7 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
   ) {
     return (
       <>
-        {headline('Overview', 'Reading the local database…')}
+        {headline('Overview', 'Loading your figures…')}
         <Loading />
       </>
     );
@@ -126,6 +135,7 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
   const fatigue = today ? Math.round(today.fatigue) : null;
   const form = today ? Math.round(today.form) : null;
   const position = reading.state === 'ready' ? reading.data.position : null;
+  const step = formStep(position);
 
   /* The honest comparison for "am I fitter": the same day a year ago. Twelve weeks, read
      in October, measures a rider against their own August. The curve is fetched from 365 days
@@ -152,7 +162,7 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
     fitness,
     change,
     form,
-    band: position?.band ?? null,
+    step,
     syncedOn,
     recent: {
       rides: inWindow.reduce((sum, r) => sum + r.ride_count, 0),
@@ -289,32 +299,35 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
           <Card
             className="tall"
             title="Form"
-            info="Fitness minus fatigue, lagged a day, placed among every measured day of your own history. Above zero you are fresher than your training; below it you are carrying the work. It is not a measurement of recovery."
+            info="Fitness minus fatigue, as both stood yesterday. Above zero you are fresher than your training; below it you are carrying the work. The words say where today falls among your own days, split into five equal parts. It is not a measurement of recovery."
             aside={<More href="#trends">Trends</More>}
           >
-            {reading.state === 'error' && <p className="state state-error">{reading.message}</p>}
+            {reading.state === 'error' && <LoadError message={reading.message} />}
             {reading.state === 'ready' && position == null && (
-              <p className="state">
-                The history is still inside its 42-day warm-up, so there is nothing to place today
-                against yet.
-              </p>
+              <p className="state">{noFormText(today != null)}</p>
             )}
-            {position != null && (
+            {position != null && step == null && (
+              <div className="form-place">
+                <div className="figure">{signed(form ?? 0)}</div>
+                <div className="caption">Too few weeks yet to say what is usual</div>
+              </div>
+            )}
+            {position != null && step != null && (
               <div className="form-card">
                 <Gauge
                   value={position.percentile / 100}
-                  label={`Form is higher than ${position.percentile}% of measured days`}
-                  ends={['Hardest', 'Freshest']}
+                  label={`Fresher than ${position.percentile}% of your days`}
+                  ends={['Most tired', 'Freshest']}
                   centre={
                     <>
                       <div className="figure">{signed(form ?? 0)}</div>
-                      <div className="caption fig">Above {position.percentile}% of days</div>
+                      <div className="caption fig">Fresher than {position.percentile}% of days</div>
                     </>
                   }
                 />
                 <div className="form-place">
-                  <strong>Your {BAND_NAME[position.band]}</strong>
-                  <div className="caption">{placing(position)}</div>
+                  <strong>{step}</strong>
+                  <div className="caption fig">{dayRank(position)}</div>
                 </div>
                 <div className="rows">
                   <KeyValue
@@ -406,11 +419,9 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
               aside="All time"
               foot={<More href="#performance">Power by season</More>}
             >
-              {power.state === 'error' && <p className="state state-error">{power.message}</p>}
-              {power.state === 'ready' && bests.length === 0 && (
-                <p className="state">
-                  No ride files parsed yet. Run <code>npm run sync:fit</code>.
-                </p>
+              {power.state === 'error' && <LoadError message={power.message} />}
+              {power.state === 'ready' && bests.length === 0 && power.data.heldBack === 0 && (
+                <p className="state">{noPowerFilesText(syncing)}</p>
               )}
               <div className="rows">
                 {bests.map((p) => (
@@ -464,7 +475,7 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
             </Card>
 
             <Card
-              title="What the model can see"
+              title="Where the load comes from"
               info="Garmin works training load out from heart rate. Where a ride has none, the load is estimated from its power, on a scale taken from your own rides that have both. A ride with neither stays out of the count."
               aside="All rides"
             >
@@ -583,7 +594,7 @@ function ZonesCard({ zones }: { zones: Async<ZonesData> }) {
       {zones.state === 'loading' && (
         <div className="skeleton skeleton-plot" style={{ height: 140 }} />
       )}
-      {zones.state === 'error' && <p className="state state-error">{zones.message}</p>}
+      {zones.state === 'error' && <LoadError message={zones.message} />}
       {period != null && hard == null && (
         <p className="state">
           No ride in the last {RECENT_DAYS} days has heart-rate or power zones.
@@ -630,7 +641,7 @@ function SeasonCard({
       {seasons.state === 'loading' && (
         <div className="skeleton skeleton-plot" style={{ height: 180 }} />
       )}
-      {seasons.state === 'error' && <p className="state state-error">{seasons.message}</p>}
+      {seasons.state === 'error' && <LoadError message={seasons.message} />}
       {seasons.state === 'ready' && <SeasonFigures {...seasonPair(seasons.data.rows, year)} since={since} />}
     </Card>
   );
@@ -728,7 +739,7 @@ function EfficiencyCard({
       {report.state === 'loading' && (
         <div className="skeleton skeleton-plot" style={{ height: 180 }} />
       )}
-      {report.state === 'error' && <p className="state state-error">{report.message}</p>}
+      {report.state === 'error' && <LoadError message={report.message} />}
       {efficiency != null && (
         <>
           <div className="centred">
@@ -778,42 +789,6 @@ function efficiencyLabel(months: PerformanceReport['efficiency']['months']): str
 
 /* As many rides as the two cards beside them are tall, so the row ends on one line. */
 const RECENT_ROWS = 10;
-
-function ordinal(n: number): string {
-  const rest = n % 100;
-  if (rest >= 11 && rest <= 13) return `${n}th`;
-  return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
-}
-
-/**
- * Where today stands. At either extreme the rank is the vivid and honest figure —
- * "the 5th freshest day in 1,430" says something a percentile rounds away — and in
- * the broad middle the percentile and the band, both already on the card, say enough.
- */
-function placing(p: FormPosition): ReactNode {
-  const total = <span className="fig">{num(p.measuredDays)}</span>;
-  const where =
-    p.rank <= 10 ? (
-      <>
-        The <span className="fig">{ordinal(p.rank)}</span> freshest day in {total}, and the{' '}
-      </>
-    ) : p.rank > p.measuredDays - 10 ? (
-      <>
-        The <span className="fig">{ordinal(p.measuredDays - p.rank + 1)}</span> hardest day in{' '}
-        {total}, and the{' '}
-      </>
-    ) : (
-      'The '
-    );
-
-  return (
-    <>
-      {where}
-      <span className="fig">{ordinal(p.streak)}</span> day running{' '}
-      {p.form >= 0 ? 'above' : 'below'} zero.
-    </>
-  );
-}
 
 function KeyValue({
   label,

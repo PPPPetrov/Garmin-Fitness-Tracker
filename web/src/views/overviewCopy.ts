@@ -1,4 +1,4 @@
-import type { FormBand, Season, Status } from '../api';
+import type { FormBand, FormPosition, Season, Status } from '../api';
 import { longDate, num, shortDate, signed, stamp } from '../format';
 
 /**
@@ -20,17 +20,59 @@ function mostOf(count: number, rides: number): string | null {
 const STALE_AFTER_DAYS = 2;
 
 /**
- * The fifths of the rider's own form distribution, named from the fresh end down.
+ * The fifths of the rider's own form distribution in words, from the fresh end down.
  * No absolute number appears here: a +12 is a good day for one rider and a flat one for
- * another, and the whole point of the band is that it is this rider's.
+ * another, and "usual" is this rider's.
  */
-export const BAND_NAME: Record<FormBand, string> = {
-  freshest: 'freshest fifth',
-  fresh: 'second-freshest fifth',
-  typical: 'middle fifth',
-  tired: 'second-hardest fifth',
-  buried: 'hardest fifth',
+const FORM_STEP: Record<FormBand, string> = {
+  freshest: 'Much fresher than usual',
+  fresh: 'Fresher than usual',
+  typical: 'About as tired as usual',
+  tired: 'More tired than usual',
+  buried: 'Much more tired than usual',
 };
+
+/** Days past the first six weeks before the app says what is usual. */
+const USUAL_AFTER_DAYS = 28;
+
+/** Today's form as one of the five steps, or null while there is too little to call usual. */
+export function formStep(
+  position: Pick<FormPosition, 'band' | 'measuredDays'> | null,
+): string | null {
+  if (position == null || position.measuredDays < USUAL_AFTER_DAYS) return null;
+  return FORM_STEP[position.band];
+}
+
+/** Why there is no form to place: no ride at all, or not yet six weeks since the first. */
+export function noFormText(hasRides: boolean): string {
+  return hasRides ? 'The first six weeks are still settling.' : 'No rides yet.';
+}
+
+function ordinal(n: number): string {
+  const rest = n % 100;
+  if (rest >= 11 && rest <= 13) return `${n}th`;
+  return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+}
+
+/**
+ * Where today stands. At either extreme the rank is the vivid and honest figure —
+ * "the 5th freshest day in 1,430" says something a percentile rounds away — and in
+ * the broad middle the percentile and the step, both already on the card, say enough.
+ */
+export function dayRank({
+  rank,
+  measuredDays,
+  form,
+  streak,
+}: Pick<FormPosition, 'rank' | 'measuredDays' | 'form' | 'streak'>): string {
+  const running = `${ordinal(streak)} day running ${form >= 0 ? 'above' : 'below'} zero.`;
+  const fromEnd = measuredDays - rank + 1;
+  const place = (n: number, end: string) =>
+    `The ${n === 1 ? '' : `${ordinal(n)} `}${end} day in ${num(measuredDays)}, and the ${running}`;
+  if (rank <= 10) return place(rank, 'freshest');
+  if (fromEnd <= 10) return place(fromEnd, 'most tired');
+  return `The ${running}`;
+}
 
 function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
@@ -87,7 +129,7 @@ export function overviewHeadline({
   fitness,
   change,
   form,
-  band,
+  step,
   syncedOn,
   recent,
   otherSports,
@@ -97,7 +139,8 @@ export function overviewHeadline({
   /** Fitness against the same day last year, when there is one to compare with. */
   change: number | null;
   form: number | null;
-  band: FormBand | null;
+  /** Form in words, when there is a usual to hold it against. */
+  step: string | null;
   syncedOn: string | null;
   /** Rides within the fitness window, and how many of them have no usable load at all. */
   recent: { rides: number; unmeasured: number };
@@ -136,7 +179,7 @@ export function overviewHeadline({
         : `, ${change > 0 ? 'up' : 'down'} ${num(Math.abs(change))} on last year`;
   return {
     title: `Fitness ${num(fitness)}${against}`,
-    detail: `Form ${signed(form ?? 0)}${band ? ` sits in your ${BAND_NAME[band]}` : ''}.`,
+    detail: `${step ? `${step}. ` : ''}Form ${signed(form ?? 0)}.`,
   };
 }
 

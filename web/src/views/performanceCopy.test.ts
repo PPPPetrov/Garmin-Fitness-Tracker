@@ -4,19 +4,21 @@ import {
   efficiencyEmptyText,
   noEstimateReason,
   noFindingText,
+  noPowerFilesText,
   noPowerFinding,
+  noSeasonPowerText,
   performanceParts,
   spanLabel,
   vo2maxReading,
 } from './performanceCopy.js';
 
 describe('noEstimateReason', () => {
-  it('says there was no powered ride only when there was none', () => {
-    assert.equal(noEstimateReason(0), 'No powered ride in the last 90 days');
+  it('says there was no ride with power only when there was none', () => {
+    assert.equal(noEstimateReason(0), 'No ride with power in the last 90 days');
   });
 
-  it('says the efforts were too few to fit when rides exist but the fit does not', () => {
-    assert.equal(noEstimateReason(3), 'Not enough hard efforts in the last 90 days to fit');
+  it('says the efforts were too few when there were rides but no estimate', () => {
+    assert.equal(noEstimateReason(3), 'Too few hard efforts in the last 90 days');
   });
 });
 
@@ -51,14 +53,14 @@ describe('noFindingText', () => {
   it('does not call a ride old when its power file has yet to come down', () => {
     assert.equal(
       noFindingText(false, 0),
-      'Your rides have power, but no ride file has been read yet, so there is nothing to measure.',
+      'Your rides have power, but their power files are not here yet.',
     );
   });
 
   it('says nothing is current when powered rides exist but are old', () => {
     assert.equal(
       noFindingText(true, 0),
-      'No powered ride in the last 90 days, so there is nothing current to measure.',
+      'No ride with power in the last 90 days, so there is nothing current to measure.',
     );
   });
 
@@ -67,6 +69,32 @@ describe('noFindingText', () => {
       noFindingText(true, 6),
       'Critical power needs a few hard efforts, and the last 90 days hold too few of them.',
     );
+  });
+});
+
+describe('noPowerFilesText', () => {
+  it('asks for a sync only while none is running', () => {
+    assert.equal(noPowerFilesText(false), 'No power files yet. Press Sync.');
+    /* On a first run the screens open before the power files are in, and Sync cannot be pressed. */
+    assert.equal(noPowerFilesText(true), 'The power files are still coming in.');
+  });
+});
+
+describe('noSeasonPowerText', () => {
+  it('does not ask for a sync when the files are here and only the season is young', () => {
+    assert.equal(
+      noSeasonPowerText({ filesRead: true, syncing: false, year: 2027 }),
+      'No ride with power by this day in 2027 or 2026.',
+    );
+  });
+
+  it('says what the other cards say while there are no files at all', () => {
+    for (const syncing of [true, false]) {
+      assert.equal(
+        noSeasonPowerText({ filesRead: false, syncing, year: 2027 }),
+        noPowerFilesText(syncing),
+      );
+    }
   });
 });
 

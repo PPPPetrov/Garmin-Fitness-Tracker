@@ -22,7 +22,8 @@ import {
   typeName,
 } from '../format';
 import { seasonHref } from '../route';
-import { Card } from '../ui';
+import { Card, LoadError } from '../ui';
+import { emptyText, trendsSubtitle } from './trendsCopy';
 import { hardShare, mainZones, ZONES } from './zonesCopy';
 
 const RANGES = [
@@ -72,6 +73,9 @@ export function Trends() {
 
   const biggest = [...weekRows].sort((a, b) => b.hours - a.hours).slice(0, 5);
   const typeRows = types.state === 'ready' ? types.data.rows : [];
+  const noTypes = emptyText(types, 'No rides imported yet.');
+  const noSeasons = emptyText(seasons, 'No rides imported yet.');
+  const noWeeks = emptyText(weeks, 'No weeks in this range.');
 
   const seasonRows = seasons.state === 'ready' ? seasons.data.rows : [];
   /* The bar and the percentage beside it are the same number, so a row can never say
@@ -83,11 +87,7 @@ export function Trends() {
       <div className="title-row">
         <div className="title-block">
           <h1>Trends</h1>
-          <p className="subtitle">
-            {rows.length === 0
-              ? 'No days in this range yet.'
-              : `Training load over ${range.phrase}.`}
-          </p>
+          <p className="subtitle">{trendsSubtitle(load, range.phrase)}</p>
         </div>
         <div className="title-actions">
           <div className="seg" role="group" aria-label="Date range">
@@ -125,7 +125,11 @@ export function Trends() {
           <Figure
             label="Peak fitness"
             value={peak ? num(peak.fitness) : DASH}
-            note={peak ? `Reached ${longDate(peak.local_date)}` : 'No days in range'}
+            note={
+              peak
+                ? `Reached ${longDate(peak.local_date)}`
+                : (emptyText(load, 'No days in range') ?? '\u00a0')
+            }
           />
           <Figure
             label="Rides"
@@ -155,7 +159,7 @@ export function Trends() {
             {load.state === 'loading' && (
               <div className="skeleton skeleton-plot" style={{ height: LOAD_PLOT_HEIGHT }} />
             )}
-            {load.state === 'error' && <p className="state state-error">{load.message}</p>}
+            {load.state === 'error' && <LoadError message={load.message} />}
             {load.state === 'ready' && rows.length === 0 && (
               <p className="state">No days in this range.</p>
             )}
@@ -213,8 +217,8 @@ export function Trends() {
               <>
                 What kind of riding this was, rather than how much. A ride can have heart rate,
                 power or both, so neither has to cover all of it.
-                Shares are of the time recorded in a zone, not of the ride. The boundaries sit in
-                the Garmin profile and are not read yet.
+                Shares are of the time recorded in a zone, not of the ride. Where a zone begins is
+                set in your Garmin profile.
               </>
             }
             aside={
@@ -239,7 +243,7 @@ export function Trends() {
                 </button>
               ))}
             </div>
-            {zones.state === 'error' && <p className="state state-error">{zones.message}</p>}
+            {zones.state === 'error' && <LoadError message={zones.message} />}
             {zones.state === 'loading' && (
               <div className="skeleton skeleton-plot" style={{ height: 305 }} />
             )}
@@ -281,7 +285,7 @@ export function Trends() {
         <div className="grid grid-2-1">
           <Card
             title="Form"
-            info="Fitness minus fatigue, lagged a day. Above the dashed line you are fresh; below it you are carrying the week's work."
+            info="Fitness minus fatigue, as both stood yesterday. Above the dashed line you are fresh; below it you are carrying the week's work."
           >
             {load.state === 'loading' && (
               <div className="skeleton skeleton-plot" style={{ height: FORM_PLOT_HEIGHT }} />
@@ -312,8 +316,9 @@ export function Trends() {
               info="All time, as a share of every ride."
               aside="All time"
             >
-              {typeRows.length === 0 ? (
-                <p className="state">No rides imported yet.</p>
+              {types.state === 'error' && <LoadError message={types.message} />}
+              {noTypes ? (
+                <p className="state">{noTypes}</p>
               ) : (
                 <div className="bars">
                   {typeRows.map((t) => (
@@ -332,8 +337,9 @@ export function Trends() {
               title="Rides without a measured load"
               info="Rides with no training load from Garmin, or no heart-rate strap for more than ten minutes, as a share of each type's own. Those with a power meter are estimated from it; the rest are missing from the curve."
             >
-              {typeRows.length === 0 ? (
-                <p className="state">No rides imported yet.</p>
+              {types.state === 'error' && <LoadError message={types.message} />}
+              {noTypes ? (
+                <p className="state">{noTypes}</p>
               ) : (
                 <div className="bars">
                   {typeRows.map((t) => {
@@ -363,15 +369,14 @@ export function Trends() {
             flush
           >
             {seasons.state === 'error' && (
-              <p className="state state-error" style={{ margin: 16 }}>
-                {seasons.message}
+              <LoadError inset message={seasons.message} />
+            )}
+            {noSeasons && (
+              <p className="state" style={{ margin: 16 }}>
+                {noSeasons}
               </p>
             )}
-            {seasons.state === 'ready' && seasonRows.length === 0 ? (
-              <p className="state" style={{ margin: 16 }}>
-                No rides imported yet.
-              </p>
-            ) : (
+            {seasonRows.length > 0 && (
               <table>
                 <thead>
                   <tr>
@@ -410,15 +415,14 @@ export function Trends() {
             flush
           >
             {weeks.state === 'error' && (
-              <p className="state state-error" style={{ margin: 16 }}>
-                {weeks.message}
+              <LoadError inset message={weeks.message} />
+            )}
+            {noWeeks && (
+              <p className="state" style={{ margin: 16 }}>
+                {noWeeks}
               </p>
             )}
-            {biggest.length === 0 ? (
-              <p className="state" style={{ margin: 16 }}>
-                No weeks in this range.
-              </p>
-            ) : (
+            {biggest.length > 0 && (
               <table>
                 <thead>
                   <tr>
