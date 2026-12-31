@@ -8,7 +8,7 @@ import { openDatabase, promoteFields } from './index.js';
 
 const POWER = [195, 508, 1073, 72, 10, 0, 0];
 
-function addRide(database: Database.Database, id: number, fields: Record<string, number>): void {
+function addRide(database: Database.Database, id: number, fields: Record<string, unknown>): void {
   database
     .prepare(
       `INSERT INTO activity (activity_id, activity_type, start_time_local, local_date, imported_at)
@@ -31,6 +31,13 @@ function powerZones(database: Database.Database, id: number): unknown[] {
     .get(id) as Record<string, unknown>;
   return Object.values(row);
 }
+
+/** The ids of what counts as a ride, in order. */
+function rides(database: Database.Database): unknown[] {
+  return database.prepare('SELECT activity_id FROM ride ORDER BY activity_id').pluck().all();
+}
+
+const garminType = (typeId: number, parentTypeId: number) => ({ activityType: { typeId, parentTypeId } });
 
 function vo2max(database: Database.Database): unknown[] {
   return database.prepare('SELECT vo2max FROM activity ORDER BY activity_id').pluck().all();
@@ -69,6 +76,19 @@ describe('promoteFields', () => {
     promoteFields(database);
 
     assert.deepEqual(vo2max(database), [40, null]);
+  });
+
+  it('counts as a ride what Garmin files under cycling, and what it gives no type', () => {
+    const database = openDatabase(':memory:');
+    addRide(database, 1, garminType(10, 2)); // road
+    addRide(database, 2, garminType(2, 17)); // cycling itself
+    addRide(database, 3, garminType(1, 17)); // running
+    addRide(database, 4, garminType(6, 1)); // trail running
+    addRide(database, 5, {});
+
+    promoteFields(database);
+
+    assert.deepEqual(rides(database), [1, 2, 5]);
   });
 
   it('passes over a payload that is not JSON, which would stop the database from opening', () => {
@@ -115,6 +135,25 @@ describe('openDatabase', () => {
       database.close();
     } finally {
       rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it('tells rides from other sports already stored when it adds the column', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'garmin-db-'));
+    try {
+      const path = join(folder, 'old.db');
+      const old = openDatabase(path);
+      addRide(old, 1, garminType(10, 2));
+      addRide(old, 2, garminType(1, 17));
+      old.exec('DROP VIEW ride');
+      old.exec('ALTER TABLE activity DROP COLUMN is_ride');
+      old.close();
+
+      const database = openDatabase(path);
+      assert.deepEqual(rides(database), [1]);
+      database.close();
+    } finally {
+      rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
     }
   });
 

@@ -42,7 +42,8 @@ import { BikeIcon, HeartIcon, PowerIcon, TrendIcon } from '../icons';
 import { seasonHref } from '../route';
 import { Card, Delta, More, RideLink } from '../ui';
 import { EfficiencyCaption } from './EfficiencyCaption';
-import { BAND_NAME, noRidesNote, overviewHeadline, seasonPair } from './overviewCopy';
+import { BAND_NAME, noRidesNote, overviewHeadline, seasonNote, seasonPair } from './overviewCopy';
+import { performanceParts } from './performanceCopy';
 import { rideLoad } from './rideLoad';
 import { hardShare, mainZones, ZONES } from './zonesCopy';
 
@@ -104,7 +105,8 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
     overview.state !== 'ready' ||
     load.state !== 'ready' ||
     status.state === 'loading' ||
-    reading.state === 'loading'
+    reading.state === 'loading' ||
+    performance.state === 'loading'
   ) {
     return (
       <>
@@ -135,6 +137,16 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
   const change = fitness != null && comparable ? fitness - Math.round(yearAgo.fitness) : null;
 
   const syncedOn = status.state === 'ready' ? status.data.syncedOn : null;
+  const otherSports = status.state === 'ready' ? status.data.otherSports : 0;
+
+  /* On an error the cards stay, to say what went wrong. */
+  const shows =
+    performance.state === 'ready'
+      ? performanceParts({
+          poweredRides: performance.data.poweredRides,
+          efficiencyRides: performance.data.efficiency.rides,
+        })
+      : { power: true, efficiency: true };
   const inWindow = rows.slice(-FITNESS_WINDOW_DAYS);
   const { title, detail } = overviewHeadline({
     fitness,
@@ -146,6 +158,7 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
       rides: inWindow.reduce((sum, r) => sum + r.ride_count, 0),
       unmeasured: inWindow.reduce((sum, r) => sum + r.unmeasured_rides, 0),
     },
+    otherSports,
     today: todayIso,
   });
 
@@ -265,8 +278,13 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
           </Card>
 
           <ZonesCard zones={zones} />
-          <SeasonCard seasons={seasons} todayIso={todayIso} />
-          <EfficiencyCard report={performance} power={power} />
+          <SeasonCard
+            seasons={seasons}
+            todayIso={todayIso}
+            since={status.state === 'ready' ? status.data.coverage.start : null}
+            wide={!shows.efficiency}
+          />
+          {shows.efficiency && <EfficiencyCard report={performance} power={power} />}
 
           <Card
             className="tall"
@@ -324,7 +342,7 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
           </Card>
         </div>
 
-        <div className="grid grid-2-1">
+        <div className={shows.power ? 'grid grid-2-1' : 'grid'}>
           <Card
             title="Fitness and fatigue"
             info="In Garmin training-load points. Fitness is the 42-day weighted average of daily load and fatigue the 7-day one, so fatigue moves first."
@@ -381,36 +399,38 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
             </p>
           </Card>
 
-          <Card
-            title="Best power held"
-            info="The highest average power held for each duration, from the original ride files. Only rides with a power meter count, so none of the mountain biking is in it."
-            aside="All time"
-            foot={<More href="#performance">Power by season</More>}
-          >
-            {power.state === 'error' && <p className="state state-error">{power.message}</p>}
-            {power.state === 'ready' && bests.length === 0 && (
-              <p className="state">
-                No ride files parsed yet. Run <code>npm run sync:fit</code>.
-              </p>
-            )}
-            <div className="rows">
-              {bests.map((p) => (
-                <div className="row" key={p.duration_s}>
-                  <div className="row-main">
-                    <div className="row-name">{durationLabel(p.duration_s)}</div>
-                    <div className="row-sub">{longDate(p.local_date)}</div>
+          {shows.power && (
+            <Card
+              title="Best power held"
+              info="The highest average power held for each duration, from the original ride files. Only rides with a power meter count."
+              aside="All time"
+              foot={<More href="#performance">Power by season</More>}
+            >
+              {power.state === 'error' && <p className="state state-error">{power.message}</p>}
+              {power.state === 'ready' && bests.length === 0 && (
+                <p className="state">
+                  No ride files parsed yet. Run <code>npm run sync:fit</code>.
+                </p>
+              )}
+              <div className="rows">
+                {bests.map((p) => (
+                  <div className="row" key={p.duration_s}>
+                    <div className="row-main">
+                      <div className="row-name">{durationLabel(p.duration_s)}</div>
+                      <div className="row-sub">{longDate(p.local_date)}</div>
+                    </div>
+                    <div className="row-figure">
+                      {watts(p.watts)}
+                      <span className="unit"> W</span>
+                    </div>
                   </div>
-                  <div className="row-figure">
-                    {watts(p.watts)}
-                    <span className="unit"> W</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-            {power.state === 'ready' && power.data.heldBack > 0 && (
-              <p className="note">{heldBackNote(power.data.heldBack)}</p>
-            )}
-          </Card>
+                ))}
+              </div>
+              {power.state === 'ready' && power.data.heldBack > 0 && (
+                <p className="note">{heldBackNote(power.data.heldBack)}</p>
+              )}
+            </Card>
+          )}
         </div>
 
         <div className="grid grid-1-2">
@@ -469,6 +489,9 @@ export function Overview({ headlineSlot }: { headlineSlot: HTMLElement | null })
                     <KeyValue label="Estimated from power" value={num(coverage.estimatedLoad)} />
                     <KeyValue label="Not measured at all" value={num(coverage.unmeasuredLoad)} />
                     <KeyValue label="With a power-based TSS" value={num(coverage.withTss)} />
+                    {otherSports > 0 && (
+                      <KeyValue label="Other sports, not counted" value={num(otherSports)} />
+                    )}
                   </div>
                 </>
               )}
@@ -554,7 +577,7 @@ function ZonesCard({ zones }: { zones: Async<ZonesData> }) {
       className="third"
       title={ZONES[kind].title}
       icon={kind === 'power' ? <PowerIcon /> : <HeartIcon />}
-      info="Shares of the time recorded in a zone, not of the ride. Mountain biking has only heart rate and the trainer only power, so the card shows whichever saw more of these 90 days. Trends has both."
+      info="Shares of the time recorded in a zone, not of the ride. A ride can have heart rate, power or both, and the card shows whichever saw more of these 90 days. Trends has both."
       aside={`${RECENT_DAYS} days`}
     >
       {zones.state === 'loading' && (
@@ -585,15 +608,21 @@ function ZonesCard({ zones }: { zones: Async<ZonesData> }) {
 function SeasonCard({
   seasons,
   todayIso,
+  since,
+  wide,
 }: {
   seasons: Async<{ rows: Season[] }>;
   todayIso: string;
+  /** The day of the first ride of all. */
+  since: string | null;
+  /** Takes the whole row when no efficiency card stands beside it. */
+  wide: boolean;
 }) {
   const year = Number(todayIso.slice(0, 4));
 
   return (
     <Card
-      className="half"
+      className={wide ? 'whole' : 'half'}
       title={`Season ${year}`}
       info="Each year counted only as far into it as today, so this one is not measured against twelve months of the last."
       aside={<More href={seasonHref('latest')}>Season review</More>}
@@ -602,13 +631,20 @@ function SeasonCard({
         <div className="skeleton skeleton-plot" style={{ height: 180 }} />
       )}
       {seasons.state === 'error' && <p className="state state-error">{seasons.message}</p>}
-      {seasons.state === 'ready' && <SeasonFigures {...seasonPair(seasons.data.rows, year)} />}
+      {seasons.state === 'ready' && <SeasonFigures {...seasonPair(seasons.data.rows, year)} since={since} />}
     </Card>
   );
 }
 
-function SeasonFigures({ now, before }: { now: Season; before: Season | null }) {
-  const gap = before ? Math.round(now.km) - Math.round(before.km) : 0;
+function SeasonFigures({
+  now,
+  before,
+  since,
+}: {
+  now: Season;
+  before: Season | null;
+  since: string | null;
+}) {
   const longest = Math.max(1, now.km, before?.km ?? 0);
 
   return (
@@ -617,11 +653,7 @@ function SeasonFigures({ now, before }: { now: Season; before: Season | null }) 
         <div className="figure">{num(now.km)}</div>
         <div className="centred-name">km ridden</div>
         <div className="caption fig">
-          {before == null
-            ? 'Your first season on record'
-            : gap === 0
-              ? `Level with ${before.year} by this day`
-              : `${num(Math.abs(gap))} ${gap > 0 ? 'more' : 'fewer'} than ${before.year} by this day`}
+          {seasonNote({ now, before }, since)}
         </div>
       </div>
       <div className="season-bars fig">

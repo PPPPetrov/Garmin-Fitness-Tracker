@@ -4,11 +4,14 @@
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
 
--- Normalized ride records. One row per Garmin activity.
+-- Normalized records. One row per Garmin activity, whatever the sport.
 CREATE TABLE IF NOT EXISTS activity (
   activity_id            INTEGER PRIMARY KEY,
   activity_name          TEXT,
   activity_type          TEXT    NOT NULL,
+  -- 0 when Garmin files it under another sport. Such a row is kept, and read by nothing that
+  -- counts: see the view `ride` below.
+  is_ride                INTEGER NOT NULL DEFAULT 1,
   -- start_time_local is Garmin's own local wall clock; local_date is what we group days by.
   start_time_local       TEXT    NOT NULL,
   start_time_gmt         TEXT,
@@ -79,6 +82,10 @@ CREATE TABLE IF NOT EXISTS activity (
 
 CREATE INDEX IF NOT EXISTS idx_activity_local_date ON activity(local_date);
 CREATE INDEX IF NOT EXISTS idx_activity_type       ON activity(activity_type);
+
+-- The cycling alone. Every figure, list and export reads this and not `activity`, so a run
+-- or a swim cannot enter one by a condition somebody forgot.
+CREATE VIEW IF NOT EXISTS ride AS SELECT * FROM activity WHERE is_ride = 1;
 
 -- Original API responses, kept verbatim so reprocessing never needs another round trip.
 CREATE TABLE IF NOT EXISTS activity_raw (

@@ -769,6 +769,10 @@ h1 {
   grid-column: span 3;
 }
 
+.bento > .whole {
+  grid-column: span 6;
+}
+
 .bento > .tall {
   grid-area: 1 / 7 / span 2 / auto;
 }
@@ -2065,6 +2069,7 @@ code {
 
   .bento > .third,
   .bento > .half,
+  .bento > .whole,
   .bento > .tall {
     grid-column: auto;
   }

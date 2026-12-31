@@ -587,7 +587,7 @@ function Frames({ error }: { error?: string }) {
           <p className="subtitle">
             {error
               ? 'The numbers below could not be read from the local database.'
-              : 'Nothing synced yet, so there is nothing to project from.'}
+              : 'No rides yet, so there is nothing to project from.'}
           </p>
         </div>
       </div>
@@ -607,7 +607,7 @@ function Frames({ error }: { error?: string }) {
                 it with <code>npm run dev</code>.
               </p>
             ) : (
-              <p className="state">Nothing synced yet, so there is nothing to project from.</p>
+              <p className="state">No rides yet, so there is nothing to project from.</p>
             )}
           </Card>
           <Card title="Scenario" info={INFO.scenario}>
@@ -619,7 +619,7 @@ function Frames({ error }: { error?: string }) {
             <p className="state">Nothing to project yet.</p>
           </Card>
           <Card title="What this rests on">
-            <p className="state">No rides synced yet.</p>
+            <p className="state">No rides yet.</p>
           </Card>
         </div>
       </div>

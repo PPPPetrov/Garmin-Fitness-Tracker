@@ -28,7 +28,7 @@ export function exportRoutes(
   app.get('/rides.csv', (c) => {
     const { clause, params } = activityFilter(c.req.query());
     const rides = getDb()
-      .prepare(`SELECT * FROM activity ${clause} ORDER BY start_time_local DESC`)
+      .prepare(`SELECT * FROM ride ${clause} ORDER BY start_time_local DESC`)
       .all(...params) as ExportedRide[];
     return c.body(
       ridesCsv(rides, style),

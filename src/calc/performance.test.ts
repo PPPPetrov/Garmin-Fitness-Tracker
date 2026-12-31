@@ -342,6 +342,23 @@ describe('vo2maxMonths', () => {
 });
 
 describe('performanceReport', () => {
+  it('counts the rides with a power meter, whether or not their files are here yet', () => {
+    const database = openDatabase(':memory:');
+    [220, null, 180].forEach((watts, i) => {
+      database
+        .prepare(
+          `INSERT INTO activity (activity_id, activity_type, start_time_local, local_date, avg_power, imported_at)
+           VALUES (?, 'mountain_biking', '2026-10-01 09:00:00', '2026-10-01', ?, '2026-10-01')`,
+        )
+        .run(i + 1, watts);
+    });
+
+    const report = performanceReport(database, '2026-10-25');
+
+    assert.equal(report.poweredRides, 2);
+    assert.deepEqual(report.criticalPower.months, []);
+  });
+
   it('reads VO2 max of the rides that carry one, the month in progress included', () => {
     const database = openDatabase(':memory:');
     [40, 41, null, 0, 42].forEach((vo2max, i) => {

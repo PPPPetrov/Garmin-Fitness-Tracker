@@ -140,6 +140,8 @@ export interface Status {
     estimatedLoad: number;
     unmeasuredLoad: number;
   };
+  /** Activities of other sports: stored, and in none of the figures. */
+  otherSports: number;
   lastSync: { finished_at: string | null; status: string } | null;
   /** The local day of the last sync that finished. Days after it are unknown, not rested. */
   syncedOn: string | null;
@@ -306,6 +308,8 @@ export interface Vo2maxMonth {
 }
 
 export interface PerformanceReport {
+  /** Rides with a power meter, their files read or not. Zero is a rider without one. */
+  poweredRides: number;
   efficiency: {
     months: EfficiencyMonth[];
     thisMonth: EfficiencyMonth;
@@ -412,7 +416,8 @@ export interface PlanningReport {
     form: number;
     fitness: number;
     fitnessChange: number;
-    percentile: number;
+    /** Null while no day of the history is past the first six weeks. */
+    percentile: number | null;
     band: FormBand;
     rank: number;
     measuredDays: number;

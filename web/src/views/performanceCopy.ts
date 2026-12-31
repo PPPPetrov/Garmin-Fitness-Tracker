@@ -69,11 +69,46 @@ export function vo2maxReading(months: readonly Vo2maxMonth[]): Vo2maxReading | n
 }
 
 /**
- * The finding when no rule has anything to say. "No powered rides yet" is only true of a
- * history with none at all; a rider whose powered rides are all old has nothing current.
+ * The finding when no rule has anything to say, for a rider with a power meter. The files with
+ * the power in them come down last, so on a first sync the rides are here for a while without.
  */
-export function noFindingText(anyPoweredRide: boolean): string {
-  return anyPoweredRide
-    ? 'No powered ride in the last 90 days, so there is nothing current to measure.'
-    : 'No powered rides yet, so there is nothing to measure here.';
+export function noFindingText(filesRead: boolean, ridesInWindow: number): string {
+  if (!filesRead) {
+    return 'Your rides have power, but no ride file has been read yet, so there is nothing to measure.';
+  }
+  return ridesInWindow > 0
+    ? 'Critical power needs a few hard efforts, and the last 90 days hold too few of them.'
+    : 'No powered ride in the last 90 days, so there is nothing current to measure.';
+}
+
+/**
+ * Which parts of Performance this rider's own rides can fill. A card that needs a sensor they do
+ * not have is left out rather than drawn empty, and `note` says in one line what it would take.
+ */
+export function performanceParts({
+  poweredRides,
+  efficiencyRides,
+}: {
+  poweredRides: number;
+  efficiencyRides: number;
+}): { power: boolean; efficiency: boolean; note: string | null } {
+  const power = poweredRides > 0;
+  const efficiency = efficiencyRides > 0;
+  return {
+    power,
+    efficiency,
+    note: !power
+      ? 'Critical power, best power and efficiency need a power meter.'
+      : !efficiency
+        ? 'Efficiency needs road rides with both power and heart rate.'
+        : null,
+  };
+}
+
+/** The finding for a rider without a power meter: the one thing here that needs none. */
+export function noPowerFinding(perWeek: number | null): string {
+  if (perWeek == null) return 'A few more weeks of riding will show how fast your fitness moves.';
+  const rate = num(Math.abs(perWeek), 1);
+  if (rate === num(0, 1)) return 'Fitness is level.';
+  return `Fitness is ${perWeek > 0 ? 'up' : 'down'} ${rate} a week.`;
 }

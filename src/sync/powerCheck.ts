@@ -58,7 +58,7 @@ export function verifyPowerCurves(): PowerCheckResult {
     .prepare(
       `SELECT f.activity_id, a.local_date, r.list_json
          FROM fit_file f
-         JOIN activity a ON a.activity_id = f.activity_id
+         JOIN ride a ON a.activity_id = f.activity_id
          LEFT JOIN activity_raw r ON r.activity_id = f.activity_id
         WHERE f.status IN ('parsed','pending')
           AND EXISTS (SELECT 1 FROM power_curve p WHERE p.activity_id = f.activity_id)

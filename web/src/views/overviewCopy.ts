@@ -72,6 +72,7 @@ export function overviewHeadline({
   band,
   syncedOn,
   recent,
+  otherSports,
   today,
 }: {
   fitness: number | null;
@@ -82,8 +83,15 @@ export function overviewHeadline({
   syncedOn: string | null;
   /** Rides within the fitness window, and how many of them have no usable load at all. */
   recent: { rides: number; unmeasured: number };
+  /** Activities of other sports that a sync has brought in. */
+  otherSports: number;
   today: string;
 }): { title: string; detail: string } {
+  if (fitness == null && otherSports > 0) {
+    const sent =
+      otherSports === 1 ? '1 activity of another sport' : `${num(otherSports)} activities of other sports`;
+    return { title: 'No cycling yet', detail: `Garmin sent ${sent}. This app counts only cycling.` };
+  }
   if (fitness == null) {
     return { title: 'No rides yet', detail: 'Run a sync to bring in your Garmin history.' };
   }
@@ -98,7 +106,7 @@ export function overviewHeadline({
   if (unmeasured) {
     return {
       title: `${unmeasured} not measured`,
-      detail: `They have neither heart rate nor power, so fitness ${num(fitness)} and form ${signed(form ?? 0)} leave out most of their work.`,
+      detail: `Their training load could not be worked out, so fitness ${num(fitness)} and form ${signed(form ?? 0)} leave out most of their work.`,
     };
   }
 
@@ -124,6 +132,25 @@ export function seasonPair(
     now: rows.find((s) => s.year === year) ?? empty,
     before: rows.find((s) => s.year === year - 1) ?? null,
   };
+}
+
+/**
+ * How the year stands against the last one, both only as far as today. Early in January last year
+ * may have no ride by this day, which does not make this year the first on record.
+ */
+export function seasonNote(
+  { now, before }: { now: Season; before: Season | null },
+  since: string | null,
+): string {
+  if (since == null) return 'No rides yet';
+  if (before == null) {
+    return Number(since.slice(0, 4)) < now.year
+      ? `No ride by this day in ${now.year - 1}`
+      : 'Your first season on record';
+  }
+  const gap = Math.round(now.km) - Math.round(before.km);
+  if (gap === 0) return `Level with ${before.year} by this day`;
+  return `${num(Math.abs(gap))} ${gap > 0 ? 'more' : 'fewer'} than ${before.year} by this day`;
 }
 
 /** Why this week shows no riding: none was done, or none has been brought in. */

@@ -2,6 +2,7 @@
 
 A private cycling dashboard for your own Garmin data. It imports your whole ride history into a
 file on your computer and shows how your fitness, fatigue and power have changed over the years.
+Only cycling counts: runs, swims and the rest are left out of every figure.
 
 Everything stays on your machine: no account, no hosting, no telemetry. The only service it talks
 to is Garmin, with your own key.
@@ -30,11 +31,10 @@ npm install
 cp .env.example .env
 ```
 
-**3. Open `.env` and set these two lines**
+**3. Open `.env` and put your key in it**
 
 ```
 GARMIN_PERSONAL_API_KEY=your-key
-DISPLAY_TIMEZONE=Europe/London
 ```
 
 **4. Start it**
@@ -55,6 +55,7 @@ time. The other settings are explained in [`.env.example`](.env.example).
 | You see | What to do |
 | --- | --- |
 | "Last sync failed" | The reason is in the terminal. A 401 means the key is wrong or has expired: put a new one in `.env`, restart `npm run dev` and press **Sync**. |
+| A ride you corrected in Garmin is still wrong here | **Sync** looks back 30 days. `npm run sync` reads your whole history again. |
 | "Port 5273 is already in use" | Set `WEB_PORT` in `.env` to a free port. `API_PORT` does the same for 8787. |
 | `npm install` fails on `better-sqlite3` | Check `node --version` and use Node 22, 24 or 26. |
 

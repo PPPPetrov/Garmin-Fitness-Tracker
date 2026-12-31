@@ -99,7 +99,7 @@ function zones(ride: Record<string, unknown>, kind: ZoneKind): RideDetail['zones
 
 /** Everything the screen for one ride shows, or null when there is no such ride. */
 export function rideDetail(id: number, database: Database.Database = db()): RideDetail | null {
-  const activity = database.prepare('SELECT * FROM activity WHERE activity_id = ?').get(id) as
+  const activity = database.prepare('SELECT * FROM ride WHERE activity_id = ?').get(id) as
     | Record<string, unknown>
     | undefined;
   if (!activity) return null;
@@ -109,11 +109,11 @@ export function rideDetail(id: number, database: Database.Database = db()): Ride
   const startedAt = activity.start_time_local as string;
 
   const own = database
-    .prepare(`SELECT ${MEASURES_SQL} FROM activity WHERE activity_id = ?`)
+    .prepare(`SELECT ${MEASURES_SQL} FROM ride WHERE activity_id = ?`)
     .get(id) as Measured;
   const earlier = database
     .prepare(
-      `SELECT ${MEASURES_SQL} FROM activity
+      `SELECT ${MEASURES_SQL} FROM ride
         WHERE activity_type = ? AND local_date >= ? AND start_time_local < ?`,
     )
     .all(activity.activity_type, since, startedAt) as Measured[];
@@ -124,7 +124,7 @@ export function rideDetail(id: number, database: Database.Database = db()): Ride
       `SELECT p.duration_s, p.watts,
               (SELECT CASE WHEN COUNT(*) >= ? THEN MAX(before.watts) END
                  FROM power_curve before
-                 JOIN activity a ON a.activity_id = before.activity_id
+                 JOIN ride a ON a.activity_id = before.activity_id
                  JOIN fit_file f ON f.activity_id = before.activity_id AND f.status = 'parsed'
                 WHERE before.duration_s = p.duration_s
                   AND a.local_date >= ? AND a.start_time_local < ?) AS year_best

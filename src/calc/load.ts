@@ -7,7 +7,7 @@ import { estimateRideLoads, LOAD_SQL, UNMEASURED_LOAD_SQL } from './rideLoad.js'
  * Bump this whenever the maths below changes, so stored rows can be told apart
  * from rows computed by an earlier version.
  */
-export const FORMULA_VERSION = 'ewma-atl7-ctl42-v2';
+export const FORMULA_VERSION = 'ewma-atl7-ctl42-v3';
 
 export const FITNESS_TIME_CONSTANT_DAYS = 42;
 export const FATIGUE_TIME_CONSTANT_DAYS = 7;
@@ -150,7 +150,7 @@ export function dailyInputs(
   database: Database.Database = db(),
 ): { from: string; perDay: Map<string, DayInput> } | null {
   const bounds = database
-    .prepare(`SELECT MIN(local_date) AS lo FROM activity`)
+    .prepare(`SELECT MIN(local_date) AS lo FROM ride`)
     .get() as { lo: string | null };
   if (!bounds.lo) return null;
 
@@ -162,7 +162,7 @@ export function dailyInputs(
               COUNT(*) AS ride_count,
               SUM(${UNMEASURED_LOAD_SQL}) AS unmeasured,
               SUM(estimated_load IS NOT NULL) AS estimated
-         FROM activity
+         FROM ride
         GROUP BY local_date`,
     )
     .all() as {
@@ -184,14 +184,17 @@ export function dailyInputs(
   return { from: bounds.lo, perDay };
 }
 
-/** Recompute the stored series from the activity table, its estimated loads first. */
+/** Recompute the stored series from the rides, their estimated loads first. */
 export function recomputeDailyLoad(
   database: Database.Database = db(),
   to: string = today(),
 ): { days: number; from: string; to: string } | null {
   estimateRideLoads(database);
   const inputs = dailyInputs(database);
-  if (!inputs) return null;
+  if (!inputs) {
+    database.exec('DELETE FROM daily_load');
+    return null;
+  }
 
   const { from, perDay } = inputs;
 
@@ -212,6 +215,8 @@ export function recomputeDailyLoad(
   const series = computeLoadSeries(perDay, from, to);
 
   database.transaction(() => {
+    /* A first day that has moved later leaves rows behind that nothing would write over. */
+    database.prepare('DELETE FROM daily_load WHERE local_date < ?').run(from);
     for (const row of series) {
       insert.run(
         row.date,
@@ -251,6 +256,11 @@ export function ensureCurrentLoad(
   return recomputeDailyLoad(database, day) !== null;
 }
 
+/** Activities of other sports: stored, and in none of the figures. */
+export function otherSports(database: Database.Database = db()): number {
+  return database.prepare('SELECT COUNT(*) FROM activity WHERE is_ride = 0').pluck().get() as number;
+}
+
 /** How much of the history each metric actually covers. */
 export function loadCoverage(): {
   total: number;
@@ -266,7 +276,7 @@ export function loadCoverage(): {
               SUM(CASE WHEN training_stress_score IS NOT NULL THEN 1 ELSE 0 END) AS withTss,
               COUNT(estimated_load) AS estimatedLoad,
               SUM(${UNMEASURED_LOAD_SQL}) AS unmeasuredLoad
-         FROM activity`,
+         FROM ride`,
     )
     .get() as {
     total: number;
@@ -302,13 +312,13 @@ export function bestPowerCurve(
     .prepare(
       `SELECT p.duration_s, p.watts, p.activity_id, a.local_date
          FROM power_curve p
-         JOIN activity a ON a.activity_id = p.activity_id
+         JOIN ride a ON a.activity_id = p.activity_id
          JOIN fit_file f ON f.activity_id = p.activity_id AND f.status = 'parsed'
         WHERE (? IS NULL OR a.local_date >= ?)
           AND (? IS NULL OR a.local_date <= ?)
           AND p.watts = (
             SELECT MAX(p2.watts) FROM power_curve p2
-            JOIN activity a2 ON a2.activity_id = p2.activity_id
+            JOIN ride a2 ON a2.activity_id = p2.activity_id
             JOIN fit_file f2 ON f2.activity_id = p2.activity_id AND f2.status = 'parsed'
             WHERE p2.duration_s = p.duration_s
               AND (? IS NULL OR a2.local_date >= ?)
@@ -337,7 +347,7 @@ export function powerCurveHeldBack(
     .prepare(
       `SELECT COUNT(*) AS n
          FROM fit_file f
-         JOIN activity a ON a.activity_id = f.activity_id
+         JOIN ride a ON a.activity_id = f.activity_id
         WHERE f.status <> 'parsed'
           AND EXISTS (SELECT 1 FROM power_curve p WHERE p.activity_id = f.activity_id)
           AND (? IS NULL OR a.local_date >= ?)

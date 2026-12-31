@@ -1,4 +1,6 @@
+import type Database from 'better-sqlite3';
 import { ACTIVITY_PAGE_SIZE, RESYNC_WINDOW_DAYS } from '../config.js';
+import { addDays, today } from '../calc/load.js';
 import { zonesInRange } from '../calc/zones.js';
 import { db, promoteFields } from '../db/index.js';
 import {
@@ -9,7 +11,7 @@ import {
 } from '../garmin/client.js';
 
 export interface SyncOptions {
-  /** Stop paging once a page contains only activities we already hold. */
+  /** Stop at a page we already hold, unless the last sync was cut off. See listActivities. */
   incremental?: boolean;
   onProgress?: (message: string) => void;
 }
@@ -30,8 +32,11 @@ function localDateOf(startTimeLocal: string): string {
   return startTimeLocal.slice(0, 10);
 }
 
-function upsertFromList(item: ActivityListItem): 'added' | 'updated' {
-  const database = db();
+/** Store one activity of any sport as the list gives it, or bring the stored one up to date. */
+export function upsertFromList(
+  item: ActivityListItem,
+  database: Database.Database = db(),
+): 'added' | 'updated' {
   const existing = database
     .prepare('SELECT activity_id FROM activity WHERE activity_id = ?')
     .get(item.activityId);
@@ -51,6 +56,8 @@ function upsertFromList(item: ActivityListItem): 'added' | 'updated' {
        )
        ON CONFLICT(activity_id) DO UPDATE SET
          activity_name = excluded.activity_name,
+         activity_type = CASE excluded.activity_type
+           WHEN 'unknown' THEN activity.activity_type ELSE excluded.activity_type END,
          distance_m = excluded.distance_m,
          duration_s = excluded.duration_s,
          moving_duration_s = excluded.moving_duration_s,
@@ -91,6 +98,14 @@ function upsertFromList(item: ActivityListItem): 'added' | 'updated' {
   promoteFields(database, item.activityId);
 
   return existing ? 'updated' : 'added';
+}
+
+/** Rides still without their detail, newest first. One request each, so no other sport is asked for. */
+export function pendingDetails(database: Database.Database): number[] {
+  return database
+    .prepare('SELECT activity_id FROM ride WHERE detail_fetched = 0 ORDER BY local_date DESC')
+    .pluck()
+    .all() as number[];
 }
 
 function applyDetail(activityId: number, detail: ActivityDetail): void {
@@ -170,10 +185,61 @@ function applyDetail(activityId: number, detail: ActivityDetail): void {
     .run(activityId, JSON.stringify(detail), nowIso());
 }
 
+/**
+ * Whether the sync before this one ended well. One that was cut off may have listed only the
+ * newest pages, and stopping at the first page already known would then leave out the rest for good.
+ */
+export function lastSyncFinished(database: Database.Database): boolean {
+  const last = database.prepare('SELECT status FROM sync_run ORDER BY id DESC LIMIT 1').pluck().get();
+  return last === 'ok';
+}
+
+/**
+ * Bring in Garmin's list of activities, newest first.
+ *
+ * Unless `everything` is asked for, it stops at a page with nothing new, but not before it has
+ * gone back over the last RESYNC_WINDOW_DAYS, so that an activity edited in Garmin is picked up.
+ */
+export async function listActivities(
+  {
+    everything,
+    day = today(),
+    log = () => {},
+  }: { everything: boolean; day?: string; log?: (message: string) => void },
+  database: Database.Database = db(),
+  search: typeof searchActivities = searchActivities,
+): Promise<{ seen: number; added: number; updated: number }> {
+  const result = { seen: 0, added: 0, updated: 0 };
+  const lookBackTo = addDays(day, -RESYNC_WINDOW_DAYS);
+
+  for (;;) {
+    const page = await search({ start: result.seen, limit: ACTIVITY_PAGE_SIZE });
+    if (!page || page.length === 0) break;
+
+    let newInPage = 0;
+    for (const item of page) {
+      result.seen++;
+      if (upsertFromList(item, database) === 'added') {
+        result.added++;
+        newInPage++;
+      } else {
+        result.updated++;
+      }
+    }
+    log(`  listed ${result.seen} activities (${result.added} new)`);
+
+    if (page.length < ACTIVITY_PAGE_SIZE) break;
+    const reached = localDateOf(page.at(-1)!.startTimeLocal);
+    if (!everything && newInPage === 0 && reached < lookBackTo) break;
+  }
+  return result;
+}
+
 export async function syncActivities(options: SyncOptions = {}): Promise<SyncResult> {
   const database = db();
   const log = options.onProgress ?? (() => {});
   const mode = options.incremental ? 'incremental' : 'full';
+  const everything = !options.incremental || !lastSyncFinished(database);
 
   const run = database
     .prepare(`INSERT INTO sync_run (started_at, mode, status) VALUES (?, ?, 'running')`)
@@ -190,42 +256,16 @@ export async function syncActivities(options: SyncOptions = {}): Promise<SyncRes
   };
 
   try {
-    let start = 0;
-    for (;;) {
-      const page = await searchActivities({ start, limit: ACTIVITY_PAGE_SIZE });
-      if (!page || page.length === 0) break;
-
-      let newInPage = 0;
-      for (const item of page) {
-        result.seen++;
-        if (upsertFromList(item) === 'added') {
-          result.added++;
-          newInPage++;
-        } else {
-          result.updated++;
-        }
-      }
-
-      log(`  listed ${result.seen} activities (${result.added} new)`);
-      start += page.length;
-
-      if (page.length < ACTIVITY_PAGE_SIZE) break;
-
-      // Incremental runs stop once a whole page is already known, but always cover
-      // the trailing window so edited rides get picked up.
-      if (options.incremental && newInPage === 0 && start > RESYNC_WINDOW_DAYS) break;
-    }
+    Object.assign(result, await listActivities({ everything, log }, database));
 
     // Detail carries everything that matters: training load, TSS, FTP, training effect.
-    const pending = database
-      .prepare('SELECT activity_id FROM activity WHERE detail_fetched = 0 ORDER BY local_date DESC')
-      .all() as { activity_id: number }[];
+    const pending = pendingDetails(database);
 
-    log(`  fetching detail for ${pending.length} activities`);
-    for (const [index, row] of pending.entries()) {
-      const detail = await getActivity(row.activity_id);
+    log(`  fetching detail for ${pending.length} rides`);
+    for (const [index, activityId] of pending.entries()) {
+      const detail = await getActivity(activityId);
       if (detail) {
-        applyDetail(row.activity_id, detail);
+        applyDetail(activityId, detail);
         result.detailsFetched++;
       }
       if ((index + 1) % 25 === 0) log(`  detail ${index + 1}/${pending.length}`);

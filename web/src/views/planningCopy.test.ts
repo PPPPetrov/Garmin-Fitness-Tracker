@@ -212,4 +212,12 @@ describe('formCaption', () => {
     const e = { ...report({}).event, form: -5, rank: 801, measuredDays: 1000 };
     assert.equal(formCaption(e), 'More tired than 80% of your days');
   });
+
+  it('places nothing against a history without a measured day', () => {
+    /* As it arrives: a share of no days is not a number, and JSON has only null for that. */
+    const none = { ...report({}).event, percentile: null, rank: 1, measuredDays: 0 };
+    assert.equal(formCaption(none), 'Too few weeks of riding to compare with');
+    assert.equal(formCaption({ ...none, form: -5 }), 'Too few weeks of riding to compare with');
+    assert.doesNotMatch(planningFinding({ ...report({}), event: none }, '2026-10-25'), /null|NaN|too few/i);
+  });
 });

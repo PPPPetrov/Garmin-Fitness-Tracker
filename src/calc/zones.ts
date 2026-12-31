@@ -97,7 +97,7 @@ function totalsForRange(
   const columns = ZONE_COLUMNS[kind];
   const rows = database
     .prepare(
-      `SELECT duration_s, ${columns.join(', ')} FROM activity WHERE local_date BETWEEN ? AND ?`,
+      `SELECT duration_s, ${columns.join(', ')} FROM ride WHERE local_date BETWEEN ? AND ?`,
     )
     .all(from, to) as Record<string, number | null>[];
 
