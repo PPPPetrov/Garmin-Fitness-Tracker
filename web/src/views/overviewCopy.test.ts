@@ -47,6 +47,14 @@ describe('freshness', () => {
     assert.deepEqual(freshness(failed, TODAY), { text: 'Last sync failed', warn: true });
   });
 
+  it('names the day the data stops when the last sync never finished', () => {
+    /* The server stopped in the middle of it, or the command line is still running one. */
+    const cutOff = { ...synced, lastSync: { finished_at: null, status: 'running' } };
+    assert.match(freshness(cutOff, TODAY).text, /^Data to 31 Dec/);
+    assert.equal(freshness(cutOff, TODAY).warn, true);
+    assert.equal(freshness({ ...cutOff, syncedOn: null }, TODAY).text, 'Never synced');
+  });
+
   it('names the day the data stops when it is old', () => {
     const old = freshness({ ...synced, syncedOn: '2026-10-22' }, TODAY);
     assert.match(old.text, /^Data to 22 Oct/);

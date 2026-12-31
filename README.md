@@ -115,8 +115,9 @@ files are kept in `data/fit-cache` (about 335 MB for the full history) so a re-p
 disk; pass `-- --discard-files` to skip that. Each curve is checked against Garmin's own peak
 power figures, and a ride that disagrees is left out of the records until it parses cleanly.
 
-After that the dashboard's **Sync** button is enough: it fetches the new rides and their power
-files together.
+After that the dashboard keeps itself up to date: opening it, or coming back to it, fetches the new
+rides and their power files when the last attempt is more than an hour old. The **Sync** button does
+the same at any time. Set `AUTO_SYNC=off` in `.env` to leave it to the button.
 
 ```bash
 npm run stats                 # coverage and the current numbers, in the terminal
@@ -137,7 +138,7 @@ alongside the first.
 
 Reading an already-imported database needs no Garmin key: the key is only read when something
 actually calls Garmin, so you can browse and develop against an existing `data/garmin.db`
-without one.
+without one. It does not try to sync by itself then either.
 
 ## Tests
 

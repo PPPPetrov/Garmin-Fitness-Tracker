@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { startSync, useApi, type Status } from './api';
+import { DataVersion, syncApi, type Status } from './api';
 import { isoDaysAgo, monthYear, num } from './format';
 import {
   BikeIcon,
@@ -12,6 +12,7 @@ import {
   TrendIcon,
 } from './icons';
 import { Scene } from './Scene';
+import { createSyncFollower } from './syncFollower';
 import { Activities } from './views/Activities';
 import { Overview } from './views/Overview';
 import { freshness } from './views/overviewCopy';
@@ -26,6 +27,9 @@ const VIEWS = [
   { id: 'planning', label: 'Planning', icon: FlagIcon },
   { id: 'activities', label: 'Activities', icon: BikeIcon },
 ] as const;
+
+/** How often a running sync is asked whether it has finished. */
+const SYNC_POLL_MS = 2000;
 
 type ViewId = (typeof VIEWS)[number]['id'];
 
@@ -55,12 +59,23 @@ function Mark() {
 export function App() {
   const [view, setView] = useState<ViewId>(currentView);
   const [search, setSearch] = useState('');
-  const [syncing, setSyncing] = useState(false);
-  const [syncNote, setSyncNote] = useState<string | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
+  const [version, setVersion] = useState(0);
+  const [pressed, setPressed] = useState(false);
+  const [syncProblem, setSyncProblem] = useState<string | null>(null);
+  const [follower] = useState(() =>
+    createSyncFollower(syncApi, {
+      onStatus: (next) => {
+        setStatus(next);
+        setSyncProblem(null);
+      },
+      onNewData: () => setVersion((n) => n + 1),
+      pause: () => new Promise((resolve) => setTimeout(resolve, SYNC_POLL_MS)),
+    }),
+  );
   /* Where Overview puts its headline. It belongs above the search, and the search has to stay
      mounted across screens or it would lose the caret on the first letter typed. */
   const [headlineSlot, setHeadlineSlot] = useState<HTMLElement | null>(null);
-  const status = useApi<Status>('/api/status', [syncNote]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -71,18 +86,30 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
+  /* Opening the app and coming back to it both ask for a sync. The server starts one only when
+     the last attempt is old enough, so asking often costs nothing at Garmin. */
+  useEffect(() => {
+    const open = () => {
+      if (document.visibilityState === 'visible') void follower.open();
+    };
+    open();
+    document.addEventListener('visibilitychange', open);
+    window.addEventListener('focus', open);
+    return () => {
+      document.removeEventListener('visibilitychange', open);
+      window.removeEventListener('focus', open);
+    };
+  }, [follower]);
+
   async function sync() {
-    setSyncing(true);
-    setSyncNote(null);
+    setPressed(true);
+    setSyncProblem(null);
     try {
-      const response = await startSync();
-      setSyncNote(
-        response.ok ? 'Sync started — reload in a minute.' : 'A sync is already running.',
-      );
+      await follower.press();
     } catch (error) {
-      setSyncNote(error instanceof Error ? error.message : 'Sync could not be started.');
+      setSyncProblem(error instanceof Error ? error.message : String(error));
     } finally {
-      setSyncing(false);
+      setPressed(false);
     }
   }
 
@@ -92,9 +119,8 @@ export function App() {
     if (view !== 'activities' && term.trim() !== '') window.location.hash = 'activities';
   }
 
-  const ready = status.state === 'ready' ? status.data : null;
-  const coverage = ready?.coverage ?? null;
-  const fresh = ready ? freshness(ready, isoDaysAgo(0)) : { text: '…', warn: false };
+  const coverage = status?.coverage ?? null;
+  const fresh = status ? freshness(status, isoDaysAgo(0)) : { text: '…', warn: false };
 
   return (
     <>
@@ -129,13 +155,18 @@ export function App() {
           </div>
 
           <div className="top-actions">
-            <span className={fresh.warn && !syncNote ? 'stamp stamp-stale' : 'stamp'}>
+            <span className={syncProblem || fresh.warn ? 'stamp stamp-stale' : 'stamp'}>
               <CalendarIcon />
-              {syncNote ?? fresh.text}
+              {syncProblem ?? fresh.text}
             </span>
-            <button className="btn" type="button" onClick={sync} disabled={syncing}>
+            <button
+              className="btn"
+              type="button"
+              onClick={sync}
+              disabled={pressed || status?.syncing}
+            >
               <SyncIcon />
-              {syncing ? 'Starting…' : 'Sync'}
+              Sync
             </button>
           </div>
         </header>
@@ -157,11 +188,13 @@ export function App() {
         </nav>
 
         <main className="page">
-          {view === 'overview' && <Overview headlineSlot={headlineSlot} />}
-          {view === 'trends' && <Trends />}
-          {view === 'performance' && <Performance />}
-          {view === 'planning' && <Planning />}
-          {view === 'activities' && <Activities search={search} />}
+          <DataVersion.Provider value={version}>
+            {view === 'overview' && <Overview headlineSlot={headlineSlot} />}
+            {view === 'trends' && <Trends />}
+            {view === 'performance' && <Performance />}
+            {view === 'planning' && <Planning />}
+            {view === 'activities' && <Activities search={search} />}
+          </DataVersion.Provider>
         </main>
       </div>
     </>

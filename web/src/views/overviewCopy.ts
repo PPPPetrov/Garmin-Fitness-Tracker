@@ -44,7 +44,8 @@ export function isStale(syncedOn: string | null, today: string): boolean {
 /**
  * How far the header can vouch for the data. A failed sync also has a finishing time, so its
  * status is read first; and the rides are in before the power files, so a sync still running
- * is not yet a finished one.
+ * is not yet a finished one. One with no finishing time that this server is not running was cut
+ * off, or belongs to the command line; the last one that did finish still says how far it goes.
  */
 export function freshness(
   { syncing, syncedOn, lastSync }: Pick<Status, 'syncing' | 'syncedOn' | 'lastSync'>,
@@ -52,7 +53,7 @@ export function freshness(
 ): { text: string; warn: boolean } {
   if (syncing) return { text: 'Syncing…', warn: false };
   if (lastSync?.status === 'failed') return { text: 'Last sync failed', warn: true };
-  if (syncedOn != null && isStale(syncedOn, today)) {
+  if (syncedOn != null && (isStale(syncedOn, today) || lastSync?.finished_at == null)) {
     return { text: `Data to ${longDate(syncedOn)}`, warn: true };
   }
   if (!lastSync?.finished_at) return { text: 'Never synced', warn: false };

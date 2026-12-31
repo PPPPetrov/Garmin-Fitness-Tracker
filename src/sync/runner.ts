@@ -14,9 +14,12 @@ const garminSteps: SyncSteps = {
   importPower: () => syncFitFiles(),
 };
 
+export type SyncRunner = ReturnType<typeof createSyncRunner>;
+
 /**
- * The sync behind the dashboard's button: one at a time, and never able to take the server
- * down with it. Nobody awaits it, so an error that escaped here would end the process.
+ * The sync behind the dashboard, whether the button or the page asked for it: one at a time, and
+ * never able to take the server down with it. Nobody awaits it, so an error that escaped here
+ * would end the process.
  *
  * The power files come last because they are the slow part and the load model does not read
  * them. Critical power and the power records do, and stop at the last file without this step.

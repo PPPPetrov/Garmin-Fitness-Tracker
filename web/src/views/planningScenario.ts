@@ -1,4 +1,4 @@
-import type { PlanScenario } from '../api';
+import type { PlanningReport, PlanScenario, SavedPlan } from '../api';
 
 /** The named shapes a scenario can take. Custom is any other, set by hand. */
 export type Preset = 'rest' | 'usual' | 'taper' | 'custom';
@@ -84,4 +84,54 @@ export function moveEvent(s: PlanScenario, preset: Preset, eventDate: string, to
 /** The shares a phase picker offers: the levels, and the current share if it is not one. */
 export function levelsWith(pct: number): number[] {
   return LEVELS.includes(pct) ? LEVELS : [...LEVELS, pct].sort((a, b) => a - b);
+}
+
+/** A blank name is no name. */
+export function cleanName(name: string | null): string | null {
+  const trimmed = name?.trim() ?? '';
+  return trimmed === '' ? null : trimmed;
+}
+
+/**
+ * Whether a report is of another plan than the one on the controls, because another window saved
+ * or cleared it. The controls are compared as the server would read them: the name trimmed, and
+ * a switch that has gone by as today.
+ */
+export function isAnotherPlan(
+  draft: SavedPlan,
+  { plan, scenario }: Pick<PlanningReport, 'plan' | 'scenario'>,
+  today: string,
+): boolean {
+  const name = scenario.source === 'saved' ? (plan?.name ?? null) : null;
+  const switchDate = draft.switchDate < today ? today : draft.switchDate;
+  return (
+    cleanName(draft.name) !== name ||
+    draft.eventDate !== scenario.eventDate ||
+    switchDate !== scenario.switchDate ||
+    draft.beforePct !== scenario.beforePct ||
+    draft.afterPct !== scenario.afterPct
+  );
+}
+
+/** A whole date, as opposed to one part-way through being typed. */
+export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Whether what is on the controls is what the server holds, so that a new report may take its
+ * place. A change that is waiting, on its way, refused or half typed is only on the screen.
+ */
+export function planIsSettled({
+  draft,
+  pending,
+  saving,
+  saveError,
+}: {
+  draft: SavedPlan | null;
+  pending: boolean;
+  /** How many saves are on their way. */
+  saving: number;
+  saveError: string | null;
+}): boolean {
+  if (pending || saving > 0 || saveError != null) return false;
+  return draft == null || ISO_DATE.test(draft.eventDate);
 }

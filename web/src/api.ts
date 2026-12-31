@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import type { SyncApi } from './syncFollower';
 
 export interface LoadDay {
   local_date: string;
@@ -154,36 +155,57 @@ export type Async<T> =
   | { state: 'error'; message: string }
   | { state: 'ready'; data: T };
 
+/** Rises when a sync may have brought new rides. Every screen then reads again. */
+export const DataVersion = createContext(0);
+
+/**
+ * Reads a path when the screen opens and when `deps` change, showing the loading state, and again
+ * when the data version rises. That second kind is nobody's request, so what is on screen stays
+ * until the new figures are here, and stays if they cannot be read.
+ */
 export function useApi<T>(path: string, deps: unknown[] = []): Async<T> {
   const [result, setResult] = useState<Async<T>>({ state: 'loading' });
+  const version = useContext(DataVersion);
+  const readAt = useRef(version);
 
   useEffect(() => {
     let cancelled = false;
-    setResult({ state: 'loading' });
+    const refresh = readAt.current !== version;
+    readAt.current = version;
+    if (!refresh) setResult({ state: 'loading' });
     get<T>(path)
       .then((data) => {
         if (!cancelled) setResult({ state: 'ready', data });
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          setResult({
-            state: 'error',
-            message: error instanceof Error ? error.message : String(error),
-          });
+          const message = error instanceof Error ? error.message : String(error);
+          setResult((shown) => (shown.state === 'ready' ? shown : { state: 'error', message }));
         }
       });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, version]);
 
   return result;
 }
 
-export function startSync(): Promise<Response> {
-  return fetch('/api/sync', { method: 'POST' });
-}
+/** The server's side of syncing, as the follower in syncFollower.ts uses it. */
+export const syncApi: SyncApi = {
+  async requestAuto() {
+    const response = await fetch('/api/sync/auto', { method: 'POST' });
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+    return ((await response.json()) as { started: boolean }).started;
+  },
+  async requestSync() {
+    /* 409 is a sync already running, which is the one to follow. */
+    const response = await fetch('/api/sync', { method: 'POST' }).catch(() => null);
+    if (!response?.ok && response?.status !== 409) throw new Error('Sync could not be started.');
+  },
+  readStatus: () => get<Status>('/api/status'),
+};
 
 /** The Performance screen's figures. Mirrors `PerformanceReport` in src/calc/performance.ts. */
 export interface EfficiencyMonth {

@@ -39,6 +39,8 @@ src/
   sync/
     import.ts   activity import
     fit.ts      FIT download, ZIP extraction, power-curve computation
+    runner.ts   one sync at a time for the dashboard: rides, load model, power files
+    auto.ts     when a sync nobody asked for is due
   calc/
     load.ts     the fitness/fatigue model, kept up to today, and the power-curve queries
     form.ts     where today's form sits in the rider's own history
@@ -46,10 +48,12 @@ src/
     planning.ts the projection to an event
   routes/
     planning.ts the planning endpoints
+    sync.ts     the two ways to start a sync
   server.ts     the rest of the JSON API
   cli.ts        sync, stats, recompute
 web/src/
   api.ts        fetch helpers and every response type
+  syncFollower.ts  asks for a sync, follows it to its end, and says when there is new data
   format.ts     every number, date and name that reaches the screen
   charts/       Line, LoadCalendar, Gauge, Ring, Mini — hand-drawn SVG, no chart library
   views/        Overview, Trends, Performance, Planning, Activities, and the copy they compute
@@ -111,7 +115,7 @@ the formula only needs `npx tsx src/cli.ts recompute`.
 ## FIT files
 
 The FIT pass is separate because it is slow and only useful for rides with a power meter. The
-dashboard's Sync button runs it last, after the load model is recomputed (`src/sync/runner.ts`);
+dashboard's sync runs it last, after the load model is recomputed (`src/sync/runner.ts`);
 on the command line it is `npm run sync:fit`, and plain `npm run sync` leaves it out. Critical
 power and the power records are computed from these files, so they stop at the last one fetched.
 
@@ -176,6 +180,7 @@ Every setting is read once, in `src/config.ts`, from the environment via `dotenv
 | `FIT_CACHE_PATH` | `./data/fit-cache` | Downloaded FIT files, kept so a re-parse needs no network. `--discard-files` skips keeping them. |
 | `TOKEN_CACHE_PATH` | `./data/token.json` | Cached bearer token, written `0600`. |
 | `DISPLAY_TIMEZONE` | `Europe/Athens` | Decides which calendar day is today, and is reported by `/api/status`. Rides are grouped by Garmin's own `local_date`, not by this. |
+| `AUTO_SYNC` | on | `off` stops the dashboard from syncing by itself when it is opened. The button still works. |
 | `API_PORT` | `8787` | Where `src/server.ts` listens. |
 | `WEB_PORT` | `5273` | Where Vite serves, and what its `/api` proxy points at. |
 

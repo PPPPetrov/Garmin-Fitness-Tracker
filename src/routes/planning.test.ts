@@ -128,6 +128,27 @@ describe('planning routes', () => {
     assert.equal(readPlan(database)!.name, 'Gran fondo');
   });
 
+  it('PUT reads a switch that has gone by as today, as GET does', async () => {
+    /* A page left open overnight still counts from yesterday, and Rest does not show the date. */
+    const { app, database } = setup();
+    const yesterday = addDays(TODAY, -1);
+    const res = await app.request('/', put(plan({ switchDate: yesterday, beforePct: 0 })));
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { scenario: { switchDate: string }; plan: { name: string } };
+    assert.equal(body.scenario.switchDate, TODAY);
+    assert.equal(body.plan.name, 'Gran fondo');
+    assert.equal(readPlan(database)?.switchDate, TODAY);
+  });
+
+  it('PUT still refuses a switch that is no date, and an event that has gone by', async () => {
+    const { app } = setup();
+    assert.equal((await app.request('/', put(plan({ switchDate: '1' })))).status, 400);
+    const past = plan({ eventDate: TODAY, switchDate: addDays(TODAY, -1) });
+    const res = await app.request('/', put(past));
+    assert.equal(res.status, 400);
+    assert.deepEqual(await res.json(), { error: 'The event date must be after today.' });
+  });
+
   it('DELETE clears the plan and returns 204', async () => {
     const { app } = setup();
     await app.request('/', put(plan()));

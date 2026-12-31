@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   clearPlan,
+  DataVersion,
   planningPath,
   savePlan,
   useApi,
@@ -12,9 +13,13 @@ import { addDays, DASH, dayDate, num, shortDate, signed } from '../format';
 import { Card } from '../ui';
 import { formCaption, planningFinding, pointsText } from './planningCopy';
 import {
+  cleanName,
+  isAnotherPlan,
+  ISO_DATE,
   lastDays,
   levelsWith,
   moveEvent,
+  planIsSettled,
   PRESETS,
   presetOf,
   presetPhases,
@@ -33,8 +38,6 @@ const NAME_MAX = 60;
 /** How long the controls wait for the rider to stop changing them before saving. */
 const DEBOUNCE_MS = 400;
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
 const INFO = {
   form: "What you carry into the day, before that day's riding: the same definition as on Overview.",
   projection:
@@ -45,8 +48,8 @@ const INFO = {
 
 /** The screen's question: where will I be on the day that matters? */
 export function Planning() {
-  /* The saved plan or the default, read on the first load and again after a clear. Every
-     change after that is saved, and the save returns the report, so nothing else is read. */
+  /* The saved plan or the default, read on the first load, after a clear and after a sync. Every
+     change is saved, and the save returns the report, so nothing else is read. */
   const [loads, setLoads] = useState(0);
   const latest = useApi<PlanningReport | null>(planningPath(null), [loads]);
 
@@ -58,8 +61,12 @@ export function Planning() {
   /* The preset the rider chose. Kept apart from the draft, because a custom scenario can
      match a preset and must still show its controls. */
   const [preset, setPreset] = useState<Preset>('rest');
-  /* Set when the next report should replace the controls: the first load, and a clear. */
-  const reseed = useRef(true);
+  /* What the next report is for. 'replace' puts it on the controls: the first load, and a clear.
+     'refresh' brings the figures up to date after a sync, and leaves the controls alone unless
+     they no longer show the plan the figures are of. */
+  const awaited = useRef<'replace' | 'refresh' | null>('replace');
+  const version = useContext(DataVersion);
+  const shownVersion = useRef(version);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /* Counts the saves sent, so a reply that has been overtaken by a later one is dropped. */
   const sent = useRef(0);
@@ -70,21 +77,39 @@ export function Planning() {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (latest.state !== 'ready' || !reseed.current) return;
-    reseed.current = false;
-    setShown(latest.data);
-    const day = latest.data ? addDays(latest.data.start.date, 1) : '';
-    const next = latest.data ? draftFrom(latest.data, day) : null;
+    if (latest.state !== 'ready' || !awaited.current) return;
+    const report = latest.data;
+    const day = report ? addDays(report.start.date, 1) : '';
+    /* The controls hold dates counted from today, so on a new day they are set again too. */
+    const sameDay = report != null && shown?.start.date === report.start.date;
+    const figuresOnly =
+      awaited.current === 'refresh' && sameDay && draft != null && !isAnotherPlan(draft, report, day);
+    awaited.current = null;
+    setShown(report);
+    if (figuresOnly) return;
+    const next = report ? draftFrom(report, day) : null;
     setDraft(next);
     if (next) setPreset(presetOf(next, day));
     setClearing(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [latest]);
 
+  /* New rides change the projection. A change not saved yet is left alone: its own save will
+     bring the new figures. */
+  useEffect(() => {
+    if (shownVersion.current === version) return;
+    shownVersion.current = version;
+    if (awaited.current === null && planIsSettled({ draft, pending, saving, saveError })) {
+      awaited.current = 'refresh';
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version]);
+
   useEffect(() => () => clearTimeout(timer.current), []);
 
   /** Change the controls, and save once they have been still for a moment. */
   function edit(next: SavedPlan) {
+    if (awaited.current === 'refresh') awaited.current = null;
     setDraft(next);
     setSaveError(null);
     clearTimeout(timer.current);
@@ -121,7 +146,7 @@ export function Planning() {
     setClearing(true);
     try {
       await clearPlan();
-      reseed.current = true;
+      awaited.current = 'replace';
       setLoads((n) => n + 1);
     } catch (error) {
       setClearing(false);
@@ -399,12 +424,6 @@ function draftFrom(report: PlanningReport, today: string): SavedPlan {
     return { ...draft, beforePct: afterPct, switchDate: eventDate };
   }
   return draft;
-}
-
-/** A blank name is no name. */
-function cleanName(name: string | null): string | null {
-  const trimmed = name?.trim() ?? '';
-  return trimmed === '' ? null : trimmed;
 }
 
 /** What a preset rides, in points. */

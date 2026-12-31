@@ -19,6 +19,7 @@ import { zonesInRange } from './calc/zones.js';
 import { config } from './config.js';
 import { db } from './db/index.js';
 import { planningRoutes } from './routes/planning.js';
+import { syncRoutes } from './routes/sync.js';
 import { createSyncRunner } from './sync/runner.js';
 
 const app = new Hono();
@@ -33,6 +34,7 @@ app.use('/api/*', async (c, next) => {
 app.route('/api/planning', planningRoutes());
 
 const syncRunner = createSyncRunner();
+app.route('/api/sync', syncRoutes({ runner: syncRunner }));
 
 app.get('/api/status', (c) => {
   const database = db();
@@ -51,11 +53,6 @@ app.get('/api/status', (c) => {
     syncing: syncRunner.isRunning(),
     timeZone: config.displayTimeZone,
   });
-});
-
-app.post('/api/sync', (c) => {
-  if (!syncRunner.start()) return c.json({ started: false, reason: 'A sync is already running' }, 409);
-  return c.json({ started: true });
 });
 
 app.get('/api/overview', (c) => {

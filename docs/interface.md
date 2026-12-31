@@ -187,7 +187,11 @@ pill.
   `rideLoad.ts`, on both tables that show it, and each table says once what the mark means. A line
   under the ride's name is kept for a load that is missing or wrong.
 - **A sync is finished only when its power files are in.** Until then the header reads "Syncing…",
-  and a sync that failed reads "Last sync failed", never "Synced".
+  and a sync that failed reads "Last sync failed", never "Synced". One that was cut off reads
+  "Data to …", with the day the last finished one reached.
+- **New rides arrive on their own.** Opening the app, or coming back to it, asks the server for a
+  sync, and the page follows it to its end (`syncFollower.ts`). Then every screen reads again with
+  the old figures still in place, so nothing blinks. A plan being typed on Planning is left as it is.
 - **Loading** is the final layout with each value replaced by a flat bar at its real size, so
   nothing shifts when the data lands. No shimmer.
 - **An error sits inside the block that failed**, as one sentence plus what to do, never as a
