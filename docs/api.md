@@ -266,14 +266,17 @@ Ride ID,Date,Start,Name,Type,Place,Distance (km),Time,…
 - **The separator and the decimal sign follow the computer.** Where the decimal sign is a comma, `;`
   separates and decimals have a comma, because a spreadsheet there puts a row with commas in one
   cell. Anywhere else it is `,` and a point.
-- An empty cell is a sensor that was not there, never a zero: the five heart-rate zones of a virtual
-  ride without a strap, and a zero in distance, moving time, calories or cadence.
+- An empty cell is a figure Garmin does not have, never a zero: the five heart-rate zones of a virtual
+  ride without a strap, and a zero in distance, moving time, descent, calories or cadence. The two
+  training effects are empty without heart rate, because Garmin works them out from it.
+  [`GET /api/activities/:id`](#get-apiactivitiesid) has every column as Garmin sent it.
 - `Load` is the figure the list shows. `Load source` is `Garmin`, `Estimated from power`, or
   `Garmin, without heart rate` for a ride whose figure is far too low; see
   [`load-model.md`](load-model.md#rides-the-model-cannot-trust).
 - Times are `h:mm:ss`, which a spreadsheet can add up.
 - UTF-8 with a byte order mark, without which Excel garbles Cyrillic names.
-- A name that starts like a formula gets a `'` in front. Group rides are named by other people.
+- A name that starts like a formula gets a `'` in front. Group rides are named by other people. A
+  spreadsheet still reads a name such as `10/12` as a date.
 
 ## `GET /api/export/database`
 
@@ -281,7 +284,9 @@ A copy of the whole database as one file, with what is still in the write-ahead 
 `garmin.db` by hand while the app runs would miss that. How to put it back is in the
 [README](../README.md#backup-and-export).
 
-Both answers are downloads named after the day, and are never cached.
+Both answers are downloads named after the day, and are never cached. Asked for by any name but
+`localhost` or a loopback address they are refused with 403, so that no web site can point its own name
+at this computer and read them.
 
 ---
 

@@ -71,6 +71,20 @@ describe('GET /rides.csv', () => {
   });
 });
 
+describe('who may download', () => {
+  it('is this computer under its own names, and no site that points its name here', async () => {
+    const { app } = setup();
+    for (const host of ['localhost:5273', '127.0.0.1:8787', '[::1]:8787']) {
+      assert.equal((await app.request(`http://${host}/database`)).status, 200, host);
+    }
+    for (const path of ['/database', '/rides.csv']) {
+      const response = await app.request(`http://site.example:8787${path}`);
+      assert.equal(response.status, 403);
+      assert.deepEqual(await response.json(), { error: 'Downloads are only for this computer.' });
+    }
+  });
+});
+
 describe('GET /database', () => {
   it('downloads the whole database, with what is still in the write-ahead log', async () => {
     const folder = mkdtempSync(join(tmpdir(), 'tracker-backup-'));

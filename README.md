@@ -148,17 +148,18 @@ without one. It does not try to sync by itself then either.
 Two buttons on Activities:
 
 - **Export CSV** saves the rides the list is showing, with a type or a search only those, for a
-  spreadsheet. Numbers are written the way your computer writes them, so the file opens as it is in
-  Excel. LibreOffice asks for the separator first: tick the semicolon if your decimal sign is a comma.
+  spreadsheet. Numbers are written the way they are in your computer's region, so the file opens as it
+  is in Excel. LibreOffice asks for the separator first: tick the semicolon if your decimal sign is a comma.
 - **Back up** saves the whole database as one file, also while the app is running. The Garmin key is not
   in it, but the places you ride are, so keep it private. The `.fit` files are not in it either.
 
 To go back to a backup:
 
-1. Stop the app.
-2. In `data/`, move `garmin.db`, `garmin.db-wal` and `garmin.db-shm` to another folder. **All three:** a
-   `garmin.db-wal` left behind is written into the backup when the app opens it, and undoes it without a
-   word.
+1. Stop the app. On a new computer, go through [Setup](#setup) and make the folder `data/` instead, and
+   skip the next step.
+2. In `data/`, move `garmin.db`, `garmin.db-wal` and `garmin.db-shm` to another folder, whichever of them
+   are there. **Leave none behind:** an old `garmin.db-wal` is written into the backup when the app opens
+   it, and undoes it without a word.
 3. Copy the backup into `data/` and name it `garmin.db`.
 4. Start the app.
 
@@ -208,7 +209,7 @@ pins down is described in
 ## Privacy
 
 `data/` holds the SQLite database, the cached bearer token and any downloaded ride files. The
-whole directory is git-ignored, along with `.env`, `*.key`, `*.db`, `*.csv`, `*.fit` and `*.zip`. Nothing is
+whole directory is git-ignored, along with `.env`, `*.key`, `*.db*`, `*.csv`, `*.fit` and `*.zip`. Nothing is
 sent anywhere except to Garmin's own API, with your own key.
 
 ## Licence

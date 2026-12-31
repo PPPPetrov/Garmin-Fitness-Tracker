@@ -31,8 +31,8 @@ const RIDE: ExportedRide = {
   activity_training_load: 81.26,
   estimated_load: null,
   training_effect: 3.2,
-  anaerobic_training_effect: 0,
-  avg_hr: 140,
+  anaerobic_training_effect: 0.4,
+  avg_hr: 140.6087,
   max_hr: 171,
   avg_cadence: 82,
   avg_temperature: -1.25,
@@ -43,12 +43,12 @@ const RIDE: ExportedRide = {
   hr_zone_3_s: 1500,
   hr_zone_4_s: 423,
   hr_zone_5_s: 0,
-  power_zone_1_s: 600,
-  power_zone_2_s: 600,
-  power_zone_3_s: 600,
-  power_zone_4_s: 600,
-  power_zone_5_s: 600,
-  power_zone_6_s: 600,
+  power_zone_1_s: 60,
+  power_zone_2_s: 120,
+  power_zone_3_s: 180,
+  power_zone_4_s: 240,
+  power_zone_5_s: 300,
+  power_zone_6_s: 360,
   power_zone_7_s: 0,
 };
 
@@ -63,6 +63,10 @@ describe('csvStyle', () => {
   it('separates with a semicolon where the decimal sign is a comma, as a spreadsheet there does', () => {
     assert.deepEqual(csvStyle(','), { separator: ';', decimal: ',' });
     assert.deepEqual(csvStyle('.'), { separator: ',', decimal: '.' });
+  });
+
+  it('follows this computer when told nothing', () => {
+    assert.equal(csvStyle().decimal, (1.5).toLocaleString().charAt(1));
   });
 
   it('takes the ordinary form for a sign that is neither', () => {
@@ -98,20 +102,56 @@ describe('csvText', () => {
 });
 
 describe('rideCells', () => {
-  it('gives a ride in the units the headers name', () => {
-    const c = cells();
-    assert.equal(c['Ride ID'], 1);
-    assert.equal(c['Date'], '2026-06-15');
-    assert.equal(c['Start'], '18:05');
-    assert.equal(c['Type'], 'road biking');
-    assert.equal(c['Distance (km)'], 30.46);
-    assert.equal(c['Time'], '1:02:03');
-    assert.equal(c['Moving time'], '1:00:00');
-    assert.equal(c['Climb (m)'], 300);
-    assert.equal(c['Average power (W)'], 151);
-    assert.equal(c['Intensity factor'], 0.85);
-    assert.equal(c['TSS'], 75);
-    assert.equal(c['Temperature (°C)'], -1.3);
+  it('puts each figure under its own header, in the unit the header names', () => {
+    assert.deepEqual(cells(), {
+      'Ride ID': 1,
+      'Date': '2026-06-15',
+      'Start': '18:05',
+      'Name': 'Evening ride',
+      'Type': 'road biking',
+      'Place': 'Sofia',
+      'Distance (km)': 30.46,
+      'Time': '1:02:03',
+      'Moving time': '1:00:00',
+      'Elapsed time': '1:06:40',
+      'Climb (m)': 300,
+      'Descent (m)': 290,
+      'Average power (W)': 151,
+      'Highest power (W)': 600,
+      'Normalized power (W)': 170,
+      'Best 20 min power (W)': 190,
+      'FTP (W)': 200,
+      'Intensity factor': 0.85,
+      'TSS': 75,
+      'Load': 81.3,
+      'Load source': 'Garmin',
+      'Aerobic effect': 3.2,
+      'Anaerobic effect': 0.4,
+      'Average heart rate': 141,
+      'Highest heart rate': 171,
+      'Cadence': 82,
+      'Temperature (°C)': -1.3,
+      'Calories': 700,
+      'VO2 max': 50,
+      'Heart rate zone 1': '0:10:00',
+      'Heart rate zone 2': '0:20:00',
+      'Heart rate zone 3': '0:25:00',
+      'Heart rate zone 4': '0:07:03',
+      'Heart rate zone 5': '0:00:00',
+      'Power zone 1': '0:01:00',
+      'Power zone 2': '0:02:00',
+      'Power zone 3': '0:03:00',
+      'Power zone 4': '0:04:00',
+      'Power zone 5': '0:05:00',
+      'Power zone 6': '0:06:00',
+      'Power zone 7': '0:00:00',
+    });
+  });
+
+  it('gives no training effect without heart rate, as Garmin works it out from that', () => {
+    const c = cells({ avg_hr: null, max_hr: null, estimated_load: 70 });
+    assert.equal(c['Aerobic effect'], null);
+    assert.equal(c['Anaerobic effect'], null);
   });
 
   it('gives the load the list shows, and says where it is from', () => {
@@ -141,7 +181,14 @@ describe('rideCells', () => {
   });
 
   it('leaves out a zero that only means there was no sensor', () => {
-    const c = cells({ avg_cadence: 0, distance_m: 0, moving_duration_s: 0, calories: 0 });
+    const c = cells({
+      avg_cadence: 0,
+      distance_m: 0,
+      moving_duration_s: 0,
+      calories: 0,
+      elevation_loss_m: 0,
+    });
+    assert.equal(c['Descent (m)'], null);
     assert.equal(c['Cadence'], null);
     assert.equal(c['Distance (km)'], null);
     assert.equal(c['Moving time'], null);

@@ -5,6 +5,9 @@ import { activityFilter } from '../db/activityFilter.js';
 import { db } from '../db/index.js';
 import { csvStyle, ridesCsv, type CsvStyle, type ExportedRide } from '../export/csv.js';
 
+/** The names a browser on this computer reaches the app by. */
+const OWN_NAMES = ['localhost', '127.0.0.1', '[::1]'];
+
 /** A download is made when it is asked for, so the browser must not keep an old one. */
 const download = (type: string, name: string) => ({
   'Content-Type': type,
@@ -24,6 +27,15 @@ export function exportRoutes(
   style: CsvStyle = csvStyle(),
 ): Hono {
   const app = new Hono();
+
+  // A web page can point its own name at this computer and then read the answers as its own. One
+  // request here gives away everything, so the name it came by has to be ours.
+  app.use('*', async (c, next) => {
+    if (!OWN_NAMES.includes(new URL(c.req.url).hostname)) {
+      return c.json({ error: 'Downloads are only for this computer.' }, 403);
+    }
+    await next();
+  });
 
   app.get('/rides.csv', (c) => {
     const { clause, params } = activityFilter(c.req.query());

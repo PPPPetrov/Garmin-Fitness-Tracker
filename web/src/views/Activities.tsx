@@ -41,6 +41,9 @@ export function Activities({ search }: { search: string }) {
   const types = useApi<{ rows: RideType[] }>('/api/types');
 
   const total = page.state === 'ready' ? page.data.total : null;
+  /* What the last answer said, so that the download does not come and go with each letter typed. */
+  const [lastTotal, setLastTotal] = useState(total);
+  if (total !== null && total !== lastTotal) setLastTotal(total);
   const filtered = Boolean(type || search);
 
   return (
@@ -71,7 +74,7 @@ export function Activities({ search }: { search: string }) {
                 </option>
               ))}
           </select>
-          {total !== 0 && (
+          {lastTotal !== 0 && (
             <a
               className="btn-quiet"
               href={`/api/export/rides.csv?${filter}`}

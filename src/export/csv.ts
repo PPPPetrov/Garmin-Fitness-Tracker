@@ -97,10 +97,17 @@ function clock(seconds: Figure): string | null {
   return `${Math.floor(total / 3600)}:${two(Math.floor((total % 3600) / 60))}:${two(total % 60)}`;
 }
 
-/** A zero in distance, moving time, calories and cadence is a sensor that was not there. */
+/**
+ * A zero in distance, moving time, descent, calories and cadence is a figure Garmin does not have:
+ * every virtual ride has a descent of 0, whatever it climbed.
+ */
 const measured = (value: Figure): Figure => value || null;
 
 const kilometres = (metres: Figure): Figure => (metres === null ? null : metres / 1000);
+
+/** Garmin works the effect out from heart rate, and without it still gives one, too low. */
+const effect = (ride: ExportedRide, value: Figure): Figure =>
+  ride.avg_hr === null ? null : rounded(value, 1);
 
 /** The figure the list shows. The same rules as the load model (src/calc/rideLoad.ts). */
 function loadSource(ride: ExportedRide): string | null {
@@ -133,7 +140,7 @@ const COLUMNS: Column[] = [
   ['Moving time', (r) => clock(measured(r.moving_duration_s))],
   ['Elapsed time', (r) => clock(r.elapsed_duration_s)],
   ['Climb (m)', (r) => rounded(r.elevation_gain_m)],
-  ['Descent (m)', (r) => rounded(r.elevation_loss_m)],
+  ['Descent (m)', (r) => rounded(measured(r.elevation_loss_m))],
   ['Average power (W)', (r) => rounded(r.avg_power)],
   ['Highest power (W)', (r) => rounded(r.max_power)],
   ['Normalized power (W)', (r) => rounded(r.normalized_power)],
@@ -143,10 +150,10 @@ const COLUMNS: Column[] = [
   ['TSS', (r) => rounded(r.training_stress_score, 1)],
   ['Load', (r) => rounded(r.estimated_load ?? r.activity_training_load, 1)],
   ['Load source', loadSource],
-  ['Aerobic effect', (r) => rounded(r.training_effect, 1)],
-  ['Anaerobic effect', (r) => rounded(r.anaerobic_training_effect, 1)],
-  ['Average heart rate', (r) => r.avg_hr],
-  ['Highest heart rate', (r) => r.max_hr],
+  ['Aerobic effect', (r) => effect(r, r.training_effect)],
+  ['Anaerobic effect', (r) => effect(r, r.anaerobic_training_effect)],
+  ['Average heart rate', (r) => rounded(r.avg_hr)],
+  ['Highest heart rate', (r) => rounded(r.max_hr)],
   ['Cadence', (r) => rounded(measured(r.avg_cadence))],
   ['Temperature (°C)', (r) => rounded(r.avg_temperature, 1)],
   ['Calories', (r) => rounded(measured(r.calories))],
