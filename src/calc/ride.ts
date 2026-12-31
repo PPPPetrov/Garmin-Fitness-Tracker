@@ -1,11 +1,12 @@
 /**
  * One ride, beside the rider's usual one of its kind.
  *
- * A load of 105 says nothing alone. Held against the rides of the same type in the year before
+ * A load of 100 says nothing alone. Held against the rides of the same type in the year before
  * it, it says whether this was a hard one for this rider, which is the same reading the form
  * card makes: never a generic scale, always the rider's own history.
  *
- * Only earlier rides count, so what the screen says of a ride does not change as more are ridden.
+ * Only earlier rides count, so riding more does not move what a ride is held against. An estimated
+ * load can still move a little: its scale is taken from every ride with both figures (rideLoad.ts).
  */
 
 import type Database from 'better-sqlite3';

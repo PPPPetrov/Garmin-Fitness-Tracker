@@ -129,7 +129,7 @@ describe('rideFigures', () => {
   });
 
   it('marks a load estimated from power, and says once what the mark is', () => {
-    const activity = { ...RECORD, avg_hr: null, activity_training_load: 22, estimated_load: 72 };
+    const activity = { ...RECORD, avg_hr: null, activity_training_load: 10, estimated_load: 72 };
     const load = rideFigures({ ...DETAIL, activity }).at(-1);
     assert.deepEqual([load?.figure, load?.aside], ['~72', '~ from power']);
   });

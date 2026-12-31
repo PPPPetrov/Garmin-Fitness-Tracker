@@ -114,9 +114,9 @@ One ride has no button of its own. It opens from a row of either table, at `#rid
 rail keeps Activities marked. "All rides" and the browser's back button return to the list as it was
 left: the same filter, the same page, the same place on it.
 
-"Usual" is the middle ride of the same type in the year before this one, and only earlier rides
-count, so what the screen says of a ride does not change later. With fewer than five of them there
-is nothing to call usual: the line under the title says so and the figures stand alone.
+"Usual" is the middle ride of the same type in the year before this one. Only earlier rides count, so
+riding more does not move what a ride is held against. With fewer than five of them there is nothing
+to call usual: the line under the title says so and the figures stand alone.
 
 The search finds rides by name or place, so it always answers on Activities: typing anywhere
 moves there and filters as you type.

@@ -144,7 +144,7 @@ describe('the usual ride', () => {
 
   it('takes the load the model counts, the estimate over what Garmin made without a strap', () => {
     const { database, ride } = empty();
-    ride(0, { avg_hr: null, activity_training_load: 22, estimated_load: 72 });
+    ride(0, { avg_hr: null, activity_training_load: 10, estimated_load: 72 });
     assert.equal(rideDetail(RIDE, database)!.measures.load.value, 72);
   });
 

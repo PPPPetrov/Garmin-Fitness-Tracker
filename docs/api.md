@@ -285,8 +285,9 @@ that kind.
 `404 { "error": "No ride with this id." }` if the id is unknown.
 
 **Usual** is the median of the rides of the same `activity_type` in the 365 days before this one,
-and `compared` is how many there were. A later ride never counts, so the answer for a ride does not
-change as more are ridden. `usual` is `null` when fewer than five of them have that figure.
+and `compared` is how many there were. A later ride never counts among them. An estimated load can
+still move a little, because its scale is taken again from every ride with both figures at each sync.
+`usual` is `null` when fewer than five of them have that figure.
 
 - `distance.value` is `null` for a distance of zero, which is a sensor that was not there.
 - `load` is the load the model counts, measured or estimated. It is `null` for a ride that neither
