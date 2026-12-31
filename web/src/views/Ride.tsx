@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useApi, type RideDetail, type ZoneKind } from '../api';
 import { RangeTrack, ZoneColumns } from '../charts/Mini';
 import { duration, durationLabel, fullRideName, pct, typeName, watts } from '../format';
@@ -13,6 +13,7 @@ import {
   rideWhen,
   zoneKinds,
   zoneTime,
+  type PowerRow,
   type RideFigure,
 } from './rideCopy';
 import { hardShare, ZONES } from './zonesCopy';
@@ -67,26 +68,18 @@ function Cards({ ride }: { ride: RideDetail }) {
   const power = powerRows(ride.powerCurve);
   const effort = effortRows(ride.activity);
 
-  const facts = (
-    <>
-      {effort.length > 0 && (
-        <Card title="Effort">
-          <div className="rows">
-            {effort.map((r) => (
-              <div className="row row-tight" key={r.label}>
-                <span>{r.label}</span>
-                <div className="row-figure">
-                  {r.value}
-                  {r.unit != null && <span className="unit">{r.unit}</span>}
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
-      {ride.day != null && <DayCard ride={ride} day={ride.day} />}
-    </>
+  const effortCard = effort.length > 0 && (
+    <Card title="Effort">
+      <div className="rows">
+        {effort.map((r) => (
+          <Row key={r.label} label={r.label} unit={r.unit}>
+            {r.value}
+          </Row>
+        ))}
+      </div>
+    </Card>
   );
+  const dayCard = ride.day != null && <DayCard ride={ride} day={ride.day} />;
 
   return (
     <div className="stack">
@@ -98,38 +91,22 @@ function Cards({ ride }: { ride: RideDetail }) {
 
       {kinds.length + power.length > 0 ? (
         <div className="grid grid-2-1">
-          <div className="column">
+          <div className="column ride-column">
             {kinds.length > 0 && <ZonesCard zones={ride.zones} kinds={kinds} />}
-            {power.length > 0 && (
-              <Card
-                title="Best power in this ride"
-                info="Against the best power you held for as long in the year before, on any ride with a power meter."
-              >
-                <div className="bars">
-                  {power.map((r) => (
-                    <div key={r.durationS}>
-                      <div className="bar-row-head">
-                        <span className="bar-row-label">{durationLabel(r.durationS)}</span>
-                        <span className="bar-row-figures">
-                          {r.note != null && <span className="share">{r.note}</span>}
-                          <b>{watts(r.watts)} W</b>
-                        </span>
-                      </div>
-                      {r.share != null && (
-                        <div className="track">
-                          <div className="track-fill" style={{ width: `${r.share * 100}%` }} />
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            )}
+            {power.length > 0 && <PowerCard rows={power} />}
+            {/* Without the zones the power alone is shorter than the list beside it. */}
+            {kinds.length === 0 && dayCard}
           </div>
-          <div className="column">{facts}</div>
+          <div className="column ride-column">
+            {effortCard}
+            {kinds.length > 0 && dayCard}
+          </div>
         </div>
       ) : (
-        <div className="grid ride-facts">{facts}</div>
+        <div className="grid ride-facts">
+          {effortCard}
+          {dayCard}
+        </div>
       )}
     </div>
   );
@@ -187,22 +164,75 @@ function ZonesCard({ zones, kinds }: { zones: RideDetail['zones']; kinds: ZoneKi
   );
 }
 
+/** Bars against the best of the year before, or a plain list when there is no such year. */
+function PowerCard({ rows }: { rows: PowerRow[] }) {
+  const compared = rows.some((r) => r.share != null);
+  return (
+    <Card
+      title="Best power in this ride"
+      info="Against the best power you held for as long in the year before, on any ride with a power meter."
+    >
+      <div className={compared ? 'bars' : 'rows'}>
+        {rows.map((r) =>
+          compared ? (
+            <div key={r.durationS}>
+              <div className="bar-row-head">
+                <span className="bar-row-label">{durationLabel(r.durationS)}</span>
+                <span className="bar-row-figures">
+                  {r.note != null && <span className="share">{r.note}</span>}
+                  <b>{watts(r.watts)} W</b>
+                </span>
+              </div>
+              {r.share != null && (
+                <div className="track">
+                  <div className="track-fill" style={{ width: `${r.share * 100}%` }} />
+                </div>
+              )}
+            </div>
+          ) : (
+            <Row key={r.durationS} label={durationLabel(r.durationS)} unit="W">
+              {watts(r.watts)}
+            </Row>
+          ),
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function Row({
+  label,
+  unit,
+  children,
+}: {
+  label: string;
+  unit?: string | null;
+  children: ReactNode;
+}) {
+  return (
+    <div className="row row-tight">
+      <span>{label}</span>
+      <div className="row-figure">
+        {children}
+        {unit != null && <span className="unit">{unit}</span>}
+      </div>
+    </div>
+  );
+}
+
 function DayCard({ ride, day }: { ride: RideDetail; day: NonNullable<RideDetail['day']> }) {
   const note = dayNote(ride);
   return (
     <Card
       title="Fitness and form"
-      info="Fitness is the 42-day weighted average of daily training load and fatigue the 7-day one; form is the first minus the second. One ride moves fitness by less than a point, so these have a decimal."
+      info="Fitness is the 42-day weighted average of daily training load and fatigue the 7-day one; form is the first minus the second. A short ride moves fitness by less than a point, so these have a decimal."
       aside="Before → after"
     >
       <div className="rows">
         {dayRows(day).map((r) => (
-          <div className="row row-tight" key={r.label}>
-            <span>{r.label}</span>
-            <div className="row-figure">
-              <span className="row-before">{r.before} →</span> {r.after}
-            </div>
-          </div>
+          <Row key={r.label} label={r.label}>
+            <span className="row-before">{r.before} →</span> {r.after}
+          </Row>
         ))}
       </div>
       {note != null && <p className="note">{note}</p>}

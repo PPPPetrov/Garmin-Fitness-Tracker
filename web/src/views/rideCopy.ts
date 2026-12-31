@@ -94,10 +94,11 @@ export interface EffortRow {
 }
 
 export function effortRows(ride: RideRecord): EffortRow[] {
-  /* A zero in these three is a sensor that was not there, not a figure. */
+  /* A zero in these four is a sensor that was not there, not a figure. */
   const moving = ride.moving_duration_s || null;
   const metres = ride.distance_m || null;
   const calories = ride.calories || null;
+  const cadence = ride.avg_cadence || null;
   const speed = moving != null && metres != null ? (metres / moving) * 3.6 : null;
 
   const row = (
@@ -116,7 +117,7 @@ export function effortRows(ride: RideRecord): EffortRow[] {
     ...row('TSS', ride.training_stress_score, whole),
     ...row('Average heart rate', ride.avg_hr, whole, 'bpm'),
     ...row('Highest heart rate', ride.max_hr, whole, 'bpm'),
-    ...row('Cadence', ride.avg_cadence, whole, 'rpm'),
+    ...row('Cadence', cadence, whole, 'rpm'),
     ...row('Average speed', speed, (v) => num(v, 1), 'km/h'),
     ...row('Moving time', moving, duration),
     ...row('Calories', calories, whole, 'kcal'),
@@ -143,7 +144,7 @@ export function powerRows(curve: RideDetail['powerCurve']): PowerRow[] {
 }
 
 /**
- * Fitness, fatigue and form before and after the day. To one decimal, because a single ride moves
+ * Fitness, fatigue and form before and after the day. To one decimal, because a short ride moves
  * fitness by less than a point; and form is worked out from the two as printed, so the figures on
  * the card always add up.
  */

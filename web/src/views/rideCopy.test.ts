@@ -198,8 +198,9 @@ describe('effortRows', () => {
       distance_m: 0,
       moving_duration_s: 0,
       calories: 0,
+      avg_cadence: 0,
     }).map((r) => r.label);
-    for (const gone of ['Average speed', 'Moving time', 'Calories']) {
+    for (const gone of ['Average speed', 'Moving time', 'Calories', 'Cadence']) {
       assert.ok(!labels.includes(gone), gone);
     }
   });

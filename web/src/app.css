@@ -691,6 +691,25 @@ h1 {
   grid-auto-columns: minmax(0, 1fr);
 }
 
+/* The shorter of a ride's two columns shares out among its cards, and among the rows in them, what
+   the other one is taller by. */
+.ride-column > .card,
+.ride-column .bars,
+.ride-column .rows,
+.ride-column .row {
+  flex: 1 0 auto;
+}
+
+.ride-column .bars {
+  justify-content: space-between;
+}
+
+/* On the narrowest phone a note beside the title goes under it instead of cutting it short. */
+.ride-figures .card-head {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
 /* What is left of a ride with neither zones nor power: one card, or two side by side. */
 .ride-facts {
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -1321,9 +1340,15 @@ code {
 
 /* The same picture as the main one of its card, with each zone's time over its column. */
 .zone-columns-tall {
-  height: 200px;
+  flex: 1;
+  height: auto;
+  min-height: 200px;
   gap: 12px;
   font-size: var(--fs-small);
+}
+
+.zone-columns-tall > span {
+  min-width: 0;
 }
 
 .zone-columns-tall em {
@@ -1336,8 +1361,8 @@ code {
 
 /* One ride among the others: the line is their span, the grey mark the usual one. */
 .range {
-  margin-top: 12px;
-  padding: 8px 7px;
+  margin-top: 10px;
+  padding: 10px 7px;
 }
 
 .range-line {
@@ -1354,9 +1379,10 @@ code {
   transform: translate(-50%, -50%);
 }
 
+/* Taller than the dot and its ring, so a ride like the usual one does not hide it. */
 .range-mark {
   width: 2px;
-  height: 16px;
+  height: 22px;
   border-radius: 1px;
   background: var(--chart-2);
 }
@@ -1913,6 +1939,15 @@ code {
 
   .form-card {
     display: flex;
+  }
+
+  /* Seven columns, each just wide enough for the time over it. */
+  .zone-columns-tall {
+    gap: 6px;
+  }
+
+  .zone-columns-tall em {
+    font-size: 11px;
   }
 
   .hide-phone {

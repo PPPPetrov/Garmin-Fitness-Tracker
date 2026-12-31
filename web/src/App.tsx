@@ -81,15 +81,28 @@ export function App() {
     const onHashChange = () => {
       const from = open.current;
       const to = placeOf(window.location.hash);
-      if (to.screen === 'ride' && from.screen !== 'ride') {
-        listScroll.current = from.screen === 'activities' ? window.scrollY : 0;
-      }
-      arriveAt.current = scrollAfter(from, to, listScroll.current);
+      const y = scrollAfter(from, to, listScroll.current);
+      /* A ride opened from another screen has no place in the list to go back to. */
+      if (to.screen !== 'ride') listScroll.current = y;
+      arriveAt.current = y;
       open.current = to;
       setPlace(to);
     };
+    /* Noted as it moves, not on leaving: on the browser's back and forward the address changes
+       first, then the browser scrolls the page itself, and only then does this hear of it. So a
+       scroll counts only while the list is both what is shown and what the address says. */
+    const onScroll = () => {
+      const shown = open.current.screen === 'activities';
+      if (shown && placeOf(window.location.hash).screen === 'activities') {
+        listScroll.current = window.scrollY;
+      }
+    };
     window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, []);
 
   /* Only once the new screen stands is the page as tall as the place it goes back to. */
