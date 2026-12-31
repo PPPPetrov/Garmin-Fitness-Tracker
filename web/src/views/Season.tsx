@@ -7,7 +7,7 @@ import {
   type SeasonTotals,
 } from '../api';
 import { ColumnLegend, Columns } from '../charts/Columns';
-import { num, typeName } from '../format';
+import { num, thisYear, typeName } from '../format';
 import { seasonHref, type SeasonId } from '../route';
 import { Card, RideLink } from '../ui';
 import {
@@ -39,6 +39,11 @@ export function Season({
     if (ready) setSeasons(ready.seasons);
   }, [ready]);
   const open = ready ? (ready.season ?? 'all') : season;
+  /* Before the first answer, and for a year without a ride, at least the way to the whole history. */
+  const years: (number | 'all')[] =
+    seasons.length > 0
+      ? [...seasons.map((s) => s.year), 'all']
+      : [...(typeof season === 'number' ? [season] : []), 'all'];
   const track = useRef<HTMLElement>(null);
   useEffect(() => {
     const picked = track.current?.querySelector<HTMLElement>('[aria-current]');
@@ -50,25 +55,23 @@ export function Season({
 
   return (
     <>
-      <div className="title-row">
+      <div className="title-row season-title">
         <div className="title-block">
           <h1>
             {open === 'latest' ? 'Season' : seasonTitle(open === 'all' ? null : open)}
           </h1>
           <p className="subtitle">{ready ? seasonFinding(ready) : ' '}</p>
         </div>
-        {seasons.length > 0 && (
-          <nav ref={track} className="seg seg-scroll" aria-label="Season">
-            {[...seasons.map((s) => s.year), 'all' as const].map((id) => (
-              <a key={id} href={seasonHref(id)} aria-current={id === open ? 'page' : undefined}>
-                {id === 'all' ? 'All time' : id}
-              </a>
-            ))}
-          </nav>
-        )}
+        <nav ref={track} className="seg seg-scroll" aria-label="Season">
+          {years.map((id) => (
+            <a key={id} href={seasonHref(id)} aria-current={id === open ? 'page' : undefined}>
+              {id === 'all' ? 'All time' : id}
+            </a>
+          ))}
+        </nav>
       </div>
 
-      {review.state === 'loading' && <Loading />}
+      {review.state === 'loading' && <Loading allTime={season === 'all'} />}
       {review.state === 'error' && <p className="state state-error">{review.message}</p>}
       {ready && (
         <div className="stack">
@@ -105,7 +108,7 @@ export function Season({
 }
 
 function HoursCard({ review }: { review: SeasonReview }) {
-  const { title, name, labels, values, behind } = seasonColumns(review);
+  const { title, name, labels, short, values, behind } = seasonColumns(review);
   /* A season in progress is in the accent, as this week is on Overview. */
   const colour = review.through == null ? 'var(--chart-1)' : 'var(--accent)';
   return (
@@ -130,9 +133,11 @@ function HoursCard({ review }: { review: SeasonReview }) {
     >
       <Columns
         labels={labels}
+        short={short}
         name={name}
         values={values}
         colour={colour}
+        current={review.season == null ? labels.indexOf(String(thisYear())) : undefined}
         behind={behind}
         unit="h"
       />
@@ -217,7 +222,7 @@ function RecordsCard({
 }
 
 /** The final layout with each value a flat bar at its real size: nothing shifts. */
-function Loading() {
+function Loading({ allTime }: { allTime: boolean }) {
   return (
     <div className="stack">
       <div className="grid ride-figures">
@@ -229,9 +234,14 @@ function Loading() {
         ))}
       </div>
       <div className="grid grid-2-1">
-        <Card title="Hours by month">
-          <div className="skeleton skeleton-plot" style={{ height: 300 }} />
-        </Card>
+        <div className="column">
+          <Card title={allTime ? 'Hours by year' : 'Hours by month'}>
+            <div className="skeleton skeleton-plot" style={{ height: 300 }} />
+          </Card>
+          <Card title="Eddington number">
+            <div className="skeleton skeleton-value" />
+          </Card>
+        </div>
         <Card title="Records">
           <div className="skeleton skeleton-plot" style={{ height: 300 }} />
         </Card>

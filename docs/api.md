@@ -422,9 +422,10 @@ ride, which on 1 January is still the old one.
 
 - `through` is today for the season in progress and `null` for a finished one. `before` is the year
   before up to the same day, or the whole of it when the season is finished. It is `null` when that
-  year has no ride, and when the history starts in it later than January.
+  year has no ride by then, and when the history starts in it later than January.
 - `seasons` are whole years, newest first, unlike in `/api/seasons`.
-- `months` are twelve; `before` is the whole month a year earlier. `null` for `all`.
+- `months` are twelve; `before` is the whole month a year earlier, also while that year has no ride by
+  this day yet, and `null` when it is no yardstick at all. `null` for `all`.
 - `records` come for every ride first (`type` is `null`), then for `road_biking` and
   `mountain_biking` where the season has such rides and others too. A distance or a climb of zero is no
   record, and a tie stays with the earlier ride.

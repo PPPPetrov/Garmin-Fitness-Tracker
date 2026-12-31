@@ -10,18 +10,24 @@ import { useWidth } from './useWidth';
  */
 export function Columns({
   labels,
+  short,
   name,
   values,
   colour,
+  current,
   behind,
   unit,
   height: tallest = 300,
 }: {
   labels: string[];
+  /** What the axis says instead where the labels would touch. */
+  short: string[];
   name: string;
   /** Null for a period still to come. */
   values: (number | null)[];
   colour: string;
+  /** The one still in progress among finished ones, drawn in the accent. */
+  current?: number;
   behind: { name: string; values: number[] } | null;
   unit: string;
   height?: number;
@@ -45,8 +51,8 @@ export function Columns({
   const centre = (i: number) => padLeft + (i + 0.5) * band;
   const wide = Math.min(48, band * 0.72);
   const narrow = behind == null ? wide : wide * 0.56;
-  /* A letter each where twelve names would touch. */
-  const short = band < 32 && labels.length > 7;
+  const onAxis = band < 36 ? short : labels;
+  const colourOf = (i: number) => (i === current ? 'var(--accent)' : colour);
 
   const column = (i: number, value: number, columnWidth: number) => {
     const top = y(value);
@@ -98,7 +104,7 @@ export function Columns({
           (v, i) => v > 0 && <path key={i} d={column(i, v, wide)} fill="var(--chart-2-dim)" />,
         )}
         {values.map(
-          (v, i) => v != null && v > 0 && <path key={i} d={column(i, v, narrow)} fill={colour} />,
+          (v, i) => v != null && v > 0 && <path key={i} d={column(i, v, narrow)} fill={colourOf(i)} />,
         )}
         {labels.map((label, i) => (
           <text
@@ -109,7 +115,7 @@ export function Columns({
             fontSize="12"
             fill="var(--muted)"
           >
-            {short ? label.slice(0, 1) : label}
+            {onAxis[i]}
           </text>
         ))}
       </svg>
@@ -120,7 +126,7 @@ export function Columns({
           onLeft={hover >= labels.length / 2}
           title={labels[hover]!}
           rows={[
-            { name, colour, text: text(values[hover]) },
+            { name, colour: colourOf(hover), text: text(values[hover]) },
             ...(behind
               ? [{ name: behind.name, colour: 'var(--chart-2-dim)', text: text(behind.values[hover]) }]
               : []),

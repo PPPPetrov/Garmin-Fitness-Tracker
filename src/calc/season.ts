@@ -66,8 +66,12 @@ export interface SeasonReview {
   /** Every season with a ride, whole, newest first. */
   seasons: SeasonTotals[];
   totals: Totals;
+  /** Null when there is no such ride, or that year is no yardstick. */
   before: SeasonTotals | null;
-  /** Twelve months, `before` being the whole month a year earlier. Null for all time. */
+  /**
+   * Twelve months, `before` being the whole month a year earlier, also while that year has no ride by
+   * this day yet. Null for all time.
+   */
   months: { hours: number; before: number | null }[] | null;
   records: Records[];
   eddington: Eddington;
@@ -109,8 +113,11 @@ export function seasonReview(
     since: string;
   };
   const inProgress = year === Number(now.slice(0, 4));
-  /* A history that begins in October makes that year a short one, and no yardstick. */
-  const yardstick = year != null && !(since.startsWith(`${year - 1}-`) && since.slice(5, 7) !== '01');
+  /* A history that begins late in a year makes it a short one, and no yardstick. */
+  const yardstick =
+    year != null &&
+    seasons.some((s) => s.year === year - 1) &&
+    !(since.startsWith(`${year - 1}-`) && since.slice(5, 7) !== '01');
 
   const before = yardstick
     ? totalsOf(year - 1, inProgress ? now.slice(5) : '12-31', database)
@@ -126,7 +133,7 @@ export function seasonReview(
       .prepare(`SELECT ${TOTALS_SQL} FROM activity WHERE local_date BETWEEN ? AND ?`)
       .get(from, to) as Totals,
     before,
-    months: year == null ? null : monthsOf(year, before != null, database),
+    months: year == null ? null : monthsOf(year, yardstick, database),
     records: recordsOf(from, to, database),
     eddington: eddingtonIn(year, inProgress, database),
   };

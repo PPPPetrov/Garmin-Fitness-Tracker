@@ -183,7 +183,7 @@ Hand-drawn SVG in `web/src/charts/`, measured in real pixels with a `ResizeObser
   the plot, and only when there is a label to put there.
 - **A projection is drawn in the dim step of its series, continuous with the history.**
 - **A period still in progress is in the accent**: this week's bar, this year's. A finished season's
-  columns are amber.
+  columns are amber, and so are the years before this one on All time.
 - **What a column is held against stands behind it**, wider and grey, so it shows whichever is taller. A
   month still to come has no column.
 - On a phone a plot is no taller than 200–220px, so the next card starts on the same screen.

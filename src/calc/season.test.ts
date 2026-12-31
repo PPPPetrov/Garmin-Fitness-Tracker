@@ -111,7 +111,7 @@ describe('seasonReview: against the year before', () => {
 
   it('does not use the year the history starts in, unless it starts in January', () => {
     const late = history();
-    late.ride('2024-10-12');
+    late.ride('2024-09-03');
     late.ride('2025-02-01');
     late.ride('2026-02-01');
     assert.equal(late.review(2025).before, null);
@@ -129,6 +129,17 @@ describe('seasonReview: against the year before', () => {
     ride('2023-01-10');
     ride('2025-02-01');
     assert.equal(review(2025).before, null);
+  });
+
+  it('keeps the months of the year before while it has no ride by the same day', () => {
+    const { ride, review } = history();
+    ride('2025-02-01');
+    ride('2026-01-20');
+    ride('2026-07-01');
+    ride('2027-01-02');
+    const season = review(2027, '2027-01-04');
+    assert.equal(season.before, null);
+    assert.equal(season.months![6]!.before, 1);
   });
 
   it('gives the hours of all twelve months beside the whole year before', () => {
@@ -163,11 +174,21 @@ describe('seasonReview: records', () => {
     assert.equal(idOf(all!.climb), high);
   });
 
-  it('leaves a tie with the ride that was there first', () => {
+  it('leaves a tie with the ride, and the week, that was there first', () => {
     const { ride, review } = history();
-    ride('2026-03-01');
-    const first = ride('2026-02-01');
-    assert.equal(idOf(review(2026).records[0]!.distance), first);
+    ride('2026-03-02');
+    ride('2026-02-02', { start_time_local: '2026-02-02 18:00:00' });
+    const first = ride('2026-02-02', { start_time_local: '2026-02-02 07:00:00' });
+    ride('2026-03-03');
+    const [all] = review(2026).records;
+    assert.equal(idOf(all!.distance), first);
+    assert.equal(all!.week!.week_start, '2026-02-02');
+  });
+
+  it('has no best week when no ride has a time', () => {
+    const { ride, review } = history();
+    ride('2026-02-01', { duration_s: null });
+    assert.equal(review(2026).records[0]!.week, null);
   });
 
   it('has no record for what was never measured', () => {
@@ -243,11 +264,11 @@ describe('seasonReview: the Eddington number', () => {
 describe('seasonReview: all time', () => {
   it('adds up the whole history and is held against nothing', () => {
     const { ride, review } = history();
-    ride('2024-10-12');
+    ride('2024-09-03');
     ride('2026-02-01');
     const all = review('all');
     assert.equal(all.season, null);
-    assert.equal(all.since, '2024-10-12');
+    assert.equal(all.since, '2024-09-03');
     assert.deepEqual(all.totals, { rides: 2, hours: 2, km: 60, elevation_m: 600 });
     assert.equal(all.before, null);
     assert.equal(all.months, null);

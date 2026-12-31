@@ -12,6 +12,8 @@ import {
   typeName,
 } from '../format';
 
+const rides = (n: number) => `${num(n)} ride${n === 1 ? '' : 's'}`;
+
 export function seasonTitle(season: number | null): string {
   return season == null ? 'All time' : `Season ${season}`;
 }
@@ -19,7 +21,7 @@ export function seasonTitle(season: number | null): string {
 /** The line under the title: how this season went, held against the one before it. */
 export function seasonFinding(review: SeasonReview): string {
   const { season, through, since, seasons, totals, before } = review;
-  if (season == null) return `${num(totals.rides)} rides since ${longDate(since)}.`;
+  if (season == null) return `${rides(totals.rides)} since ${longDate(since)}.`;
   /* On the last day of the year the same days are the whole of both. */
   const byThisDay = through != null && !through.endsWith('-12-31') ? ' by this day' : '';
 
@@ -27,12 +29,15 @@ export function seasonFinding(review: SeasonReview): string {
     if (since.startsWith(`${season}-`)) {
       return `Your first season on record, from ${shortDate(since)}.`;
     }
-    if (since.startsWith(`${season - 1}-`)) return 'No whole season before it to compare with.';
+    if (since.startsWith(`${season - 1}-`) && since.slice(5, 7) !== '01') {
+      return 'No whole season before it to compare with.';
+    }
     const ridden = seasons.some((s) => s.year === season - 1);
     return `No rides in ${season - 1}${ridden ? byThisDay : ''} to compare it with.`;
   }
-  if (before.km === 0) {
-    return `${num(totals.rides)} rides, against ${num(before.rides)} in ${before.year}${byThisDay}.`;
+  /* No distance is one that was not measured, and says nothing about the other. */
+  if (before.km === 0 || totals.km === 0) {
+    return `${rides(totals.rides)}, against ${num(before.rides)} in ${before.year}${byThisDay}.`;
   }
 
   const gap = totals.km - before.km;
@@ -57,15 +62,18 @@ export function seasonFigures({ totals, before }: SeasonReview): SeasonFigure[] 
     unit: string | null,
     now: number,
     then: number | undefined,
+    print: (value: number) => string = num,
   ): SeasonFigure => ({
     title,
-    figure: num(now),
+    figure: print(now),
     unit,
-    before: then == null ? null : `${num(then)} in ${before!.year}`,
+    before: then ? `${print(then)} in ${before!.year}` : null,
   });
+  /* In the first days of a year one short ride would round to no hours at all. */
+  const hours = (value: number) => num(value, value < 10 ? 1 : 0);
   return [
     ...(totals.km > 0 ? [figure('Distance', 'km', totals.km, before?.km)] : []),
-    figure('Time', 'h', totals.hours, before?.hours),
+    figure('Time', 'h', totals.hours, before?.hours, hours),
     ...(totals.elevation_m > 0
       ? [figure('Climb', 'm', totals.elevation_m, before?.elevation_m)]
       : []),
@@ -77,6 +85,8 @@ export interface SeasonColumns {
   title: string;
   name: string;
   labels: string[];
+  /** The same where there is no room for them. */
+  short: string[];
   /** Null for a month still to come: no column, rather than one of nothing. */
   values: (number | null)[];
   behind: { name: string; values: number[] } | null;
@@ -87,7 +97,6 @@ export function seasonColumns({
   season,
   through,
   seasons,
-  before,
   months,
 }: SeasonReview): SeasonColumns {
   if (season == null || months == null) {
@@ -96,20 +105,22 @@ export function seasonColumns({
       title: 'Hours by year',
       name: 'Hours',
       labels: oldestFirst.map((s) => String(s.year)),
+      short: oldestFirst.map((s) => `'${String(s.year).slice(2)}`),
       values: oldestFirst.map((s) => s.hours),
       behind: null,
     };
   }
   const reached = through == null ? 12 : Number(through.slice(5, 7));
+  const labels = months.map((_, i) => monthName(`${season}-${i + 1}`));
   return {
     title: 'Hours by month',
     name: String(season),
-    labels: months.map((_, i) => monthName(`${season}-${i + 1}`)),
+    labels,
+    short: labels.map((label) => label.slice(0, 1)),
     values: months.map((m, i) => (i < reached ? m.hours : null)),
-    behind:
-      before == null
-        ? null
-        : { name: String(before.year), values: months.map((m) => m.before ?? 0) },
+    behind: months.every((m) => m.before == null)
+      ? null
+      : { name: String(season - 1), values: months.map((m) => m.before ?? 0) },
   };
 }
 
@@ -133,7 +144,7 @@ export interface RecordRow {
 }
 
 export function recordRows(records: SeasonRecords, withYear: boolean): RecordRow[] {
-  const rides = [
+  const best = [
     { label: 'Longest ride', best: records.distance, unit: 'km', print: (m: number) => km(m) },
     { label: 'Longest time', best: records.time, unit: null, print: duration },
     { label: 'Biggest climb', best: records.climb, unit: 'm', print: (m: number) => num(m) },
@@ -145,16 +156,16 @@ export function recordRows(records: SeasonRecords, withYear: boolean): RecordRow
       { label, figure: print(best.value), unit, note: `${day} · ${name}`, rideId: best.activity_id },
     ];
   });
-  if (records.week == null) return rides;
+  if (records.week == null) return best;
 
   const { week_start, hours, rides: count } = records.week;
   return [
-    ...rides,
+    ...best,
     {
       label: 'Best week',
       figure: num(hours, 1),
       unit: 'h',
-      note: `${weekSpan(week_start, withYear)} · ${num(count)} ride${count === 1 ? '' : 's'}`,
+      note: `${weekSpan(week_start, withYear)} · ${rides(count)}`,
       rideId: null,
     },
   ];

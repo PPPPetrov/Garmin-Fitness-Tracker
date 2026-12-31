@@ -522,10 +522,18 @@ h1 {
 /* As many seasons as there are years: past the width of the screen they scroll in their track. */
 .seg-scroll {
   position: relative;
-  flex: none;
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+/* The finding keeps room for a line of words, and the switch beside it scrolls in the rest. */
+.season-title .title-block {
+  flex: 1 0 280px;
+}
+
+.season-title .seg {
+  min-width: 0;
 }
 
 /* A track that takes the full width, its options sharing it. */
@@ -1441,6 +1449,7 @@ code {
 
 .records .row {
   flex: 1 0 60px;
+  max-height: 96px;
 }
 
 .seg + .records {
@@ -1977,6 +1986,10 @@ code {
 
   .seg {
     align-self: flex-start;
+  }
+
+  .season-title .title-block {
+    flex: none;
   }
 
   /* Close enough that the one past the edge is cut in the middle, and so seen to be there. */

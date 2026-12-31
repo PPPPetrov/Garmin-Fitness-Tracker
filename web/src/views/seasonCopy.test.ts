@@ -68,11 +68,11 @@ describe('seasonFinding', () => {
 
   it('claims nothing for a season with no other to be held against', () => {
     assert.equal(
-      seasonFinding(review({ season: 2023, before: null, since: '2023-10-12' })),
-      'Your first season on record, from 12 Oct.',
+      seasonFinding(review({ season: 2023, before: null, since: '2023-09-03' })),
+      'Your first season on record, from 3 Sep.',
     );
     assert.equal(
-      seasonFinding(review({ season: 2025, before: null, since: '2024-10-12' })),
+      seasonFinding(review({ season: 2025, before: null, since: '2024-09-03' })),
       'No whole season before it to compare with.',
     );
     assert.equal(
@@ -86,17 +86,33 @@ describe('seasonFinding', () => {
   it('says when the year before had only started later', () => {
     const early = review({ season: 2026, through: '2026-03-01', before: null });
     assert.equal(seasonFinding(early), 'No rides in 2025 by this day to compare it with.');
+    /* A history from January is a whole season, only not one with a ride this early in it. */
+    assert.equal(
+      seasonFinding({ ...early, since: '2025-01-20' }),
+      'No rides in 2025 by this day to compare it with.',
+    );
   });
 
-  it('counts rides when the year before has no distance', () => {
-    const indoors = review({ totals: totals(500, 80), before: year(2024, 0, 60) });
-    assert.equal(seasonFinding(indoors), '80 rides, against 60 in 2024.');
+  it('counts rides when either year has no distance', () => {
+    const outdoors = review({ totals: totals(500, 80), before: year(2024, 0, 60) });
+    assert.equal(seasonFinding(outdoors), '80 rides, against 60 in 2024.');
+    const indoors = review({ totals: totals(0, 1), before: year(2024, 500, 60) });
+    assert.equal(seasonFinding(indoors), '1 ride, against 60 in 2024.');
+  });
+
+  it('is not the biggest beside one just as big', () => {
+    const equal = review({ seasons: [year(2025, 3000), year(2024, 2000), year(2023, 3000)] });
+    assert.equal(seasonFinding(equal), '50% more km than 2024.');
   });
 
   it('says how far the whole history goes', () => {
     assert.equal(
       seasonFinding(review({ season: null, before: null, totals: totals(6900, 1234) })),
       '1,234 rides since 5 Jan 2023.',
+    );
+    assert.equal(
+      seasonFinding(review({ season: null, before: null, totals: totals(30, 1) })),
+      '1 ride since 5 Jan 2023.',
     );
   });
 });
@@ -121,6 +137,23 @@ describe('seasonFigures', () => {
       [['Time', null], ['Rides', null]],
     );
   });
+
+  it('holds nothing against a year that never measured it', () => {
+    const before = { ...year(2024, 0), elevation_m: 0 };
+    assert.deepEqual(
+      seasonFigures(review({ before })).map((f) => f.before),
+      [null, '200 in 2024', null, '100 in 2024'],
+    );
+  });
+
+  it('gives a few hours with a decimal, so that one short ride is not none', () => {
+    const early = review({
+      totals: { ...totals(12, 1), hours: 0.4 },
+      before: { ...year(2024, 20, 1), hours: 9.6 },
+    });
+    const time = seasonFigures(early).find((f) => f.title === 'Time')!;
+    assert.deepEqual([time.figure, time.before], ['0.4', '9.6 in 2024']);
+  });
 });
 
 describe('seasonColumns', () => {
@@ -137,6 +170,17 @@ describe('seasonColumns', () => {
   it('draws no column for a month still to come', () => {
     const { values } = seasonColumns(review({ through: '2025-03-10' }));
     assert.deepEqual(values.slice(0, 4), [10, 10, 10, null]);
+  });
+
+  it('keeps the year before behind while it has no ride by this day to compare with', () => {
+    const early = review({ season: 2026, through: '2026-01-04', before: null });
+    assert.deepEqual(seasonColumns(early).behind, { name: '2025', values: Array(12).fill(5) });
+  });
+
+  it('shortens months to a letter and years to two figures', () => {
+    assert.deepEqual(seasonColumns(review()).short.slice(0, 3), ['J', 'F', 'M']);
+    const all = seasonColumns(review({ season: null, months: null, before: null }));
+    assert.deepEqual(all.short, ["'23", "'24", "'25", "'26"]);
   });
 
   it('has nothing behind when there is no year to compare with', () => {
