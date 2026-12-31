@@ -107,6 +107,7 @@ Each answers one question, and the biggest block on it is the answer.
 | Planning | Where would my form be on the day, if I rode this much until then? | Three KPI cards (form and fitness on the day, what is left to go); the projection chart beside the scenario controls; what happens along the way beside what the figures rest on. One saved plan, picked as Rest, Usual, Taper or Custom and saved as it changes |
 | Activities | Find the ride I am thinking of. | A type filter in the title row, one card holding the table, paging in its footer with the range stated |
 | One ride | Was this ride hard or easy for me? | Four cards (time, distance, climb, load), each beside the usual ride of its kind; time in zone and best power beside the effort and what the day did to fitness and form |
+| One season | How did the season go, and what is there to beat? | The seasons as a switch in the title row; four cards (distance, time, climb, rides), each over the year before; hours by month and the Eddington number beside the records |
 
 On the screens after Overview the finding is the line under the title.
 
@@ -117,6 +118,18 @@ left: the same filter, the same page, the same place on it.
 "Usual" is the middle ride of the same type in the year before this one. Only earlier rides count, so
 riding more does not move what a ride is held against. With fewer than five of them there is nothing
 to call usual: the line under the title says so and the figures stand alone.
+
+One season has no button either. It opens from the season card on Overview and from a year on Trends, at
+`#season/2026` or `#season/all`, and the rail keeps Trends marked. `#season` alone is the newest season
+with a ride, so a new year does not open on an empty screen.
+
+A season in progress is held against the same days of the year before, and a finished one against the
+whole of it. Trends counts every year only up to today, so a finished year is shorter there. The year the
+history starts in is no yardstick unless it starts in January: a short year would make the next one look
+like a leap.
+
+The records are for all rides, and for road and mountain apart, because the longer road rides would hide
+the mountain ones. A trainer ride counts among all of them.
 
 The search finds rides by name or place, so it always answers on Activities: typing anywhere
 moves there and filters as you type.
@@ -169,7 +182,10 @@ Hand-drawn SVG in `web/src/charts/`, measured in real pixels with a `ResizeObser
 - **Annotate the event that matters**: a thin marker and a 12px label in a row reserved above
   the plot, and only when there is a label to put there.
 - **A projection is drawn in the dim step of its series, continuous with the history.**
-- **A period still in progress is in the accent**: this week's bar, this year's.
+- **A period still in progress is in the accent**: this week's bar, this year's. A finished season's
+  columns are amber.
+- **What a column is held against stands behind it**, wider and grey, so it shows whichever is taller. A
+  month still to come has no column.
 - On a phone a plot is no taller than 200–220px, so the next card starts on the same screen.
 
 `Mini.tsx` holds the small pictures: two lines, a column per week, a column per zone, and the range
