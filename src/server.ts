@@ -21,7 +21,9 @@ import { seasonReview, TOTALS_SQL } from './calc/season.js';
 import { weeksInRange } from './calc/weeks.js';
 import { zonesInRange } from './calc/zones.js';
 import { config } from './config.js';
+import { activityFilter } from './db/activityFilter.js';
 import { db } from './db/index.js';
+import { exportRoutes } from './routes/export.js';
 import { planningRoutes } from './routes/planning.js';
 import { syncRoutes } from './routes/sync.js';
 import { createSyncRunner } from './sync/runner.js';
@@ -36,6 +38,7 @@ app.use('/api/*', async (c, next) => {
 });
 
 app.route('/api/planning', planningRoutes());
+app.route('/api/export', exportRoutes());
 
 const syncRunner = createSyncRunner();
 app.route('/api/sync', syncRoutes({ runner: syncRunner }));
@@ -119,30 +122,7 @@ app.get('/api/zones', (c) => {
 app.get('/api/activities', (c) => {
   const limit = Math.min(Number(c.req.query('limit') ?? 50), 200);
   const offset = Number(c.req.query('offset') ?? 0);
-  const type = c.req.query('type');
-  const search = c.req.query('search');
-  const from = c.req.query('from');
-  const to = c.req.query('to');
-
-  const where: string[] = [];
-  const params: unknown[] = [];
-  if (type) {
-    where.push('activity_type = ?');
-    params.push(type);
-  }
-  if (search) {
-    where.push('(activity_name LIKE ? OR location_name LIKE ?)');
-    params.push(`%${search}%`, `%${search}%`);
-  }
-  if (from) {
-    where.push('local_date >= ?');
-    params.push(from);
-  }
-  if (to) {
-    where.push('local_date <= ?');
-    params.push(to);
-  }
-  const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const { clause, params } = activityFilter(c.req.query());
 
   const database = db();
   const total = (

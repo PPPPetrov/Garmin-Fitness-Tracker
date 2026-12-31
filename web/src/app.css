@@ -423,6 +423,16 @@ h1 {
   flex: none;
 }
 
+/* A download is a link, and stands as tall as the field beside it. */
+.title-actions .btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
 /* ---------------- controls ---------------- */
 
 .btn {
@@ -2017,6 +2027,7 @@ code {
 
   .title-actions .field {
     flex: 1;
+    min-width: 0;
   }
 
   .seg {
@@ -2106,6 +2117,17 @@ code {
   /* The mark alone: the name gives its room to how old the data is. */
   .brand-name {
     display: none;
+  }
+}
+
+/* Too narrow for the filter beside its two downloads: it would be cut to "All typ". */
+@media (max-width: 359px) {
+  .title-actions {
+    flex-wrap: wrap;
+  }
+
+  .title-actions .field {
+    flex-basis: 100%;
   }
 }
 
