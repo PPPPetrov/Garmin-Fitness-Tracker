@@ -9,7 +9,7 @@ The code is [`src/calc/planning.ts`](../src/calc/planning.ts), with the routes i
 [`src/routes/planning.ts`](../src/routes/planning.ts); the tests are
 [`src/calc/planning.test.ts`](../src/calc/planning.test.ts) and
 [`src/routes/planning.test.ts`](../src/routes/planning.test.ts). The endpoints are
-[`/api/planning`](api.md#get-apiplanning).
+`/api/planning`.
 
 ## The input: a share of the usual load
 

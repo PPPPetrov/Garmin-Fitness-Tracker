@@ -8,7 +8,7 @@ rider does: **efficiency**, **critical power** and **ramp rate**, all worked out
 
 The code is [`src/calc/performance.ts`](../src/calc/performance.ts); the tests are
 [`src/calc/performance.test.ts`](../src/calc/performance.test.ts). The endpoint is
-[`GET /api/performance`](api.md#get-apiperformance).
+`GET /api/performance`.
 
 ## Efficiency
 
