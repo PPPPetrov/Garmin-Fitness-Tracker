@@ -10,7 +10,8 @@ import {
 } from '../api';
 import { LineChart, LineLegend, type Annotation } from '../charts/Line';
 import { addDays, DASH, dayDate, num, shortDate, signed } from '../format';
-import { Card } from '../ui';
+import { Card, Row } from '../ui';
+import { PlanProgressCards } from './PlanProgress';
 import { formCaption, planningFinding, pointsText } from './planningCopy';
 import {
   cleanName,
@@ -43,7 +44,7 @@ const INFO = {
   projection:
     'The same arithmetic as the history, fed an assumed load instead of a measured one. It says what would happen if you rode exactly like this, not what to ride.',
   scenario:
-    'Rest, Usual and Taper are names for common shapes, not advice. The load is spread evenly across the days. Real riding is not, and a hard ride a day or two before the event leaves form lower than shown. The usual is your own last four weeks, not a target. Every change is saved.',
+    'Rest, Usual and Taper are names for common shapes, not advice. The load is spread evenly across the days. Real riding is not, and a hard ride a day or two before the event leaves form lower than shown. The usual is your own four weeks before the plan began, not a target. Every change is saved.',
 };
 
 /** The screen's question: where will I be on the day that matters? */
@@ -328,7 +329,7 @@ export function Planning() {
 
               <div className="control-actions">
                 <span className="caption">
-                  {busy ? 'Saving…' : report.plan ? 'Saved' : 'Changes are saved as you make them'}
+                  {busy ? 'Saving…' : savedText(report, today)}
                 </span>
                 {report.plan && (
                   <button
@@ -344,6 +345,8 @@ export function Planning() {
             </div>
           </Card>
         </div>
+
+        {report.progress && <PlanProgressCards progress={report.progress} />}
 
         <div className="grid grid-1-1">
           <Card title="Along the way">
@@ -424,6 +427,14 @@ function draftFrom(report: PlanningReport, today: string): SavedPlan {
     return { ...draft, beforePct: afterPct, switchDate: eventDate };
   }
   return draft;
+}
+
+/** Whether the controls hold the saved plan, and the day it is counted from. */
+function savedText({ plan, scenario }: PlanningReport, today: string): string {
+  const from = plan?.phases[0]?.from;
+  /* Once its event has been, the saved plan is no longer the one on the controls. */
+  if (scenario.source !== 'saved' || from === undefined) return 'Changes are saved as you make them';
+  return `Saved, counted from ${from === today ? 'today' : shortDate(from)}`;
 }
 
 /** What a preset rides, in points. */
@@ -554,33 +565,6 @@ function Kpi({ figure, unit, caption }: { figure: string; unit?: string; caption
       </div>
       <div className="caption">{caption}</div>
     </>
-  );
-}
-
-function Row({
-  name,
-  sub,
-  figure,
-  unit,
-  small,
-}: {
-  name: string;
-  sub: string;
-  figure: string;
-  unit?: string;
-  small?: boolean;
-}) {
-  return (
-    <div className="row">
-      <div className="row-main">
-        <div className="row-name">{name}</div>
-        <div className="row-sub">{sub}</div>
-      </div>
-      <div className="row-figure" style={small ? { fontSize: 'var(--fs-small)' } : undefined}>
-        {figure === DASH ? <span className="dash">{DASH}</span> : figure}
-        {unit && <span className="unit"> {unit}</span>}
-      </div>
-    </div>
   );
 }
 

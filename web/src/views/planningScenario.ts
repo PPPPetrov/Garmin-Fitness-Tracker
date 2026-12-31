@@ -99,7 +99,7 @@ export function cleanName(name: string | null): string | null {
  */
 export function isAnotherPlan(
   draft: SavedPlan,
-  { plan, scenario }: Pick<PlanningReport, 'plan' | 'scenario'>,
+  { plan, scenario }: { plan: SavedPlan | null; scenario: PlanningReport['scenario'] },
   today: string,
 ): boolean {
   const name = scenario.source === 'saved' ? (plan?.name ?? null) : null;

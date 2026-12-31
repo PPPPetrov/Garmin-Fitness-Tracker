@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { DASH } from './format';
 import { rideHref } from './route';
 
 /**
@@ -61,6 +62,34 @@ function Info({ children }: { children: ReactNode }) {
         {children}
       </span>
     </button>
+  );
+}
+
+/** One figure of a list inside a card, with its name and a line on what it is. */
+export function Row({
+  name,
+  sub,
+  figure,
+  unit,
+  small,
+}: {
+  name: string;
+  sub: string;
+  figure: string;
+  unit?: string;
+  small?: boolean;
+}) {
+  return (
+    <div className="row">
+      <div className="row-main">
+        <div className="row-name">{name}</div>
+        <div className="row-sub">{sub}</div>
+      </div>
+      <div className="row-figure" style={small ? { fontSize: 'var(--fs-small)' } : undefined}>
+        {figure === DASH ? <span className="dash">{DASH}</span> : figure}
+        {unit && <span className="unit"> {unit}</span>}
+      </div>
+    </div>
   );
 }
 

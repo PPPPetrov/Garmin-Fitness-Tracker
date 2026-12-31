@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { PlanningReport } from '../api';
+import type { PlanningReport, PlanProgress } from '../api';
 import {
   formCaption,
   planningFinding,
   phaseText,
   pointsText,
+  progressRows,
+  progressSpan,
   scenarioClause,
 } from './planningCopy.js';
 
@@ -50,6 +52,47 @@ describe('phaseText', () => {
     assert.equal(phaseText(50), 'ride half your usual');
     assert.equal(phaseText(100), 'ride your usual');
     assert.equal(phaseText(75), 'ride 75% of your usual');
+  });
+});
+
+describe('progressRows / progressSpan', () => {
+  const progress: PlanProgress = {
+    from: '2026-10-05',
+    to: '2026-10-24',
+    eventDate: '2026-11-15',
+    finished: false,
+    load: { planned: 800.4, actual: 912.6 },
+    fitness: { planned: 40.04, actual: 42.56 },
+    form: { planned: 12.31, actual: -3.2 },
+    unmeasured: 0,
+    days: [],
+  };
+
+  it('gives each figure with the planned one under its name', () => {
+    assert.deepEqual(progressRows(progress), [
+      { name: 'Load ridden', sub: '800 planned by now', figure: '913' },
+      { name: 'Fitness', sub: '40.0 planned by now', figure: '42.6' },
+      { name: 'Form on the day', sub: '+12.3 as planned', figure: '−3.2' },
+    ]);
+    assert.equal(progressSpan(progress), 'since 5 Oct');
+  });
+
+  it('speaks of a finished plan as done', () => {
+    const done = { ...progress, finished: true };
+    assert.deepEqual(
+      progressRows(done).map((row) => row.sub),
+      ['800 planned', '40.0 planned', '+12.3 as planned'],
+    );
+    assert.equal(progressSpan(done), '5 Oct to 15 Nov');
+  });
+
+  it('names the rides without a load only when there are any', () => {
+    assert.deepEqual(progressRows({ ...progress, unmeasured: 1 }).at(-1), {
+      name: 'Not counted',
+      sub: 'A ride with no load',
+      figure: '1',
+    });
+    assert.equal(progressRows({ ...progress, unmeasured: 3 }).at(-1)!.sub, 'Rides with no load');
   });
 });
 

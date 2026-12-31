@@ -832,6 +832,12 @@ h1 {
   white-space: nowrap;
 }
 
+/* A legend can wrap and a title cannot, so on a narrow card the legend gives way first: by so
+   much more that the title does not lose the fraction of a pixel that cuts its last word. */
+.card-aside:has(.legend) {
+  flex-shrink: 10000;
+}
+
 .card-body {
   display: flex;
   flex: 1;
