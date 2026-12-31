@@ -29,6 +29,6 @@ coverage/
 .DS_Store
 .taste-skill/
 
-# Working designs and plans. They stay on this machine; docs/ says what was built and why.
+# Working designs and plans. They stay on this machine; docs/ says how the figures are worked out.
 docs/superpowers/
 .superpowers/
