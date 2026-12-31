@@ -59,6 +59,20 @@ failed. A failed sync is written to the server's log and leaves the server runni
 
 ---
 
+## `POST /api/sync/auto`
+
+Starts the same sync, but only when one is due. The page calls it when it is opened and when it
+comes back to the front; the server alone decides.
+
+- `200 { "started": true }`
+- `200 { "started": false }` when nothing was started, which is not an error
+
+A sync is due when the last attempt started more than an hour ago, or there has been none. Attempts
+count whatever their outcome, so a sync that fails is not tried again on every visit. Nothing starts
+while a sync is running, without `GARMIN_PERSONAL_API_KEY`, or with `AUTO_SYNC=off`.
+
+---
+
 ## `GET /api/overview`
 
 Everything the Overview screen needs, in one request.

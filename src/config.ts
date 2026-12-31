@@ -14,6 +14,11 @@ function required(name: string): string {
   return value;
 }
 
+/** Whether the app syncs by itself. On unless the setting says no, in any of the usual words. */
+export function autoSyncEnabled(value: string | undefined): boolean {
+  return !['off', 'false', 'no', '0'].includes((value ?? '').trim().toLowerCase());
+}
+
 export const config = {
   /**
    * Read lazily: browsing a database that is already imported needs no Garmin key, so
@@ -23,6 +28,9 @@ export const config = {
   get apiKey(): string {
     return required('GARMIN_PERSONAL_API_KEY');
   },
+  /** Whether there is a key at all, for asking without the error above. */
+  hasApiKey: Boolean(process.env.GARMIN_PERSONAL_API_KEY),
+  autoSync: autoSyncEnabled(process.env.AUTO_SYNC),
   baseUrl: process.env.GARMIN_PERSONAL_API_BASE_URL ?? 'https://personal.connectapi.garmin.com',
   databasePath: resolve(process.env.DATABASE_PATH ?? './data/garmin.db'),
   fitCachePath: resolve(process.env.FIT_CACHE_PATH ?? './data/fit-cache'),
