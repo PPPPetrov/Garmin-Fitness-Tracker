@@ -15,7 +15,8 @@ the same on every load, and it fades into a near-black ground.
 On top of it sit three things:
 
 - **The rail**, a column of 48px round buttons, one per screen. The current one is filled in
-  the text colour; the rest are outlined. A button's name appears beside it on hover and focus.
+  the text colour; the rest are outlined. A button's name appears beside it on hover and focus. Its icons are
+  solid; those on cards and controls are lines.
 - **The header**: the mark, the ride search in the middle, and on the right how fresh the data
   is and the Sync button.
 - **The cards**: every block of figures is a pane of dark glass with 22px corners, holding a

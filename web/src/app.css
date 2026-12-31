@@ -331,7 +331,8 @@ a {
   margin: 0 auto;
   border: 1px solid var(--border);
   border-radius: 50%;
-  background: rgba(20, 21, 17, 0.6);
+  /* Opaque, or the ridges of the scene run through the icons. */
+  background: #151612;
   transition:
     background-color 0.15s,
     border-color 0.15s;
@@ -339,7 +340,7 @@ a {
 
 .rail-item:hover .rail-icon {
   border-color: var(--control);
-  background: rgba(60, 60, 50, 0.8);
+  background: #33342b;
 }
 
 .rail-item[aria-current='page'] .rail-icon {

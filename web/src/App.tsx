@@ -2,14 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DataVersion, syncApi, type Status } from './api';
 import { isoDaysAgo, monthYear, num } from './format';
 import {
-  BikeIcon,
+  ActivitiesIcon,
   CalendarIcon,
-  FlagIcon,
-  GaugeIcon,
-  HomeIcon,
+  OverviewIcon,
+  PerformanceIcon,
+  PlanningIcon,
   SearchIcon,
   SyncIcon,
-  TrendIcon,
+  TrendsIcon,
 } from './icons';
 import { placeOf, scrollAfter, type Place, type ScreenId } from './route';
 import { Scene } from './Scene';
@@ -24,11 +24,11 @@ import { Season } from './views/Season';
 import { Trends } from './views/Trends';
 
 const VIEWS: { id: ScreenId; label: string; icon: () => JSX.Element }[] = [
-  { id: 'overview', label: 'Overview', icon: HomeIcon },
-  { id: 'trends', label: 'Trends', icon: TrendIcon },
-  { id: 'performance', label: 'Performance', icon: GaugeIcon },
-  { id: 'planning', label: 'Planning', icon: FlagIcon },
-  { id: 'activities', label: 'Activities', icon: BikeIcon },
+  { id: 'overview', label: 'Overview', icon: OverviewIcon },
+  { id: 'trends', label: 'Trends', icon: TrendsIcon },
+  { id: 'performance', label: 'Performance', icon: PerformanceIcon },
+  { id: 'planning', label: 'Planning', icon: PlanningIcon },
+  { id: 'activities', label: 'Activities', icon: ActivitiesIcon },
 ];
 
 /** How often a running sync is asked whether it has finished. */
