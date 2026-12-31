@@ -199,7 +199,7 @@ export function Planning() {
           >
             <ProjectionChart report={report} today={today} name={name} />
             <p className="note">
-              Pale from {shortDate(series.find((d) => d.projected)?.date ?? today)}: an assumed
+              Dimmed from {shortDate(series.find((d) => d.projected)?.date ?? today)}: an assumed
               load, not a measured one.
             </p>
           </Card>
@@ -421,7 +421,7 @@ function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86_400_000);
 }
 
-/** Form and fitness through the last 42 days and on to the event, the projection pale. */
+/** Form and fitness through the last 42 days and on to the event, the projection dimmed. */
 function ProjectionChart({
   report,
   today,
@@ -434,7 +434,7 @@ function ProjectionChart({
   const { series, scenario } = report;
   const last = series.length - 1;
   const firstProjected = series.findIndex((d) => d.projected);
-  const paleFrom = firstProjected < 0 ? undefined : firstProjected;
+  const dimFrom = firstProjected < 0 ? undefined : firstProjected;
   const at = (date: string) => series.findIndex((d) => d.date === date);
 
   const annotations: Annotation[] = [];
@@ -468,16 +468,16 @@ function ProjectionChart({
           colour: 'var(--chart-2)',
           width: 1.5,
           values: series.map((d) => d.fitness),
-          paleFrom,
-          paleColour: 'var(--control)',
+          dimFrom,
+          dimColour: 'var(--chart-2-dim)',
         },
         {
           name: 'Form',
           colour: 'var(--chart-1)',
           width: 2.5,
           values: series.map((d) => d.form),
-          paleFrom,
-          paleColour: 'var(--accent-200)',
+          dimFrom,
+          dimColour: 'var(--chart-1-dim)',
         },
       ]}
     />
@@ -516,13 +516,13 @@ function Phase({
   );
 }
 
-/** Until when the projection rests on a 42-day window with an unmeasured ride in it. */
+/** Until when the projection rests on a 42-day window with a ride Garmin did not measure. */
 function LessSure({ until }: { until: string | null }) {
   if (until == null) return null;
   return (
     <Row
       name="Less sure until"
-      sub="A ride with no usable load is in the 42-day window"
+      sub="A ride estimated or not measured is in the 42-day window"
       figure={shortDate(until)}
     />
   );
@@ -530,15 +530,13 @@ function LessSure({ until }: { until: string | null }) {
 
 function Kpi({ figure, unit, caption }: { figure: string; unit?: string; caption: ReactNode }) {
   return (
-    <div className="kpi">
-      <div className="kpi-text">
-        <div className="figure">
-          {figure}
-          {unit && <span className="unit"> {unit}</span>}
-        </div>
-        <div className="caption">{caption}</div>
+    <>
+      <div className="figure">
+        {figure}
+        {unit && <span className="unit"> {unit}</span>}
       </div>
-    </div>
+      <div className="caption">{caption}</div>
+    </>
   );
 }
 

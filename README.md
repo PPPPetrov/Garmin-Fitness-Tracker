@@ -42,9 +42,9 @@ against the rider's own weeks. The maths is in [`docs/performance.md`](docs/perf
 
 **Projects form forward.** Pick an event date and a share of your own usual load (rest, half,
 the usual, more) and the Planning screen carries fitness, fatigue and form to that day with the
-same arithmetic as the load model, drawn in a paler line so it is not mistaken for a
-measurement. It says how long the projection stays less sure, given the unmeasured rides in the
-last 42 days. It is not a forecast and no scenario is suggested. The maths is in
+same arithmetic as the load model, drawn in a dimmer line so it is not mistaken for a
+measurement. It says how long the projection stays less sure, given the rides without a measured
+load in the last 42 days. It is not a forecast and no scenario is suggested. The maths is in
 [`docs/planning.md`](docs/planning.md).
 
 **Breaks the riding down by heart-rate zone**, which is the only intensity measure here that
@@ -55,16 +55,19 @@ bucket, and a ride carrying a partial set is dropped rather than having its gaps
 
 **Tells you where it cannot see.** Two kinds of ride carry a training load the model cannot
 trust: one Garmin gave no load at all, and one recorded without a heart-rate strap, where
-Garmin returns a figure about eight times too low instead of returning nothing. Both are
-counted rather than quietly averaged in, every day within 42 days of one is marked, and the
-dashboard draws those days as open columns rather than solid ones.
+Garmin returns a figure about eight times too low instead of returning nothing. Where such a ride
+has power, its load is estimated from that, on a scale taken from your own rides that have both,
+and shown with a `~`. The rest are counted as unmeasured. Every day within 42 days of either is
+marked as less sure. It also knows how old its data is: the figures
+are always for today, and when the last sync is days behind, Overview says so before anything
+else.
 
 **Serves five screens** on `localhost`:
 
 | Screen | The question it answers |
 | --- | --- |
 | Overview | Am I fitter than I was, and how much fatigue am I carrying into today? |
-| Trends | How has the load moved over this period, and what are my best powers? |
+| Trends | How has the load moved over this period? |
 | Performance | Is my body getting stronger, not just busier? |
 | Planning | Where would my form be on the day, if I rode this much until then? |
 | Activities | Find the ride I am thinking of. |
@@ -112,6 +115,9 @@ files are kept in `data/fit-cache` (about 335 MB for the full history) so a re-p
 disk; pass `-- --discard-files` to skip that. Each curve is checked against Garmin's own peak
 power figures, and a ride that disagrees is left out of the records until it parses cleanly.
 
+After that the dashboard's **Sync** button is enough: it fetches the new rides and their power
+files together.
+
 ```bash
 npm run stats                 # coverage and the current numbers, in the terminal
 npx tsx src/cli.ts recompute  # rebuild the load model without touching the network
@@ -158,9 +164,9 @@ pins down is described in
 | [`docs/load-model.md`](docs/load-model.md) | The fitness and fatigue maths, the warm-up window, how unreliable rides are handled, and what the tests pin down |
 | [`docs/data-model.md`](docs/data-model.md) | Every table and column, and why each one exists |
 | [`docs/api.md`](docs/api.md) | The local HTTP API: every endpoint, its parameters and its response shape |
-| [`docs/interface.md`](docs/interface.md) | The dashboard's design system: tokens, type, charts, states and the rules the screens follow |
+| [`docs/interface.md`](docs/interface.md) | The dashboard's design system: the scene, tokens, type, charts, states and the rules the screens follow |
 | [`docs/data-inventory.md`](docs/data-inventory.md) | What Garmin's Personal API actually returns, measured rather than assumed, including four undocumented traps |
-| [`docs/plan.md`](docs/plan.md) | What is being built and why, and what the data forced the design to change |
+| [`docs/plan.md`](docs/plan.md) | What is being built and why, what comes next in order, and what the data ruled out |
 
 ## What it deliberately does not do
 

@@ -8,7 +8,10 @@ export interface LoadDay {
   fatigue: number;
   form: number;
   is_warmup: number;
+  /** Rides with no usable load: nothing from Garmin, and no power to estimate one from. */
   unmeasured_rides: number;
+  estimated_rides: number;
+  /** The 42 days ending here hold a ride of either kind. */
   is_estimated: number;
 }
 
@@ -77,6 +80,8 @@ export interface Activity {
   intensity_factor: number | null;
   training_stress_score: number | null;
   activity_training_load: number | null;
+  /** The load worked out from power, on a ride where Garmin's own cannot be trusted. */
+  estimated_load: number | null;
   training_effect: number | null;
   avg_hr: number | null;
   max_hr: number | null;
@@ -86,8 +91,16 @@ export interface Activity {
 
 export interface Status {
   coverage: { start: string | null; end: string | null; total: number };
-  fieldCoverage: { total: number; withLoad: number; withTss: number; unreliableLoad: number };
+  fieldCoverage: {
+    total: number;
+    withLoad: number;
+    withTss: number;
+    estimatedLoad: number;
+    unmeasuredLoad: number;
+  };
   lastSync: { finished_at: string | null; status: string } | null;
+  /** The local day of the last sync that finished. Days after it are unknown, not rested. */
+  syncedOn: string | null;
   syncing: boolean;
   timeZone: string;
 }
@@ -96,8 +109,8 @@ export interface RideType {
   activity_type: string;
   n: number;
   powered: number;
-  no_load: number;
-  no_strap: number;
+  estimated: number;
+  unmeasured: number;
 }
 
 export interface PowerPoint {
@@ -261,7 +274,7 @@ export interface PlanningReport {
   turnsPositive: string | null;
   peak: { date: string; form: number; fitness: number };
   switchDay: { date: string; form: number; fitness: number };
-  /** The first day the 42-day window is clear of the last unmeasured ride; may be past the event. */
+  /** The first day the 42-day window is clear of rides not measured; may be past the event. */
   lessSureUntil: string | null;
   formula: string;
 }

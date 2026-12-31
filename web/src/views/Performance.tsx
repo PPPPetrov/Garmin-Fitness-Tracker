@@ -5,6 +5,7 @@ import {
   DASH,
   durationLabel,
   heldBackNote,
+  isoDaysAgo,
   longDate,
   monthYear,
   num,
@@ -43,42 +44,34 @@ export function Performance() {
             title="Critical power"
             info="The power you could in principle hold indefinitely, fitted from your best 2, 5, 10 and 20 minutes of the last 90 days. W′ is the store of work above it."
           >
-            <div className="kpi">
-              <div className="kpi-text">
-                <div className="figure">
-                  {latest?.cp == null ? DASH : watts(latest.cp)}
-                  {latest?.cp != null && <span className="unit"> W</span>}
-                </div>
-                <div className="caption">{criticalPowerCaption(latest)}</div>
-              </div>
+            <div className="figure">
+              {latest?.cp == null ? DASH : watts(latest.cp)}
+              {latest?.cp != null && <span className="unit"> W</span>}
             </div>
+            <div className="caption">{criticalPowerCaption(latest)}</div>
           </Card>
 
           <Card
             title="Efficiency"
             info="Normalized power per heartbeat on road rides. More watts for the same heartbeat means a better aerobic engine."
           >
-            <div className="kpi">
-              <div className="kpi-text">
-                <div className="figure">
-                  {efficiency.recent == null ? DASH : efficiency.recent.toFixed(2)}
-                  {efficiency.recent != null && <span className="unit"> W per beat</span>}
-                </div>
-                <div className="caption">
-                  {efficiency.change == null ? (
-                    'Needs 5 road rides in each of two three-month spans'
-                  ) : (
-                    <>
-                      <Delta
-                        value={efficiency.change}
-                        text={`${Math.round(Math.abs(efficiency.change) * 100)}%`}
-                        tone={efficiency.change < 0 ? 'bad' : 'good'}
-                      />{' '}
-                      on {spanLabel(efficiency.beforeSpan)}
-                    </>
-                  )}
-                </div>
-              </div>
+            <div className="figure">
+              {efficiency.recent == null ? DASH : efficiency.recent.toFixed(2)}
+              {efficiency.recent != null && <span className="unit"> W per beat</span>}
+            </div>
+            <div className="caption">
+              {efficiency.change == null ? (
+                'Needs 5 road rides in each of two three-month spans'
+              ) : (
+                <>
+                  <Delta
+                    value={efficiency.change}
+                    text={`${Math.round(Math.abs(efficiency.change) * 100)}%`}
+                    tone={efficiency.change < 0 ? 'bad' : 'good'}
+                  />{' '}
+                  on {spanLabel(efficiency.beforeSpan)}
+                </>
+              )}
             </div>
           </Card>
 
@@ -87,22 +80,18 @@ export function Performance() {
             info="How much fitness changed over the last seven days, placed against every week you have measured. The usual ramp limits are in TSS, a different scale from Garmin's load points."
             aside={ramp ? shortDate(ramp.date) : undefined}
           >
-            <div className="kpi">
-              <div className="kpi-text">
-                <div className="figure">
-                  {ramp == null ? DASH : signed(ramp.perWeek, 1)}
-                  {ramp != null && <span className="unit"> a week</span>}
-                </div>
-                <div className="caption">
-                  {ramp == null
-                    ? 'Needs a week past the warm-up'
-                    : `${
-                        ramp.perWeek >= 0
-                          ? `Faster than ${ramp.percentile}% of your weeks`
-                          : `Steeper fall than ${ramp.percentAbove}% of your weeks`
-                      }${ramp.estimated ? ' · less sure' : ''}`}
-                </div>
-              </div>
+            <div className="figure">
+              {ramp == null ? DASH : signed(ramp.perWeek, 1)}
+              {ramp != null && <span className="unit"> a week</span>}
+            </div>
+            <div className="caption">
+              {ramp == null
+                ? 'Needs a week past the warm-up'
+                : `${
+                    ramp.perWeek >= 0
+                      ? `Faster than ${ramp.percentile}% of your weeks`
+                      : `Steeper fall than ${ramp.percentAbove}% of your weeks`
+                  }${ramp.estimated ? ' · less sure' : ''}`}
             </div>
           </Card>
         </div>
@@ -263,8 +252,8 @@ export function Performance() {
   );
 }
 
-/** The one fact on this screen that most needs attention, by the spec's rules in order. */
-export function performanceFinding({ efficiency, criticalPower, ramp }: PerformanceReport): ReactNode {
+/** The one fact on this screen that most needs attention, by these rules in order. */
+function performanceFinding({ efficiency, criticalPower, ramp }: PerformanceReport): ReactNode {
   const latest = criticalPower.months[criticalPower.months.length - 1] ?? null;
 
   if (ramp != null && ramp.percentile >= 90) {
@@ -353,7 +342,7 @@ const PEAK_DURATIONS = [5, 60, 300, 600, 1200, 3600];
 /** This year's bests against the same months of last year. Moved here from Trends. */
 function PowerBySeason() {
   /* A season in progress is held against the same span of the one before it. */
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = isoDaysAgo(0);
   const year = Number(todayIso.slice(0, 4));
   const monthDay = todayIso.slice(4);
 
@@ -375,7 +364,6 @@ function PowerBySeason() {
     <Card
       title="Best power by season"
       info="This year against the same months of last year, from the original ride files. Only rides with a power meter are in it."
-      aside={`${year} against ${year - 1}`}
       flush
     >
       {thisSeason.state === 'error' && (

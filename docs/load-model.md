@@ -1,7 +1,7 @@
 # The load model
 
 Three numbers come out of this project: **fitness**, **fatigue** and **form**. They are
-arithmetic over one Garmin field. This document says exactly what that arithmetic is, what it
+arithmetic over one Garmin field, with an estimate from power where that field is no use. This document says exactly what that arithmetic is, what it
 can and cannot see, and what the tests hold still.
 
 The code is [`src/calc/load.ts`](../src/calc/load.ts); the tests are
@@ -19,8 +19,8 @@ everything — has no power meter at all.
 from power when it is there). It is present on the whole history.
 
 A curve built on TSS would read the biggest days of the year — long days in the hills, on the
-mountain bike — as rest. So the model is built on `activityTrainingLoad`, and the power data
-is used for what it is genuinely good at: the all-time power curve.
+mountain bike — as rest. So the model is built on `activityTrainingLoad`, and power stands in
+for it only on the rides where it is missing or wrong, brought to the same scale first.
 
 ## The formula
 
@@ -47,9 +47,20 @@ fitness, which is the whole point of the pair.
 Under a steady daily load both curves converge on it, with fatigue arriving first. That
 property is a test, not an assumption.
 
-`FORMULA_VERSION` (`ewma-atl7-ctl42-v1`) is stored on every row, so rows computed by an older
-version can be told apart. Change the maths, bump the version, and run
-`npx tsx src/cli.ts recompute`.
+`FORMULA_VERSION` (`ewma-atl7-ctl42-v2`) is stored on every row, so rows computed by an older
+version can be told apart. Change the maths and bump the version: the next request, or
+`npx tsx src/cli.ts recompute`, computes the series again. Version 2 added the estimates below.
+
+## Always up to today
+
+A sync is what computes the series, so its last row used to be the day of the last sync, and
+every "today" on screen was that day. `ensureCurrentLoad` closes the gap: before the API answers
+a `GET`, and before `npm run stats`, it recomputes the series if the last row is older than the
+rider's own calendar day (`DISPLAY_TIMEZONE`, not UTC).
+
+Days since the last sync are therefore rows with no load. That is right for rest and wrong for
+rides not imported yet, and the model cannot tell which, so the interface says how old the data
+is wherever it matters.
 
 ## Precision
 
@@ -82,7 +93,7 @@ power, than the 8 October ride's 77 — and was given a training load of 22 agai
 
 A `NULL` announces itself. A plausible-looking wrong number does not, which is why the second
 case is the dangerous one. The rule is one SQL fragment, `UNRELIABLE_LOAD_SQL`, used
-everywhere that counts these rides:
+everywhere that looks for these rides:
 
 ```sql
 (activity_training_load IS NULL
@@ -92,19 +103,55 @@ everywhere that counts these rides:
 The ten-minute floor keeps a short strapless spin from being flagged, where the error is too
 small to matter.
 
+### Estimated from power
+
+Most of these rides have a power meter, and power measures the same work on another scale. So
+[`src/calc/rideLoad.ts`](../src/calc/rideLoad.ts) gives each of them an `estimated_load`:
+
+```
+estimated_load = TSS × points per TSS
+points per TSS = median of (training load / TSS) over the rides that have both and heart rate
+```
+
+- **The scale is the rider's own**, taken from their rides rather than from a constant. Here it
+  is 1.10, from 89 rides. With fewer than ten such rides nothing is estimated.
+- **Garmin leaves TSS out of virtual rides**, so there it is worked out from normalized power:
+  `100 × hours × (NP / FTP)²`, with the last FTP Garmin gave by that day. A ride with no FTP
+  before it stays unmeasured.
+- **A measured load is never replaced**, and Garmin's own figure stays in
+  `activity_training_load` untouched.
+- **Everything is worked out again on each recompute**, so a new ride can move the scale, and
+  every past estimate with it, by a little.
+
+How good it is, with each of the 89 rides predicted from the other 88: half of the estimates are
+within 22 % of Garmin's figure, and one in ten is out by half or more. The misses go both ways, so the
+total comes out 3 % low, and it is the total that fitness follows. Fitting duration and
+intensity separately came to 20 %, and a scale taken from the nearest rides in time was no
+better, so the simplest version stayed.
+
+What that test cannot show: only three of the 89 were ridden indoors, while most of the rides
+being estimated are. Until some virtual rides are ridden with a strap, their scale is the road's.
+
+In this history 94 of the 100 rides have power. The six that do not stay **unmeasured**, and
+their load reads as next to nothing.
+
 ### How they are surfaced
 
-- `daily_load.unmeasured_rides` counts such rides **on that day**.
-- `daily_load.is_estimated` is 1 when **any** day in the preceding 42 days had one, because
-  those days feed the same 42-day window. In this history that marks 640 of 1,472 days.
-- The dashboard draws an unmeasured day as an **open hatched column** in the 90-day strip
-  rather than a solid one, states the count under the chart and in the title sentence, and
-  breaks it down by ride type on the Trends screen.
-- The Activities table puts the reason — "no training load" or "no heart-rate strap" — under
+- `daily_load.estimated_rides` and `daily_load.unmeasured_rides` count the two kinds **on that
+  day**.
+- `daily_load.is_estimated` is 1 when **any** day in the preceding 42 days had one of either
+  kind, because those days feed the same 42-day window. The screens call such a day "less sure".
+  In this history that marks 710 of 1,542 days.
+- A load is never shown as if it were measured: an estimate carries a `~` and its reason under
   the ride's name.
+- The load calendar gives an estimated day a **dashed** edge and draws an unmeasured one
+  **hatched** instead of filled. Trends breaks both down by ride type.
+- When unmeasured rides are half or more of the last 42 days' riding, Overview's headline says
+  that instead of reporting a drop in fitness. When estimated ones are, the headline stands and
+  the line under it says what it rests on.
 
-None of this corrects the number. The work happened and the model cannot see it; the honest
-thing is to say so where the number is read, not to interpolate something plausible.
+An unmeasured ride is not corrected. The work happened and nothing recorded how hard it was; the
+honest thing is to say so where the number is read, not to interpolate something plausible.
 
 ## Placing today's form
 
@@ -170,8 +217,18 @@ and it never writes to `daily_load`. See [`planning.md`](planning.md).
 - both decay towards zero through a rest, and converge on a steady load with fatigue
   arriving first;
 - the warm-up and estimated flags cover exactly 42 days;
-- overlapping unmeasured rides leave no clear day between them;
-- the series keeps full precision between days and rounds only what it stores.
+- a ride estimated from power shades the same 42 days as an unmeasured one, and overlapping ones
+  leave no clear day between them;
+- the series is fed the estimate and not the figure it replaces;
+- a series left by an earlier version of the formula is computed again;
+- the series keeps full precision between days and rounds only what it stores;
+- a series that stops weeks ago is carried on to today, one that reaches today is left alone,
+  and an empty history stays empty;
+- today is the day on the rider's calendar, and a failed sync does not count as a sync.
 
 A database test covers the classification itself: a ride with no load, a ride with a load but
 no heart-rate strap, and a short strapless ride that should **not** be flagged.
+
+[`src/calc/rideLoad.test.ts`](../src/calc/rideLoad.test.ts) covers the estimate: the scale and
+its minimum of ten rides, one odd ride not moving it, TSS worked out from normalized power and
+the FTP of the day, the rides that stay unmeasured, and a measured load that is never touched.

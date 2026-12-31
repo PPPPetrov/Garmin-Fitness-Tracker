@@ -1,11 +1,12 @@
 import { useId, type ReactNode } from 'react';
 
 /**
- * A card: a pale header band with the title and its info mark, a white body, and a footer
- * link only when there is somewhere to go from it.
+ * A card: a pane of dark glass with a title and its info mark, a body, and a footer link only
+ * when there is somewhere to go from it.
  */
 export function Card({
   title,
+  icon,
   info,
   aside,
   foot,
@@ -15,6 +16,8 @@ export function Card({
   children,
 }: {
   title: string;
+  /** For the cards that open Overview, where the icon says which kind of figure this is. */
+  icon?: ReactNode;
   /** The definition behind the title, kept out of the body so the body shows figures. */
   info?: ReactNode;
   aside?: ReactNode;
@@ -29,6 +32,7 @@ export function Card({
     <section className={className ? `card ${className}` : 'card'}>
       <header className="card-head">
         <div className="card-title-wrap">
+          {icon != null && <span className="card-icon">{icon}</span>}
           <h2 className="card-title">{title}</h2>
           {info != null && <Info>{info}</Info>}
         </div>
@@ -43,7 +47,7 @@ export function Card({
 }
 
 /** An info mark whose tooltip opens on hover and on keyboard focus. */
-export function Info({ children }: { children: ReactNode }) {
+function Info({ children }: { children: ReactNode }) {
   const id = useId();
   return (
     <button type="button" className="info" aria-label="About this figure" aria-describedby={id}>
@@ -59,18 +63,10 @@ export function Info({ children }: { children: ReactNode }) {
   );
 }
 
-/** "See details →" — the way out of a card, to the screen that has the rest. */
-export function More({
-  href,
-  accent,
-  children = 'See details',
-}: {
-  href: string;
-  accent?: boolean;
-  children?: ReactNode;
-}) {
+/** The way out of a card, to the screen that has the rest. */
+export function More({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a className={accent ? 'more more-accent' : 'more'} href={href}>
+    <a className="more" href={href}>
       {children}
       <svg
         width="14"
@@ -121,53 +117,5 @@ export function Delta({
       </svg>
       {text}
     </span>
-  );
-}
-
-const ICON = {
-  width: 16,
-  height: 16,
-  viewBox: '0 0 16 16',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 1.5,
-  strokeLinecap: 'round' as const,
-  strokeLinejoin: 'round' as const,
-  'aria-hidden': true,
-};
-
-export function SearchIcon() {
-  return (
-    <svg {...ICON}>
-      <circle cx="7" cy="7" r="4.75" />
-      <path d="m10.5 10.5 3 3" />
-    </svg>
-  );
-}
-
-export function SyncIcon() {
-  return (
-    <svg {...ICON}>
-      <path d="M13.25 6.5A5.5 5.5 0 0 0 3.2 4.8M2.75 9.5a5.5 5.5 0 0 0 10.05 1.7" />
-      <path d="M3 2v3h3M13 14v-3h-3" />
-    </svg>
-  );
-}
-
-export function MenuIcon() {
-  return (
-    <svg {...ICON}>
-      <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />
-    </svg>
-  );
-}
-
-export function DatabaseIcon() {
-  return (
-    <svg {...ICON} width={18} height={18}>
-      <ellipse cx="8" cy="3.75" rx="5.25" ry="1.75" />
-      <path d="M2.75 3.75v8.5c0 .97 2.35 1.75 5.25 1.75s5.25-.78 5.25-1.75v-8.5" />
-      <path d="M2.75 8c0 .97 2.35 1.75 5.25 1.75S13.25 8.97 13.25 8" />
-    </svg>
   );
 }

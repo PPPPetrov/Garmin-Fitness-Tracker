@@ -11,7 +11,7 @@ describe('compareWithGarmin', () => {
     assert.deepEqual(compareWithGarmin(ours, { maxAvgPower_60: 222, maxAvgPower_300: 181 }), []);
   });
 
-  /** Ride #22736415876 as the old parser stored it, against Garmin's own figures. */
+  /** One real ride as the old parser stored it, against Garmin's own figures. */
   it('reports each duration that disagrees, worst first', () => {
     const ours = new Map([
       [1, 498],

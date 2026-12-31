@@ -282,7 +282,7 @@ export type RampBand = 'lowest' | 'low' | 'middle' | 'high' | 'highest';
 const RAMP_BANDS: readonly RampBand[] = ['lowest', 'low', 'middle', 'high', 'highest'];
 
 export interface RampPosition {
-  /** The latest day the model holds, which is the last sync, not necessarily today. */
+  /** The latest day the model holds. The API brings it up to today before it reads. */
   date: string;
   /** Fitness gained over the last seven days, in load points. */
   perWeek: number;

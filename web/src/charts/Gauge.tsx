@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 
 /**
- * A half-dial of ticks, filled from the left to `value` (0–1). The figure it stands for
- * goes in the centre as HTML, so it stays text and keeps the page's face.
+ * A half-dial of ticks, lit from the left to `value` (0–1), the last lit one in the accent.
+ * The figure it stands for goes in the centre as HTML, so it stays text and keeps the page's
+ * face. The dial takes the width it is given.
  */
 export function Gauge({
   value,
@@ -27,8 +28,6 @@ export function Gauge({
     <div className="gauge">
       <div className="gauge-dial">
         <svg
-          width={width}
-          height={cy + 4}
           viewBox={`0 0 ${width} ${cy + 4}`}
           role="img"
           aria-label={label}
@@ -44,7 +43,7 @@ export function Gauge({
                 y1={cy - inner * sin}
                 x2={cx + outer * cos}
                 y2={cy - outer * sin}
-                stroke={i <= filled ? 'var(--chart-1)' : 'var(--accent-100)'}
+                stroke={i === filled ? 'var(--accent)' : i < filled ? 'var(--text)' : 'var(--control)'}
                 strokeWidth="3"
                 strokeLinecap="round"
               />
@@ -76,7 +75,7 @@ export function Ring({ share, label, size = 84 }: { share: number; label: string
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="var(--accent-100)"
+          stroke="var(--raised)"
           strokeWidth={stroke}
         />
         <circle

@@ -80,6 +80,7 @@ intensity factor can be read back correctly.
 | Column | Notes |
 | --- | --- |
 | `activity_training_load` | **The primary load series.** Present regardless of power meter, because it is EPOC-derived. Unreliable without a heart-rate strap — see [`load-model.md`](load-model.md). |
+| `estimated_load` | That load worked out from power, only on rides where Garmin's own is missing or unreliable. `NULL` everywhere else. Not from Garmin: every recompute writes it again. See [`load-model.md`](load-model.md#estimated-from-power). |
 | `training_effect` | Garmin's aerobic training effect, 0–5. |
 | `anaerobic_training_effect` | The anaerobic counterpart. |
 | `training_effect_label` | Garmin's word for it, e.g. `TEMPO`. |
@@ -137,9 +138,10 @@ than an incremental update.
 | `ride_count` | Rides that day. |
 | `fitness`, `fatigue`, `form` | The 42-day and 7-day EWMAs, and their difference lagged a day. |
 | `is_warmup` | 1 inside the first 42 days of the history, where the curve has not settled. |
-| `unmeasured_rides` | Rides **on this day** whose load the model cannot trust. |
-| `is_estimated` | 1 when any day in the preceding 42 had an unmeasured ride, so this day's fitness is built on an incomplete window. |
-| `formula_version` | `ewma-atl7-ctl42-v1`. Bumped whenever the maths changes. |
+| `unmeasured_rides` | Rides **on this day** with no usable load, not even an estimated one. |
+| `estimated_rides` | Rides **on this day** whose load was estimated from power. |
+| `is_estimated` | 1 when any day in the preceding 42 had a ride of either kind, so this day's fitness is less sure. |
+| `formula_version` | `ewma-atl7-ctl42-v2`. Bumped whenever the maths changes. |
 | `computed_at` | When the row was written. |
 
 **There is a row for every day, including rest days.** A rest day is a zero, and the zeros are
@@ -179,4 +181,5 @@ columns go in two places: `schema.sql` for a fresh database, and the `migrate()`
 [`src/db/index.ts`](../src/db/index.ts) for an existing one. `migrate()` reads
 `PRAGMA table_info` and issues `ALTER TABLE ... ADD COLUMN` for anything missing.
 
-`daily_load.unmeasured_rides` and `daily_load.is_estimated` were both added this way.
+`daily_load.unmeasured_rides`, `daily_load.is_estimated` and `activity.estimated_load` were added
+this way.

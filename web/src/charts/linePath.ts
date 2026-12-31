@@ -1,18 +1,28 @@
+interface Point {
+  x: number;
+  y: number;
+}
+
 /**
  * An SVG path through the given points, broken wherever a point is missing rather than
  * interpolated across the gap.
  *
- * A point with gaps on both sides is drawn as a zero-length stroke, which the round line
- * cap renders as a dot. A bare move would draw nothing, and the value would vanish while
- * still stretching the scale.
+ * A point with gaps on both sides leaves no line at all, so `lonePoints` finds those for the
+ * chart to mark with a dot. Without one the value would vanish while still stretching the scale.
  */
-export function linePath(points: readonly ({ x: number; y: number } | null)[]): string {
+export function linePath(points: readonly (Point | null)[]): string {
   let d = '';
   points.forEach((p, i) => {
     if (p == null) return;
     const joined = points[i - 1] != null;
     d += `${joined ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
-    if (!joined && points[i + 1] == null) d += 'l0.01 0';
   });
   return d;
+}
+
+/** The points no line reaches: present themselves, with a gap or an end on either side. */
+export function lonePoints(points: readonly (Point | null)[]): Point[] {
+  return points.filter(
+    (p, i): p is Point => p != null && points[i - 1] == null && points[i + 1] == null,
+  );
 }

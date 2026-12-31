@@ -5,12 +5,16 @@ import {
   addDays,
   computeLoadSeries,
   dailyInputs,
+  ensureCurrentLoad,
   FATIGUE_TIME_CONSTANT_DAYS,
   FITNESS_TIME_CONSTANT_DAYS,
-  UNRELIABLE_LOAD_SQL,
+  lastSyncedOn,
+  recomputeDailyLoad,
+  today,
   WARMUP_DAYS,
   type DayInput,
 } from './load.js';
+import { UNRELIABLE_LOAD_SQL } from './rideLoad.js';
 
 const START = '2024-01-01';
 
@@ -18,7 +22,12 @@ function days(entries: Record<string, Partial<DayInput>>): Map<string, DayInput>
   return new Map(
     Object.entries(entries).map(([date, value]) => [
       date,
-      { load: value.load ?? 0, rides: value.rides ?? 1, unmeasured: value.unmeasured ?? 0 },
+      {
+        load: value.load ?? 0,
+        rides: value.rides ?? 1,
+        unmeasured: value.unmeasured ?? 0,
+        estimated: value.estimated ?? 0,
+      },
     ]),
   );
 }
@@ -131,6 +140,19 @@ describe('computeLoadSeries', () => {
     assert.equal(at(series, '2024-02-01').isEstimated, false);
   });
 
+  it('shades the 42 days after a ride estimated from power in the same way', () => {
+    const series = computeLoadSeries(
+      days({ '2024-01-01': { load: 100 }, '2024-03-01': { load: 80, estimated: 1 } }),
+      START,
+      '2024-05-01',
+    );
+    assert.equal(at(series, '2024-02-29').isEstimated, false);
+    assert.equal(at(series, '2024-03-01').isEstimated, true);
+    assert.equal(at(series, '2024-03-01').estimated, 1);
+    assert.equal(at(series, addDays('2024-03-01', 41)).isEstimated, true);
+    assert.equal(at(series, addDays('2024-03-01', 42)).isEstimated, false);
+  });
+
   it('keeps the shade running while unmeasured rides keep arriving', () => {
     const run = Object.fromEntries(
       Array.from({ length: 10 }, (_, i) => [
@@ -151,7 +173,7 @@ describe('computeLoadSeries', () => {
 
   it('sums several rides on one day into a single load', () => {
     const perDay = new Map<string, DayInput>([
-      ['2024-01-01', { load: 240 + 180, rides: 2, unmeasured: 0 }],
+      ['2024-01-01', { load: 240 + 180, rides: 2, unmeasured: 0, estimated: 0 }],
     ]);
     const series = computeLoadSeries(perDay, START, START);
 
@@ -217,11 +239,136 @@ describe('dailyInputs', () => {
     const inputs = dailyInputs(database)!;
 
     assert.equal(inputs.from, '2024-01-01');
-    assert.deepEqual(inputs.perDay.get('2024-01-01'), { load: 100, rides: 2, unmeasured: 1 });
-    assert.deepEqual(inputs.perDay.get('2024-01-02'), { load: 50, rides: 1, unmeasured: 0 });
+    assert.deepEqual(inputs.perDay.get('2024-01-01'), {
+      load: 100,
+      rides: 2,
+      unmeasured: 1,
+      estimated: 0,
+    });
+    assert.deepEqual(inputs.perDay.get('2024-01-02'), {
+      load: 50,
+      rides: 1,
+      unmeasured: 0,
+      estimated: 0,
+    });
+  });
+
+  it('feeds the curve an estimate in place of the figure it replaces', () => {
+    const database = withRides('2024-01-01', '2024-01-01');
+    database
+      .prepare('UPDATE activity SET avg_hr = NULL, activity_training_load = 9, estimated_load = 80')
+      .run();
+    assert.deepEqual(dailyInputs(database)!.perDay.get('2024-01-01'), {
+      load: 80,
+      rides: 1,
+      unmeasured: 0,
+      estimated: 1,
+    });
   });
 
   it('is null when there are no rides', () => {
     assert.equal(dailyInputs(openDatabase(':memory:')), null);
+  });
+});
+
+/** A database with one measured ride a day over the given span. */
+function withRides(from: string, to: string) {
+  const database = openDatabase(':memory:');
+  const insert = database.prepare(
+    `INSERT INTO activity (activity_id, activity_type, start_time_local, local_date,
+                           duration_s, avg_hr, activity_training_load, imported_at)
+     VALUES (?, 'road_biking', ? || ' 09:00:00', ?, 3600, 140, 70, '2024-01-01')`,
+  );
+  let id = 1;
+  for (let d = from; d <= to; d = addDays(d, 1)) insert.run(id++, d, d);
+  return database;
+}
+
+describe('recomputeDailyLoad', () => {
+  it('estimates the strapless rides first, and says which days rest on them', () => {
+    const database = withRides('2024-01-01', '2024-01-11');
+    database.prepare('UPDATE activity SET training_stress_score = 35').run();
+    database
+      .prepare(
+        `UPDATE activity SET avg_hr = NULL, activity_training_load = NULL WHERE local_date = '2024-01-11'`,
+      )
+      .run();
+    recomputeDailyLoad(database, '2024-01-11');
+    assert.deepEqual(
+      database
+        .prepare(
+          `SELECT load_points, unmeasured_rides, estimated_rides, is_estimated
+             FROM daily_load WHERE local_date = '2024-01-11'`,
+        )
+        .get(),
+      { load_points: 70, unmeasured_rides: 0, estimated_rides: 1, is_estimated: 1 },
+    );
+  });
+});
+
+describe('ensureCurrentLoad', () => {
+  const newest = (database: ReturnType<typeof withRides>) =>
+    database
+      .prepare('SELECT local_date, fitness, fatigue FROM daily_load ORDER BY local_date DESC LIMIT 1')
+      .get() as { local_date: string; fitness: number; fatigue: number } | undefined;
+
+  it('carries a series computed days ago on to today, so its last row is today', () => {
+    const database = withRides('2024-01-01', '2024-03-01');
+    recomputeDailyLoad(database, '2024-03-01');
+    const then = newest(database)!;
+
+    assert.equal(ensureCurrentLoad(database, '2024-03-31'), true);
+
+    const now = newest(database)!;
+    assert.equal(now.local_date, '2024-03-31');
+    assert.ok(now.fitness < then.fitness * 0.55, 'thirty days off should cost about half');
+    assert.ok(now.fatigue < 1, 'thirty days off should clear the fatigue');
+  });
+
+  it('leaves a series that already reaches today alone', () => {
+    const database = withRides('2024-01-01', '2024-03-01');
+    recomputeDailyLoad(database, '2024-03-01');
+    assert.equal(ensureCurrentLoad(database, '2024-03-01'), false);
+  });
+
+  it('recomputes a series that an earlier formula left behind', () => {
+    const database = withRides('2024-01-01', '2024-03-01');
+    recomputeDailyLoad(database, '2024-03-01');
+    database.prepare(`UPDATE daily_load SET formula_version = 'older'`).run();
+    assert.equal(ensureCurrentLoad(database, '2024-03-01'), true);
+    assert.equal(ensureCurrentLoad(database, '2024-03-01'), false);
+  });
+
+  it('does nothing when no ride has been imported', () => {
+    const database = openDatabase(':memory:');
+    assert.equal(ensureCurrentLoad(database, '2024-03-01'), false);
+    assert.equal(newest(database), undefined);
+  });
+});
+
+describe('today', () => {
+  it('is the day on the rider’s own calendar, not the UTC one', () => {
+    const justAfterMidnightInSofia = new Date('2024-06-30T21:30:00Z');
+    assert.equal(today(justAfterMidnightInSofia, 'Europe/Sofia'), '2024-07-01');
+    assert.equal(today(justAfterMidnightInSofia, 'UTC'), '2024-06-30');
+  });
+});
+
+describe('lastSyncedOn', () => {
+  const run = (database: ReturnType<typeof withRides>, startedAt: string, status: string) =>
+    database
+      .prepare(`INSERT INTO sync_run (started_at, mode, status) VALUES (?, 'incremental', ?)`)
+      .run(startedAt, status);
+
+  it('is the local day of the last sync that finished, not of one that failed', () => {
+    const database = openDatabase(':memory:');
+    run(database, '2024-05-01T21:30:00.000Z', 'ok');
+    run(database, '2024-05-09T08:00:00.000Z', 'failed');
+    run(database, '2024-05-10T08:00:00.000Z', 'running');
+    assert.equal(lastSyncedOn(database, 'Europe/Sofia'), '2024-05-02');
+  });
+
+  it('is null before the first sync', () => {
+    assert.equal(lastSyncedOn(openDatabase(':memory:'), 'Europe/Sofia'), null);
   });
 });

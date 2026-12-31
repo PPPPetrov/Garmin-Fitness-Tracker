@@ -7,22 +7,32 @@ import {
 } from './calc/form.js';
 import {
   bestPowerCurve,
+  ensureCurrentLoad,
+  lastSyncedOn,
   loadCoverage,
   powerCurveHeldBack,
-  recomputeDailyLoad,
   today,
 } from './calc/load.js';
 import { performanceReport } from './calc/performance.js';
+import { LOAD_SQL, UNMEASURED_LOAD_SQL } from './calc/rideLoad.js';
 import { zonesInRange } from './calc/zones.js';
 import { config } from './config.js';
 import { db } from './db/index.js';
 import { planningRoutes } from './routes/planning.js';
-import { syncActivities } from './sync/import.js';
+import { createSyncRunner } from './sync/runner.js';
 
 const app = new Hono();
+
+// Before any screen reads the model: a server left running overnight, or a history not synced
+// for weeks, would otherwise answer with the last computed day as if it were today.
+app.use('/api/*', async (c, next) => {
+  if (c.req.method === 'GET') ensureCurrentLoad();
+  await next();
+});
+
 app.route('/api/planning', planningRoutes());
 
-let syncInFlight: Promise<unknown> | null = null;
+const syncRunner = createSyncRunner();
 
 app.get('/api/status', (c) => {
   const database = db();
@@ -37,20 +47,14 @@ app.get('/api/status', (c) => {
     coverage,
     fieldCoverage: loadCoverage(),
     lastSync: lastRun ?? null,
-    syncing: syncInFlight !== null,
+    syncedOn: lastSyncedOn(),
+    syncing: syncRunner.isRunning(),
     timeZone: config.displayTimeZone,
   });
 });
 
-app.post('/api/sync', async (c) => {
-  if (syncInFlight) return c.json({ started: false, reason: 'A sync is already running' }, 409);
-
-  syncInFlight = syncActivities({ incremental: true })
-    .then(() => recomputeDailyLoad())
-    .finally(() => {
-      syncInFlight = null;
-    });
-
+app.post('/api/sync', (c) => {
+  if (!syncRunner.start()) return c.json({ started: false, reason: 'A sync is already running' }, 409);
   return c.json({ started: true });
 });
 
@@ -69,7 +73,7 @@ app.get('/api/overview', (c) => {
               ROUND(SUM(COALESCE(duration_s,0))/3600.0, 2) AS hours,
               ROUND(SUM(COALESCE(distance_m,0))/1000.0, 1) AS km,
               ROUND(SUM(COALESCE(elevation_gain_m,0))) AS elevation_m,
-              ROUND(SUM(COALESCE(activity_training_load,0))) AS load_points
+              ROUND(SUM(COALESCE(${LOAD_SQL},0))) AS load_points
          FROM activity
         WHERE local_date >= date('now', '-182 days')
         GROUP BY week ORDER BY week`,
@@ -80,7 +84,7 @@ app.get('/api/overview', (c) => {
     .prepare(
       `SELECT activity_id, activity_name, activity_type, local_date, start_time_local,
               distance_m, duration_s, elevation_gain_m, avg_power, normalized_power,
-              avg_hr, activity_training_load, training_stress_score, ftp_at_ride
+              avg_hr, activity_training_load, estimated_load, training_stress_score, ftp_at_ride
          FROM activity ORDER BY start_time_local DESC LIMIT 10`,
     )
     .all();
@@ -103,7 +107,7 @@ app.get('/api/weeks', (c) => {
               ROUND(SUM(COALESCE(duration_s,0))/3600.0, 2) AS hours,
               ROUND(SUM(COALESCE(distance_m,0))/1000.0, 1) AS km,
               ROUND(SUM(COALESCE(elevation_gain_m,0))) AS elevation_m,
-              ROUND(SUM(COALESCE(activity_training_load,0))) AS load_points
+              ROUND(SUM(COALESCE(${LOAD_SQL},0))) AS load_points
          FROM activity
         WHERE local_date BETWEEN ? AND ?
         GROUP BY week ORDER BY week`,
@@ -118,11 +122,11 @@ app.get('/api/load', (c) => {
   const rows = db()
     .prepare(
       `SELECT local_date, load_points, ride_count, fitness, fatigue, form,
-              is_warmup, unmeasured_rides, is_estimated
+              is_warmup, unmeasured_rides, estimated_rides, is_estimated
          FROM daily_load WHERE local_date BETWEEN ? AND ? ORDER BY local_date`,
     )
     .all(from, to);
-  return c.json({ rows, formula: 'EWMA of Garmin activity training load; 42d fitness, 7d fatigue' });
+  return c.json({ rows, formula: 'EWMA of Garmin activity training load, estimated from power where there was no heart rate; 42d fitness, 7d fatigue' });
 });
 
 app.get('/api/form', (c) => {
@@ -175,7 +179,7 @@ app.get('/api/activities', (c) => {
       `SELECT activity_id, activity_name, activity_type, local_date, start_time_local,
               distance_m, duration_s, moving_duration_s, elevation_gain_m,
               avg_power, normalized_power, max_power_20min, ftp_at_ride, intensity_factor,
-              training_stress_score, activity_training_load, training_effect,
+              training_stress_score, activity_training_load, estimated_load, training_effect,
               avg_hr, max_hr, avg_cadence, location_name
          FROM activity ${clause} ORDER BY start_time_local DESC LIMIT ? OFFSET ?`,
     )
@@ -219,7 +223,7 @@ app.get('/api/seasons', (c) => {
               ROUND(SUM(COALESCE(duration_s,0))/3600.0, 1) AS hours,
               ROUND(SUM(COALESCE(distance_m,0))/1000.0) AS km,
               ROUND(SUM(COALESCE(elevation_gain_m,0))) AS elevation_m,
-              ROUND(SUM(COALESCE(activity_training_load,0))) AS load_points
+              ROUND(SUM(COALESCE(${LOAD_SQL},0))) AS load_points
          FROM activity
         WHERE strftime('%m-%d', local_date) <= ?
         GROUP BY year ORDER BY year DESC`,
@@ -233,13 +237,9 @@ app.get('/api/types', (c) => {
     .prepare(
       `SELECT activity_type, COUNT(*) AS n,
               SUM(CASE WHEN avg_power IS NOT NULL THEN 1 ELSE 0 END) AS powered,
-              -- The two disjoint halves of UNRELIABLE_LOAD_SQL, so these counts sum to
-              -- exactly the unreliableLoad figure /api/status reports. A fact shown on
-              -- two screens has to be one rule.
-              SUM(CASE WHEN activity_training_load IS NULL THEN 1 ELSE 0 END) AS no_load,
-              SUM(CASE WHEN activity_training_load IS NOT NULL
-                        AND avg_hr IS NULL AND COALESCE(duration_s, 0) > 600
-                       THEN 1 ELSE 0 END) AS no_strap
+              -- The same two rules as /api/status, so the types add up to its totals.
+              COUNT(estimated_load) AS estimated,
+              SUM(${UNMEASURED_LOAD_SQL}) AS unmeasured
          FROM activity GROUP BY activity_type ORDER BY n DESC`,
     )
     .all();

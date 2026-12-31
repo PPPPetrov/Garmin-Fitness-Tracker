@@ -32,15 +32,6 @@ const RANGES = [
    empty space under the chart. */
 const FORM_PLOT_HEIGHT = 480;
 
-/** One hue, laddered from easy to hard: the zones are ordered, so their colour is too. */
-const ZONE_FILL = [
-  'var(--accent-200)',
-  'var(--accent-300)',
-  'var(--chart-1)',
-  'var(--accent)',
-  'var(--accent-ink)',
-];
-
 /** The screen's question: how has the load moved over this period? */
 export function Trends() {
   const [range, setRange] = useState<(typeof RANGES)[number]>(RANGES[1]);
@@ -195,12 +186,11 @@ export function Trends() {
                   {estimated > 0 ? (
                     <>
                       <span className="fig">{num(estimated)}</span> of{' '}
-                      <span className="fig">{num(rows.length)}</span> days sit within 42 days of a
-                      ride whose load is missing or was recorded without a heart-rate strap, so the
-                      curve runs below the real work on them.
+                      <span className="fig">{num(rows.length)}</span> days are less sure: a ride in
+                      the 42 days before them was estimated from power or not measured at all.
                     </>
                   ) : (
-                    'Every ride in this range carried a usable training load.'
+                    'Every ride behind this range has a measured load.'
                   )}
                 </p>
               </>
@@ -256,7 +246,7 @@ export function Trends() {
                           className="track-fill"
                           style={{
                             width: `${(seconds / Math.max(1, zones.data.period.zoneSeconds)) * 100}%`,
-                            background: ZONE_FILL[i],
+                            background: `var(--zone-${i + 1})`,
                           }}
                         />
                       </div>
@@ -320,22 +310,22 @@ export function Trends() {
               )}
             </Card>
             <Card
-              title="Rides the model cannot trust"
-              info="No training load at all, or no heart-rate strap on a ride over ten minutes, as a share of each type's own rides."
+              title="Rides without a measured load"
+              info="Rides with no training load from Garmin, or no heart-rate strap for more than ten minutes, as a share of each type's own. Those with a power meter are estimated from it; the rest are missing from the curve."
             >
               {typeRows.length === 0 ? (
                 <p className="state">No rides imported yet.</p>
               ) : (
                 <div className="bars">
                   {typeRows.map((t) => {
-                    const bad = t.no_load + t.no_strap;
+                    const without = t.estimated + t.unmeasured;
                     return (
                       <ShareBar
                         key={t.activity_type}
                         label={typeName(t.activity_type)}
-                        share={bad / Math.max(1, t.n)}
-                        shareText={pct(bad, t.n)}
-                        figure={num(bad)}
+                        share={without / Math.max(1, t.n)}
+                        shareText={pct(without, t.n)}
+                        figure={num(without)}
                         muted
                       />
                     );
@@ -496,7 +486,7 @@ function ShareBar({
           className="track-fill"
           style={{
             width: `${share * 100}%`,
-            background: muted ? 'var(--muted)' : undefined,
+            background: muted ? 'var(--chart-2)' : undefined,
           }}
         />
       </div>

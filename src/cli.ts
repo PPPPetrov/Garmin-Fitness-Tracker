@@ -1,4 +1,4 @@
-import { bestPowerCurve, loadCoverage, recomputeDailyLoad } from './calc/load.js';
+import { bestPowerCurve, ensureCurrentLoad, loadCoverage, recomputeDailyLoad } from './calc/load.js';
 import { closeDb, db } from './db/index.js';
 import { setThrottleListener } from './garmin/client.js';
 import { syncFitFiles } from './sync/fit.js';
@@ -52,15 +52,15 @@ function logPowerCheck(check: PowerCheckResult): void {
 
 function commandStats(): void {
   const database = db();
+  ensureCurrentLoad(database);
   const coverage = loadCoverage();
 
   log('');
   log(`Activities:        ${coverage.total}`);
   log(`  with training load: ${coverage.withLoad} (${pct(coverage.withLoad, coverage.total)})`);
   log(`  with TSS (power):   ${coverage.withTss} (${pct(coverage.withTss, coverage.total)})`);
-  log(
-    `  load not trustworthy: ${coverage.unreliableLoad} (missing, or recorded without a heart-rate strap)`,
-  );
+  log(`  load estimated from power: ${coverage.estimatedLoad} (Garmin's is missing, or had no heart rate)`);
+  log(`  not measured at all: ${coverage.unmeasuredLoad} (neither heart rate nor power)`);
 
   const byType = database
     .prepare(

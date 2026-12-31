@@ -21,7 +21,10 @@ const TODAY = '2026-10-25';
 /** A perDay map from `date → load`, one measured ride per day. */
 function history(days: Record<string, number>): Map<string, DayInput> {
   return new Map(
-    Object.entries(days).map(([date, load]) => [date, { load, rides: 1, unmeasured: 0 }]),
+    Object.entries(days).map(([date, load]) => [
+      date,
+      { load, rides: 1, unmeasured: 0, estimated: 0 },
+    ]),
   );
 }
 
@@ -186,9 +189,9 @@ describe('usualLoad', () => {
 
   it('sums the unmeasured rides over the window', () => {
     const perDay = new Map<string, DayInput>([
-      [addDays(TODAY, -3), { load: 10, rides: 2, unmeasured: 1 }],
-      [addDays(TODAY, -10), { load: 10, rides: 1, unmeasured: 1 }],
-      [addDays(TODAY, -40), { load: 10, rides: 1, unmeasured: 1 }],
+      [addDays(TODAY, -3), { load: 10, rides: 2, unmeasured: 1, estimated: 0 }],
+      [addDays(TODAY, -10), { load: 10, rides: 1, unmeasured: 1, estimated: 0 }],
+      [addDays(TODAY, -40), { load: 10, rides: 1, unmeasured: 1, estimated: 0 }],
     ]);
     const usual = usualLoad(perDay, addDays(TODAY, -100), TODAY);
     assert.equal(usual.unmeasured, 2);
@@ -273,7 +276,7 @@ describe('project / estimated', () => {
   it('shades projected days for 42 days after an unmeasured ride', () => {
     const from = addDays(TODAY, -100);
     const perDay = history(steady(from, addDays(TODAY, -1), 40));
-    perDay.set(addDays(TODAY, -2), { load: 10, rides: 1, unmeasured: 1 });
+    perDay.set(addDays(TODAY, -2), { load: 10, rides: 1, unmeasured: 1, estimated: 0 });
     const projection = project(perDay, from, TODAY, scenario({ eventDate: addDays(TODAY, 45) }), []);
     const at = (n: number) => projection.series.find((d) => d.date === addDays(TODAY, n))!;
     assert.equal(at(39).estimated, true);
@@ -286,10 +289,16 @@ describe('project / lessSureUntil', () => {
 
   it('is the first day the window is clear of the last unmeasured ride', () => {
     const perDay = history(steady(from, addDays(TODAY, -1), 40));
-    perDay.set(addDays(TODAY, -2), { load: 10, rides: 1, unmeasured: 1 });
+    perDay.set(addDays(TODAY, -2), { load: 10, rides: 1, unmeasured: 1, estimated: 0 });
     /* Past the event too: it is reported even when the event is still less sure. */
     const projection = project(perDay, from, TODAY, scenario({ eventDate: addDays(TODAY, 10) }), []);
     assert.equal(projection.lessSureUntil, addDays(TODAY, 40));
+  });
+
+  it('counts a ride estimated from power as one it is less sure of', () => {
+    const perDay = history(steady(from, addDays(TODAY, -1), 40));
+    perDay.set(addDays(TODAY, -2), { load: 10, rides: 1, unmeasured: 0, estimated: 1 });
+    assert.equal(project(perDay, from, TODAY, scenario(), []).lessSureUntil, addDays(TODAY, 40));
   });
 
   it('is null with no unmeasured ride', () => {
@@ -299,7 +308,7 @@ describe('project / lessSureUntil', () => {
 
   it('is null when the window is clear by today', () => {
     const perDay = history(steady(from, addDays(TODAY, -1), 40));
-    perDay.set(addDays(TODAY, -42), { load: 10, rides: 1, unmeasured: 1 });
+    perDay.set(addDays(TODAY, -42), { load: 10, rides: 1, unmeasured: 1, estimated: 0 });
     assert.equal(project(perDay, from, TODAY, scenario(), []).lessSureUntil, null);
   });
 });

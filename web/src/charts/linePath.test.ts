@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { linePath } from './linePath.js';
+import { linePath, lonePoints } from './linePath.js';
 
 describe('linePath', () => {
   it('joins neighbouring points and breaks at a gap', () => {
@@ -10,9 +10,17 @@ describe('linePath', () => {
     );
   });
 
-  /* January 2026 on the efficiency chart: blank months either side. A bare move draws
-     nothing, so the month vanished while still stretching the scale. */
-  it('draws a point with gaps on both sides as a dot rather than nothing', () => {
-    assert.equal(linePath([null, { x: 5, y: 20 }, null]), 'M5.0 20.0l0.01 0');
+});
+
+describe('lonePoints', () => {
+  /* January 2026 on the efficiency chart: blank months either side. No line reaches it, so
+     without a mark of its own the month vanished while still stretching the scale. */
+  it('finds a point with gaps on both sides, to be marked with a dot', () => {
+    const alone = { x: 5, y: 20 };
+    assert.deepEqual(lonePoints([null, alone, null, { x: 15, y: 5 }, { x: 20, y: 6 }]), [alone]);
+  });
+
+  it('finds the only point of a series', () => {
+    assert.deepEqual(lonePoints([{ x: 5, y: 20 }]), [{ x: 5, y: 20 }]);
   });
 });

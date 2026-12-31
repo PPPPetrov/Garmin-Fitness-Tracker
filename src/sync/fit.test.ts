@@ -168,7 +168,7 @@ describe('toSecondStream', () => {
   });
 
   /**
-   * The defect behind ride #22736415876: it opened with a 26-second pause, and the
+   * The defect behind one real ride: it opened with a 26-second pause, and the
    * old parser took that first gap as the sample rate for the whole ride, so a
    * one-minute window covered two samples. A gap is time, and only time.
    */

@@ -41,6 +41,9 @@ CREATE TABLE IF NOT EXISTS activity (
 
   -- Present on every ride regardless of power meter. The primary load series.
   activity_training_load REAL,
+  -- That figure worked out from power instead, for a ride where Garmin's own is missing or
+  -- was made without heart rate. NULL on every ride Garmin measured. See src/calc/rideLoad.ts.
+  estimated_load         REAL,
   training_effect        REAL,
   anaerobic_training_effect REAL,
   training_effect_label  TEXT,
@@ -103,11 +106,13 @@ CREATE TABLE IF NOT EXISTS daily_load (
   form            REAL    NOT NULL,
   -- 1 while inside the 42-day seeding window, where the curve is not yet meaningful.
   is_warmup       INTEGER NOT NULL DEFAULT 0,
-  -- Rides on this day that Garmin gave no training load. They are real training that
-  -- the curve cannot see, so the day understates the work done.
+  -- Rides on this day with no usable training load and no power to estimate one from. They
+  -- are real training that the curve cannot see, so the day understates the work done.
   unmeasured_rides INTEGER NOT NULL DEFAULT 0,
-  -- 1 when any day in the preceding 42 days had an unmeasured ride, so this day's
-  -- fitness value is built on an incomplete window.
+  -- Rides on this day whose load was estimated from power.
+  estimated_rides  INTEGER NOT NULL DEFAULT 0,
+  -- 1 when any day in the preceding 42 days had an unmeasured or an estimated ride, so
+  -- this day's fitness value is less sure than one built on measured rides alone.
   is_estimated    INTEGER NOT NULL DEFAULT 0,
   formula_version TEXT    NOT NULL,
   computed_at     TEXT    NOT NULL

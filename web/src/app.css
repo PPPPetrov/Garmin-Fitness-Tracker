@@ -1,74 +1,75 @@
-/* Accent ladder on a framed sheet — style seed 680022942, shell from the reference board.
+/* Dark glass over mountains at dusk.
 
-   The chrome is one warm grey frame: the sidebar sits on it, and the work sits on a white
-   sheet inset 12px from the window's top, right and bottom edges, with its own top bar for
-   search and sync. Every block on the sheet is a card: a pale header band holding the
-   title, a white body, and a footer link only where there is somewhere to go.
+   The screen is near-black, with a drawn mountain scene behind its top part. A rail of round
+   buttons sits on the left, the header carries the mark, the ride search and the sync, and
+   every block of figures is a card: a pane of dark glass with 22px corners.
 
-   Its face: one green, laddered. The deep step (--accent) fills the active nav row and the
-   one primary button, with a white label at 4.9:1. The middle step (--chart-1) is every
-   main data mark: the fitness line, the load calendar, the weekly bars, the gauge. The pale
-   steps carry the areas: tracks, the calendar's lighter days, the zone ramp. Nothing else
-   on the screen has a hue.
+   Its face: two warm steps. Amber (--chart-1) draws the main data mark. Orange (--accent) is
+   the one primary button, the period in progress and the hardest work. Everything that is
+   subordinate is a warm grey. Green and rose only ever mean good and bad.
 
    Grid arithmetic at 1440:
-     sheet    = 1440 − 248 sidebar − 12 inset             = 1180
-     content  = 1180 − 2 × 1 border − 2 × 24 padding      = 1130
-     thirds:   (1130 − 2 × 16) / 3 = 366, two thirds 748  → 748 + 16 + 366 = 1130
-     KPIs:     (1130 − 3 × 16) / 4 = 270.5
-     six-up:   (1130 − 5 × 16) / 6 = 175
-   One gutter, 16px, horizontally and vertically. */
+     page   = 1440 − 24 − 56 rail − 24 − 24                = 1312
+     bento  = 6 equal columns and one of 1.7 for the form gauge, 14px apart
+     thirds = (1312 − 2 × 14) / 3 = 428, two thirds 870    → 870 + 14 + 428 = 1312
+   One gutter, 14px, horizontally and vertically. */
 
 :root {
-  --ground: #f3f4f0;
-  --surface: #ffffff;
-  --band: #f8f9f6;
-  --raised: #f0f2ec;
-  --border: #e4e7df;
-  --rule: #eef0ea;
-  --control: #d4d8cd;
-  --text: #161a13;
-  --muted: #5c6358;
+  color-scheme: dark;
 
-  /* The ladder. 700 fills controls, 500 draws data, 50–300 carry areas. */
-  --accent: #4f7d1d;
-  --accent-hover: #436b18;
-  --accent-ink: #2d4a10;
-  --accent-50: #f4f8ee;
-  --accent-100: #e6f0d8;
-  --accent-200: #cbe1ad;
-  --accent-300: #a5cb76;
-  --chart-1: #67a12f;
-  --chart-2: #c3c8b9;
-  --grid: #edefe9;
+  --ground: #0b0c0a;
+  /* What a pane of glass looks like over the ground, for the few things that must be opaque. */
+  --surface: #20211b;
+  --glass: linear-gradient(165deg, rgba(54, 54, 45, 0.84), rgba(33, 34, 28, 0.86) 55%);
+  --float: #2f3029;
+  --raised: rgba(255, 255, 255, 0.08);
+  --hover: rgba(255, 255, 255, 0.045);
+  --border: rgba(255, 255, 255, 0.1);
+  --rule: rgba(255, 255, 255, 0.075);
+  --control: rgba(255, 255, 255, 0.24);
+  --text: #f4f2ea;
+  --muted: #bab8ab;
 
-  /* With a green accent the good direction is the accent itself, not a second green. */
-  --positive: #4f7d1d;
-  --negative: #c4242a;
+  --accent: #ff6b35;
+  --accent-hover: #ff8454;
+  --on-accent: #1c0d05;
+  --figure-accent: #ff8a5c;
 
-  --pill-neutral-bg: #f0f2ec;
-  --pill-neutral-ink: #3f453b;
-  --pill-warning-bg: #fdf3dc;
-  --pill-warning-ink: #7a4807;
-  --pill-negative-bg: #fdecea;
-  --pill-negative-ink: #8a1f1f;
+  --chart-1: #ffb02e;
+  --chart-2: #a3a295;
+  /* The same two marks where they stand for an assumed day instead of a measured one. */
+  --chart-1-dim: #96703a;
+  --chart-2-dim: #66665c;
+  --grid: rgba(255, 255, 255, 0.075);
 
-  --radius-sheet: 16px;
-  --radius-card: 10px;
-  --radius-control: 8px;
-  --radius-chip: 6px;
-  --sidebar-width: 248px;
-  --topbar-height: 64px;
-  --sheet-inset: 12px;
-  --gap: 16px;
+  /* Load per day and heart-rate zones: ordered, so each is one ramp, dark for little. */
+  --heat-1: #4d3522;
+  --heat-2: #8a4f27;
+  --heat-3: #c96d2e;
+  --heat-4: #ffa24a;
+  --zone-1: #7d6d4c;
+  --zone-2: #c0923f;
+  --zone-3: #ffb02e;
+  --zone-4: #ff8a3d;
+  --zone-5: #ff5f38;
+
+  --positive: #a9d574;
+  --negative: #ff8a94;
+  --warning: #ffc46b;
+
+  --radius-card: 22px;
+  --radius-control: 12px;
+  --radius-chip: 9px;
+  --rail-width: 56px;
+  --gap: 14px;
   --pad: 24px;
-  --card-pad: 16px;
-  --control-height: 36px;
+  --card-pad: 18px;
+  --control-height: 40px;
   --row-height: 48px;
 
-  --fs-title: 28px;
-  --fs-kpi: 28px;
-  --fs-section: 14px;
+  --fs-title: 30px;
+  --fs-kpi: 34px;
+  --fs-section: 15px;
   --fs-body: 14px;
   --fs-small: 12px;
 
@@ -97,10 +98,6 @@ body {
 
 h1,
 h2,
-h3 {
-  margin: 0;
-}
-
 p {
   margin: 0;
 }
@@ -116,38 +113,60 @@ a {
   color: inherit;
 }
 
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* Every number that is compared or updates keeps its digits in fixed widths. */
 .fig {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------------- the frame ---------------- */
+/* ---------------- the shell ---------------- */
 
 .app {
+  position: relative;
   display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  column-gap: var(--pad);
+  max-width: 1760px;
   min-height: 100vh;
+  margin: 0 auto;
+  padding: var(--pad);
 }
 
-.sidebar {
-  position: sticky;
+.scene {
+  position: absolute;
   top: 0;
-  align-self: start;
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  padding: var(--sheet-inset) 16px 16px;
+  left: 0;
+  width: 100%;
+  height: 720px;
+  /* The foot dissolves into the ground, so no edge shows whatever the display's scaling. */
+  mask-image: linear-gradient(#000 60%, transparent 98%);
+  pointer-events: none;
+}
+
+/* ---------------- header ---------------- */
+
+.top {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 420px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--pad);
+  margin-bottom: 28px;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 52px;
-  padding: 0 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface);
+  gap: 12px;
+  justify-self: start;
+  margin-left: 6px;
+  border-radius: var(--radius-control);
+  text-decoration: none;
 }
 
 .brand svg {
@@ -155,142 +174,56 @@ a {
   flex: none;
 }
 
-.brand-name {
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.nav-label {
-  margin: 28px 12px 8px;
-  font-size: var(--fs-small);
-  color: var(--muted);
-}
-
-.nav {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.nav-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 40px;
-  padding: 0 12px;
-  border-radius: var(--radius-control);
-  font-size: var(--fs-body);
-  font-weight: 500;
-  color: var(--muted);
-  text-decoration: none;
-  transition:
-    background-color 0.12s,
-    color 0.12s;
-}
-
-.nav-item svg {
-  flex: none;
-}
-
-.nav-item:hover {
-  background: var(--raised);
-  color: var(--text);
-}
-
-.nav-item[aria-current='page'] {
-  background: var(--accent);
-  color: #fff;
-}
-
-.nav-item:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* The scope of everything on the sheet: which rides, over which years. */
-.scope-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: auto;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-
-.scope-card svg {
-  flex: none;
-  color: var(--muted);
-}
-
-.scope-main {
-  min-width: 0;
-}
-
-.scope-title {
-  font-weight: 600;
-}
-
-.scope-sub {
-  font-size: var(--fs-small);
-  color: var(--muted);
-}
-
-/* ---------------- the sheet ---------------- */
-
-.sheet {
-  min-width: 0;
-  margin: var(--sheet-inset) var(--sheet-inset) var(--sheet-inset) 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sheet);
-  background: var(--surface);
-}
-
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  height: var(--topbar-height);
-  padding: 0 var(--pad);
-  border-bottom: 1px solid var(--rule);
-  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-  background: var(--surface);
-}
-
-.topbar-right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-left: auto;
-  flex: none;
-}
-
-.stamp {
-  font-size: var(--fs-small);
-  color: var(--muted);
+.brand-name,
+.brand-sub {
+  display: block;
   white-space: nowrap;
 }
 
-.menu-button,
-.topbar-title {
-  display: none;
+.brand-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.brand-sub {
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-height);
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(20, 21, 17, 0.6);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.stamp-stale {
+  border-color: rgba(255, 196, 107, 0.45);
+  color: var(--warning);
 }
 
 .search {
   position: relative;
   display: flex;
   align-items: center;
-  width: 300px;
 }
 
 .search svg {
   position: absolute;
-  right: 12px;
+  left: 14px;
   color: var(--muted);
   pointer-events: none;
 }
@@ -298,15 +231,17 @@ a {
 .search input {
   width: 100%;
   height: var(--control-height);
-  padding: 0 36px 0 12px;
+  padding: 0 14px 0 42px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  transition: border-color 0.12s;
+  border-radius: 999px;
+  background: rgba(20, 21, 17, 0.6);
+  text-overflow: ellipsis;
+  transition: border-color 0.15s;
 }
 
 .search input::placeholder {
   color: var(--muted);
+  opacity: 1;
 }
 
 .search input:hover {
@@ -318,8 +253,127 @@ a {
   border-color: var(--accent);
 }
 
+/* On Overview the header opens up: the day's finding, and the search as the big line under it. */
+.top-hero {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 760px) minmax(0, 1fr);
+  min-height: 268px;
+  margin-bottom: 20px;
+}
+
+.top-hero .top-centre {
+  padding-top: 56px;
+  text-align: center;
+}
+
+.headline {
+  font-size: 34px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.headline-detail {
+  max-width: 62ch;
+  margin: 10px auto 0;
+  font-size: 15px;
+  text-wrap: balance;
+}
+
+.top-hero .search {
+  max-width: 440px;
+  margin: 22px auto 0;
+}
+
+.top-hero .search input {
+  height: 48px;
+  padding-left: 48px;
+  font-size: 16px;
+}
+
+.top-hero .search svg {
+  left: 18px;
+}
+
+/* ---------------- the rail ---------------- */
+
+.rail {
+  position: sticky;
+  top: var(--pad);
+  z-index: 6;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Beside the hero the rail starts right under the mark, as the finding needs no room there. */
+.top-hero + .rail {
+  margin-top: -208px;
+}
+
+.rail-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: var(--rail-width);
+  text-decoration: none;
+  outline: none;
+}
+
+.rail-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: rgba(20, 21, 17, 0.6);
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+.rail-item:hover .rail-icon {
+  border-color: var(--control);
+  background: rgba(60, 60, 50, 0.8);
+}
+
+.rail-item[aria-current='page'] .rail-icon {
+  border-color: transparent;
+  background: var(--text);
+  color: #14150f;
+}
+
+.rail-item:focus-visible .rail-icon {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The name of a round button, beside it while it is pointed at or focused. */
+.rail-label {
+  position: absolute;
+  left: calc(100% + 6px);
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+  background: var(--float);
+  font-size: 13px;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s;
+  pointer-events: none;
+}
+
+.rail-item:hover .rail-label,
+.rail-item:focus-visible .rail-label {
+  opacity: 1;
+  visibility: visible;
+}
+
 .page {
-  padding: 28px var(--pad) var(--pad);
+  min-width: 0;
 }
 
 /* ---------------- title row ---------------- */
@@ -329,7 +383,7 @@ a {
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 20px;
+  margin-bottom: 22px;
 }
 
 .title-block {
@@ -338,20 +392,18 @@ a {
 
 h1 {
   font-size: var(--fs-title);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 500;
+  letter-spacing: -0.025em;
   line-height: 1.15;
 }
 
 .subtitle {
   max-width: 80ch;
   margin-top: 6px;
-  font-size: var(--fs-body);
-  color: var(--muted);
+  font-size: 15px;
 }
 
 .subtitle strong {
-  color: var(--text);
   font-weight: 600;
 }
 
@@ -369,12 +421,13 @@ h1 {
   align-items: center;
   gap: 8px;
   height: var(--control-height);
-  padding: 0 16px;
+  padding: 0 18px;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color 0.12s,
@@ -390,61 +443,47 @@ h1 {
 }
 
 .btn:disabled {
-  background: var(--accent-300);
+  opacity: 0.7;
   cursor: progress;
 }
 
 .btn-quiet {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 12px;
+  height: 34px;
+  padding: 0 14px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
+  border-radius: 999px;
+  background: var(--raised);
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.12s;
+  transition: border-color 0.12s;
 }
 
 .btn-quiet:hover:not(:disabled) {
-  background: var(--band);
   border-color: var(--control);
 }
 
-/* A disabled control stays legible: the fill and the cursor carry the state. */
+/* A disabled control stays legible: the missing fill and the cursor carry the state. */
 .btn-quiet:disabled {
-  background: var(--band);
+  background: transparent;
   color: var(--muted);
   cursor: not-allowed;
 }
 
-.btn:focus-visible,
-.btn-quiet:focus-visible,
-.seg button:focus-visible,
-.field:focus-visible,
-.more:focus-visible,
-.menu-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* A segmented track: the range is one row of options, the chosen one a white pill. */
+/* A segmented track: the choices are one row of options, the chosen one a light pill. */
 .seg {
   display: inline-flex;
   gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-control);
-  background: var(--raised);
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(20, 21, 17, 0.6);
 }
 
 .seg button {
-  height: 30px;
-  padding: 0 14px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-chip);
+  height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
   background: transparent;
   color: var(--muted);
   font-weight: 500;
@@ -459,24 +498,11 @@ h1 {
 }
 
 .seg button[aria-pressed='true'] {
-  border-color: var(--border);
-  background: var(--surface);
-  color: var(--text);
+  background: var(--text);
+  color: #14150f;
 }
 
-.field {
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--control);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-}
-
-.field::placeholder {
-  color: var(--muted);
-}
-
-/* A track that takes the full width, its options sharing it: seven shares fit in 366px. */
+/* A track that takes the full width, its options sharing it. */
 .seg-fill {
   display: flex;
   width: 100%;
@@ -486,6 +512,28 @@ h1 {
   flex: 1;
   min-width: 0;
   padding: 0;
+}
+
+.field {
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background-color: rgba(20, 21, 17, 0.6);
+  transition: border-color 0.12s;
+}
+
+.field:hover {
+  border-color: var(--control);
+}
+
+.field::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.field option {
+  background: var(--float);
 }
 
 /* A text button: an action that is not the point of the card, such as clearing a plan. */
@@ -507,11 +555,6 @@ h1 {
   cursor: progress;
 }
 
-.text-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 /* A form in a card: each control with its label above it, full width. */
 .controls {
   display: flex;
@@ -526,25 +569,19 @@ h1 {
   min-width: 0;
 }
 
-.control .caption {
+.control .caption,
+.control-actions .caption {
   margin-top: 0;
 }
 
 .control-label {
   font-size: 13px;
-  font-weight: 500;
   color: var(--muted);
 }
 
 .control .field {
   width: 100%;
   min-width: 0;
-}
-
-.control-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
 }
 
 .control-actions {
@@ -554,24 +591,21 @@ h1 {
   gap: 12px;
 }
 
-.control-actions .caption {
-  margin-top: 0;
-}
-
 .control-actions .text-button {
   margin-left: auto;
 }
 
-/* "See details →": the one way out of a card, set in ink so it reads as an action. */
+/* The way out of a card, to the screen that has the rest. */
 .more {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  border-radius: 6px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
   text-decoration: none;
-  transition: color 0.12s;
+  white-space: nowrap;
 }
 
 .more svg {
@@ -579,15 +613,11 @@ h1 {
 }
 
 .more:hover {
-  color: var(--accent);
+  color: var(--figure-accent);
 }
 
 .more:hover svg {
   transform: translateX(2px);
-}
-
-.more-accent {
-  color: var(--accent);
 }
 
 /* ---------------- grids ---------------- */
@@ -615,10 +645,6 @@ h1 {
   flex: 1;
 }
 
-.grid-4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
 .grid-6 {
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
@@ -639,15 +665,45 @@ h1 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* Overview's opening block: three cards, two wider ones under them, the form gauge beside. */
+.bento {
+  grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(270px, 1.7fr);
+}
+
+.bento > .third {
+  grid-column: span 2;
+}
+
+.bento > .half {
+  grid-column: span 3;
+}
+
+.bento > .tall {
+  grid-area: 1 / 7 / span 2 / auto;
+}
+
 /* ---------------- cards ---------------- */
 
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  background: var(--surface);
+  background: var(--glass);
+  backdrop-filter: blur(24px);
+}
+
+/* Each pane of glass is its own layer, so the one in use has to rise for its tooltip to
+   cover the next card instead of sliding under it. */
+.card:hover,
+.card:focus-within {
+  z-index: 3;
+}
+
+.card.tall {
+  background: linear-gradient(170deg, rgba(74, 56, 35, 0.86), rgba(44, 39, 28, 0.88) 60%);
 }
 
 .card-head {
@@ -656,25 +712,34 @@ h1 {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 44px;
-  padding: 6px var(--card-pad);
-  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
-  background: var(--band);
+  min-height: 36px;
+  padding: 14px var(--card-pad) 0;
 }
 
 .card-title-wrap {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
+.card-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-right: 4px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.13);
+}
+
 .card-title {
-  font-size: var(--fs-section);
-  font-weight: 600;
-  white-space: nowrap;
   overflow: hidden;
+  font-size: var(--fs-section);
+  font-weight: 500;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .card-aside {
@@ -690,32 +755,32 @@ h1 {
   display: flex;
   flex: 1;
   flex-direction: column;
-  padding: var(--card-pad);
+  padding: 14px var(--card-pad) var(--card-pad);
 }
 
 /* For a table: the cells carry the side padding so row rules run to the card's edges. */
 .card-body.flush {
-  padding: 4px 0;
+  padding: 6px 0 8px;
 }
 
 .card-foot {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: 48px;
   border-top: 1px solid var(--rule);
 }
 
-/* The info mark: definitions live here, so the card shows the figure, not the essay. */
-/* The tooltip is placed against the card head, not the mark, so it can never run past
-   the card's own edges, whichever column the card sits in. */
+/* The info mark: definitions live here, so the card shows the figure, not the essay. The
+   tooltip is placed against the card head, not the mark, so it can never run past the
+   card's own edges, whichever column the card sits in. */
 .info {
   display: inline-flex;
   flex: none;
-  width: 18px;
-  height: 18px;
   align-items: center;
   justify-content: center;
+  width: 18px;
+  height: 18px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -724,35 +789,28 @@ h1 {
   cursor: help;
 }
 
-.info:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
 .tip {
   position: absolute;
-  top: calc(100% - 4px);
+  top: calc(100% + 4px);
   left: var(--card-pad);
   z-index: 20;
   width: max-content;
   max-width: min(320px, calc(100% - 2 * var(--card-pad)));
   padding: 10px 12px;
+  border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: var(--text);
-  color: #fff;
+  background: var(--float);
+  color: var(--text);
   font-size: var(--fs-small);
   font-weight: 400;
   line-height: 1.5;
   text-align: left;
   white-space: normal;
-  /* It floats over the cards below, so it may carry a shadow. */
-  box-shadow: 0 8px 24px rgba(22, 26, 19, 0.18); /* taste-skill-ignore: a floating tooltip */
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   opacity: 0;
   visibility: hidden;
-  transform: translateY(-2px);
   transition:
     opacity 0.12s,
-    transform 0.12s,
     visibility 0.12s;
   pointer-events: none;
 }
@@ -762,27 +820,26 @@ h1 {
 .info:focus .tip {
   opacity: 1;
   visibility: visible;
-  transform: none;
 }
 
 /* ---------------- figures ---------------- */
 
 .figure {
   font-size: var(--fs-kpi);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
 
 .figure-sm {
-  font-size: 22px;
+  font-size: 24px;
 }
 
 .unit {
   margin-left: 4px;
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: 0;
   color: var(--muted);
 }
@@ -825,29 +882,63 @@ h1 {
   color: var(--muted);
 }
 
-/* A KPI: the figure and its caption on the left, its own small picture on the right. */
-.kpi {
+/* A card whose picture comes first and whose figure closes it. */
+.lead {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
   flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
 }
 
-.kpi-text {
-  min-width: 0;
+/* A card that opens on its figure, centred, with the picture and two small figures below. */
+.centred {
+  text-align: center;
 }
 
-/* The figure above a chart, with its caption to the right of it on wide cards. */
-.headline {
+.centred .figure {
+  color: var(--figure-accent);
+}
+
+.centred-name {
+  margin-top: 4px;
+  font-size: 15px;
+}
+
+.centred .caption {
+  margin-top: 2px;
+}
+
+.pair {
   display: flex;
-  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: auto;
+  padding-top: 16px;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pair > :last-child {
+  text-align: right;
+}
+
+.pair small {
+  display: block;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+/* A figure and its caption, side by side on a wide card. */
+.summary {
+  display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 4px 12px;
   margin-bottom: 14px;
 }
 
-.headline .caption {
+.summary .caption {
   margin-top: 0;
 }
 
@@ -857,7 +948,7 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 16px;
-  font-size: var(--fs-small);
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -880,12 +971,17 @@ table {
   border-collapse: collapse;
 }
 
+/* A full list shares out the few pixels its card is taller by, instead of ending on a gap. */
+table.fill {
+  flex: 1;
+}
+
 th {
   height: 38px;
   padding: 0 10px;
   border-bottom: 1px solid var(--border);
   font-size: var(--fs-small);
-  font-weight: 500;
+  font-weight: 400;
   color: var(--muted);
   text-align: left;
   white-space: nowrap;
@@ -915,12 +1011,8 @@ tbody tr:last-child td {
   border-bottom: 0;
 }
 
-tbody tr {
-  transition: background-color 0.12s;
-}
-
 tbody tr:hover td {
-  background: var(--band);
+  background: var(--hover);
 }
 
 .num {
@@ -931,24 +1023,22 @@ tbody tr:hover td {
 .name {
   max-width: 1px;
   width: 40%;
+}
+
+.cell-name,
+.sub {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .cell-name {
-  overflow: hidden;
   font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .sub {
-  overflow: hidden;
   font-size: var(--fs-small);
   color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* A missing value is a grey dash, never a zero. */
@@ -961,10 +1051,10 @@ tbody tr:hover td {
   white-space: nowrap;
 }
 
-/* The header row stays in view below the sticky top bar while a long list scrolls. */
+/* The header row stays in view while a long list scrolls under it. */
 .table-scroll thead th {
   position: sticky;
-  top: var(--topbar-height);
+  top: 0;
   z-index: 1;
   background: var(--surface);
 }
@@ -976,25 +1066,16 @@ code {
   font-size: 0.92em;
 }
 
-/* ---------------- pills ---------------- */
-
 .pill {
   display: inline-flex;
   flex: none;
   align-items: center;
-  height: 22px;
-  padding: 0 9px;
+  height: 24px;
+  padding: 0 10px;
   border-radius: 999px;
-  background: var(--pill-neutral-bg);
-  color: var(--pill-neutral-ink);
+  background: var(--raised);
   font-size: var(--fs-small);
-  font-weight: 500;
   white-space: nowrap;
-}
-
-.pill-warning {
-  background: var(--pill-warning-bg);
-  color: var(--pill-warning-ink);
 }
 
 /* ---------------- rows ---------------- */
@@ -1009,7 +1090,7 @@ code {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 46px;
+  min-height: 48px;
   padding: 6px 0;
   border-bottom: 1px solid var(--rule);
 }
@@ -1024,7 +1105,8 @@ code {
 }
 
 .row-tight {
-  min-height: 34px;
+  min-height: 36px;
+  font-size: 13px;
 }
 
 .row-main {
@@ -1107,57 +1189,142 @@ code {
   background: var(--chart-1);
 }
 
-/* ---------------- progress: both ends labelled, the fill the true ratio ---- */
+/* ---------------- the small pictures ---------------- */
 
-.meter-head {
+.mini svg {
+  display: block;
+}
+
+.mini-bars {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 6px;
+  gap: 4px;
+  height: 72px;
+}
+
+.mini-bars > span {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  border-radius: 3px;
+  background: var(--hover);
+  overflow: hidden;
+}
+
+.mini-bars i {
+  width: 100%;
+  border-radius: 3px;
+  background: var(--chart-1);
+}
+
+.mini-bars .now i {
+  background: var(--accent);
+}
+
+.zone-columns {
+  display: flex;
+  gap: 8px;
+  height: 72px;
+}
+
+.zone-columns > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--muted);
+  text-align: center;
+}
+
+.zone-columns b {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  border-radius: 6px;
+  background: var(--hover);
+  overflow: hidden;
+}
+
+.zone-columns i {
+  width: 100%;
+  border-radius: 6px;
+}
+
+/* Two seasons as two bars, the longer one the full width. */
+.season-bars {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 12px;
+  margin-top: 20px;
   font-size: var(--fs-small);
   color: var(--muted);
 }
 
-/* ---------------- gauge, ring and day bars ---------------- */
+/* ---------------- gauge and ring ---------------- */
 
 .gauge {
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
-.gauge svg {
-  display: block;
-  max-width: 100%;
-}
-
 .gauge-dial {
   position: relative;
+  width: 100%;
+  max-width: 300px;
+}
+
+.gauge-dial svg {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .gauge-centre {
   position: absolute;
-  bottom: 2px;
-  left: 0;
   right: 0;
+  bottom: 0;
+  left: 0;
   text-align: center;
 }
 
-.gauge-centre .caption {
-  margin-top: 4px;
-  font-size: 13px;
+.gauge-centre .figure {
+  font-size: 44px;
 }
 
 .gauge-ends {
   display: flex;
   justify-content: space-between;
-  width: 280px;
-  max-width: 100%;
+  width: 100%;
+  max-width: 300px;
   margin-top: 8px;
   font-size: var(--fs-small);
   color: var(--muted);
+}
+
+/* The gauge card is as tall as the two rows beside it: dial, then where it sits, then why. */
+.form-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.form-card .gauge {
+  padding-top: 8px;
+}
+
+.form-place {
+  text-align: center;
+}
+
+.form-place strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 500;
 }
 
 .ring-block {
@@ -1183,49 +1350,8 @@ code {
   align-items: center;
   justify-content: center;
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-}
-
-.day-bars {
-  display: flex;
-  gap: 5px;
-  flex: none;
-}
-
-.day-bar {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.day-bar-track {
-  position: relative;
-  width: 9px;
-  height: 46px;
-  border-radius: 5px;
-  background: var(--accent-100);
-  overflow: hidden;
-}
-
-.day-bar-fill {
-  position: absolute;
-  inset: auto 0 0 0;
-  border-radius: 5px;
-  background: var(--chart-1);
-}
-
-/* Days still to come are drawn as an outline: there is nothing to show yet. */
-.day-bar-track.later {
-  border: 1px solid var(--border);
-  background: transparent;
-}
-
-.day-bar span {
-  font-size: 11px;
-  line-height: 1;
-  color: var(--muted);
 }
 
 /* ---------------- the load calendar ---------------- */
@@ -1247,7 +1373,7 @@ code {
     column-gap: 40px;
   }
 
-  .calendar-layout .headline {
+  .calendar-layout .summary {
     grid-area: head;
     flex-direction: column;
     align-items: flex-start;
@@ -1273,40 +1399,45 @@ code {
 }
 
 .calendar-day {
+  align-self: center;
   font-size: 11px;
   line-height: 1;
   color: var(--muted);
-  align-self: center;
 }
 
 .calendar-cell {
   aspect-ratio: 1;
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--raised);
 }
 
 .calendar-cell.l1 {
-  background: var(--accent-100);
+  background: var(--heat-1);
 }
 
 .calendar-cell.l2 {
-  background: var(--accent-200);
+  background: var(--heat-2);
 }
 
 .calendar-cell.l3 {
-  background: var(--accent-300);
+  background: var(--heat-3);
 }
 
 .calendar-cell.l4 {
-  background: var(--chart-1);
+  background: var(--heat-4);
+}
+
+/* A load worked out from power: filled as usual, but its edge is not a solid one. */
+.calendar-cell.estimated {
+  border: 1px dashed rgba(244, 242, 234, 0.7);
 }
 
 /* A ride the model cannot measure: the work happened, the load is unknown. The hatch is
    drawn in --chart-1's value; a custom property cannot reach inside a data URI. */
 .calendar-cell.unmeasured {
   border: 1px solid var(--chart-1);
-  background: var(--surface)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Cpath d='M-1 1l2-2M0 4l4-4M3 5l2-2' stroke='%2367a12f' stroke-width='1.2'/%3E%3C/svg%3E");
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Cpath d='M-1 1l2-2M0 4l4-4M3 5l2-2' stroke='%23ffb02e' stroke-width='1'/%3E%3C/svg%3E");
   background-size: 4px 4px;
 }
 
@@ -1317,10 +1448,6 @@ code {
 
 .calendar-cell.later {
   background: transparent;
-}
-
-.calendar-cell[title] {
-  cursor: default;
 }
 
 .calendar-legend {
@@ -1357,10 +1484,10 @@ code {
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: var(--surface);
+  background: var(--float);
   font-size: var(--fs-small);
   white-space: nowrap;
-  box-shadow: 0 6px 18px rgba(22, 26, 19, 0.1); /* taste-skill-ignore: a floating tooltip */
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
 
@@ -1395,28 +1522,27 @@ code {
   display: flex;
   align-items: center;
   min-height: 40px;
-  padding: 10px 12px;
+  padding: 10px 14px;
   border: 1px dashed var(--control);
   border-radius: var(--radius-control);
   color: var(--muted);
 }
 
 .state-error {
-  border-style: solid;
-  border-color: var(--pill-negative-bg);
-  background: var(--pill-negative-bg);
-  color: var(--pill-negative-ink);
+  border: 1px solid rgba(255, 138, 148, 0.4);
+  background: rgba(94, 28, 34, 0.55);
+  color: #ffd3d6;
 }
 
-/* Loading is the final layout with each value a flat grey bar at its real size. */
+/* Loading is the final layout with each value a flat bar at its real size. */
 .skeleton {
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--raised);
 }
 
 .skeleton-value {
   width: 72px;
-  height: 30px;
+  height: 34px;
 }
 
 .skeleton-plot {
@@ -1442,12 +1568,6 @@ code {
   gap: 8px;
 }
 
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .phone-only {
   display: none;
 }
@@ -1458,105 +1578,136 @@ code {
   .grid-6 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
+  /* The gauge card takes its own row, with what it rests on beside the dial. */
+  .bento {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .bento > .tall {
+    grid-area: auto / span 6;
+  }
+
+  .form-card {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    column-gap: 40px;
+  }
+
+  .form-card .gauge {
+    grid-row: span 2;
+  }
+
+  .top-hero {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .top-hero .top-centre {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-top: 0;
+  }
+
+  .top-hero .top-actions {
+    grid-column: 3;
+  }
+
+  .top-hero + .rail {
+    margin-top: 0;
+  }
 }
 
-/* ---------------- tablet: the frame folds to a top bar ---------------- */
+/* ---------------- tablet and phone: the rail becomes a bar at the foot ---------------- */
 
-@media (max-width: 1100px) {
+@media (max-width: 900px) {
+  :root {
+    --pad: 16px;
+  }
+
   .app {
     grid-template-columns: minmax(0, 1fr);
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
   }
 
-  .sidebar {
-    position: fixed;
-    inset: var(--topbar-height) 0 0 0;
-    z-index: 10;
-    height: auto;
-    padding: 8px 16px 16px;
-    background: var(--ground);
-    overflow-y: auto;
+  .top,
+  .top-hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 16px;
+    min-height: 0;
+    margin-bottom: 24px;
   }
 
-  .sidebar[hidden] {
-    display: none;
+  .top .top-centre {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 
-  .sidebar .brand {
-    display: none;
+  .top-hero .top-actions {
+    grid-column: 2;
   }
 
-  .sidebar .nav-label {
-    margin-top: 8px;
+  .top-hero .top-centre {
+    padding: 20px 0 8px;
   }
 
-  .sheet {
-    margin: 0;
-    border: 0;
-    border-radius: 0;
-  }
-
-  .topbar {
-    padding: 0 16px;
-    border-radius: 0;
-  }
-
-  .menu-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    flex: none;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-control);
-    background: var(--surface);
-    cursor: pointer;
-  }
-
-  .topbar-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-
-  .search {
-    width: auto;
-    flex: 1;
-    max-width: 320px;
-    margin-left: auto;
-  }
-
-  .topbar-right {
+  .brand {
     margin-left: 0;
   }
 
-  .page {
-    padding: 24px 16px;
+  .app > .rail {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    flex-direction: row;
+    justify-content: space-around;
+    gap: 0;
+    margin: 0;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: #151612;
   }
-}
 
-@media (max-width: 900px) {
+  .rail-item {
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    width: auto;
+    max-width: 96px;
+  }
+
+  .rail-icon {
+    width: 40px;
+    height: 40px;
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .rail-label {
+    position: static;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 11px;
+    color: var(--muted);
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .rail-item[aria-current='page'] .rail-label {
+    color: var(--text);
+  }
+
   .grid-2-1,
   .grid-1-2,
   .grid-1-1 {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .grid-1-1-1 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .grid-1-1-1 > :first-child {
-    grid-column: 1 / -1;
-  }
-
-  .grid-4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .stamp {
+  /* Three across leaves room for the title or the period, and the title says more. */
+  .bento > .third .card-aside {
     display: none;
   }
 
@@ -1575,45 +1726,61 @@ code {
 
 @media (max-width: 640px) {
   :root {
-    --fs-title: 24px;
-    --fs-kpi: 24px;
-    --card-pad: 14px;
+    --fs-title: 26px;
+    --fs-kpi: 30px;
+    --card-pad: 16px;
+    --gap: 12px;
+    --radius-card: 20px;
   }
 
-  .search {
+  .headline {
+    font-size: 26px;
+  }
+
+  .stamp {
+    padding: 0 12px;
+  }
+
+  .stamp svg,
+  .brand-sub {
     display: none;
-  }
-
-  .topbar-right {
-    margin-left: auto;
   }
 
   .title-row {
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
+    gap: 14px;
   }
 
-  .grid-4 {
-    gap: 12px;
-  }
-
-  .grid-6 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+  .title-actions .field {
+    flex: 1;
   }
 
   .seg {
     align-self: flex-start;
   }
 
-  .kpi {
-    flex-direction: column;
-    align-items: flex-start;
+  .grid-6 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .grid-1-1-1 {
+  .grid-1-1-1,
+  .bento {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bento > .third,
+  .bento > .half,
+  .bento > .tall {
+    grid-column: auto;
+  }
+
+  .bento > .third .card-aside {
+    display: flex;
+  }
+
+  .form-card {
+    display: flex;
   }
 
   .hide-phone {
@@ -1629,22 +1796,7 @@ code {
     display: block;
   }
 
-  .toolbar {
-    flex-wrap: wrap;
-  }
-
-  .toolbar .field {
-    flex: 1;
-    min-width: 0;
-  }
-
-  /* The date inputs take the full card width. */
-  .control-pair {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* The table keeps every column and scrolls inside its own frame; the ride name is the
-     one column that may never be cut. */
+  /* The table keeps every column and scrolls inside its own frame, with the date fixed. */
   .table-scroll table {
     min-width: 880px;
   }
@@ -1652,10 +1804,24 @@ code {
   .table-scroll th:first-child,
   .table-scroll td:first-child {
     position: sticky;
-    top: auto;
     left: 0;
     z-index: 1;
     background: var(--surface);
+  }
+}
+
+@media (max-width: 430px) {
+  /* The mark alone: the name gives its room to how old the data is. */
+  .brand-name {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .card,
+  .card.tall {
+    background: var(--surface);
+    backdrop-filter: none;
   }
 }
 

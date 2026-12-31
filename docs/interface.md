@@ -1,80 +1,95 @@
 # The interface
 
 The dashboard's design system, so a new screen or a new chart can be added without guessing.
-Everything here is in [`web/src/app.css`](../web/src/app.css) as a token or a class, and the
-shared pieces are in [`web/src/ui.tsx`](../web/src/ui.tsx).
+Everything here is in [`web/src/app.css`](../web/src/app.css) as a token or a class. The shared
+pieces are in [`web/src/ui.tsx`](../web/src/ui.tsx) and the icons in
+[`web/src/icons.tsx`](../web/src/icons.tsx).
 
 ## The shape
 
-A warm grey frame holds the chrome. The 248px sidebar sits on it: the mark and name in a white
-card at the top, the screens under a "Menu" label, and a card at the foot naming the scope —
-how many rides, over which years. The work sits on a white sheet inset 12px from the window's
-top, right and bottom edges, with 16px corners and a 1px edge. The sheet carries its own 64px
-top bar: the ride search on the left, the freshness stamp and the Sync button on the right.
+Dark glass over mountains at dusk. The top 720px of every page is a drawn scene
+([`Scene.tsx`](../web/src/Scene.tsx)): three ridges with haze between them, a slope of spruces,
+and the light trail of a road on its switchbacks. It is generated from fixed seeds, so it is
+the same on every load, and it fades into a near-black ground.
 
-Every block on the sheet is a **card**: a pale header band with the title, its info mark and a
-quiet note on the right; a white body; and a footer link only when there is a screen to go to.
+On top of it sit three things:
+
+- **The rail**, a column of 48px round buttons, one per screen. The current one is filled in
+  the text colour; the rest are outlined. A button's name appears beside it on hover and focus.
+- **The header**: the mark, the ride search in the middle, and on the right how fresh the data
+  is and the Sync button.
+- **The cards**: every block of figures is a pane of dark glass with 22px corners, holding a
+  title, its info mark, a quiet note on the right, a body, and a footer link only when there is
+  a screen to go to.
 
 ```
 1440px:
-  sheet    = 1440 − 248 sidebar − 12 inset             = 1180
-  content  = 1180 − 2 × 1 border − 2 × 24 padding      = 1130
-  thirds:   (1130 − 2 × 16) / 3 = 366, two thirds 748  → 748 + 16 + 366 = 1130
-  KPIs:     (1130 − 3 × 16) / 4 = 270.5
-  six-up:   (1130 − 5 × 16) / 6 = 175
+  page    = 1440 − 24 − 56 rail − 24 − 24          = 1312
+  thirds:  (1312 − 2 × 14) / 3 = 428, two thirds 870 → 870 + 14 + 428 = 1312
 ```
 
-One gutter value, 16px, horizontally and vertically. Rows are `grid-4`, `grid-6`, `grid-2-1`,
+One gutter, 14px, horizontally and vertically. Rows are `bento`, `grid-6`, `grid-2-1`,
 `grid-1-2`, `grid-1-1` and `grid-1-1-1`; a `column` stacks two cards in one cell. Cards in a row
-share a bottom edge, so each row is balanced by its content — chart heights and row counts are
-chosen so no card stretches over empty space.
+share a bottom edge, so each row is balanced by its content.
 
-## Its face
+## Overview opens on the finding
 
-**One green, laddered.** The deep step fills the active nav row and the one primary button,
-with a white label at 4.9:1. The middle step is every main data mark. The pale steps carry the
-areas: tracks, the calendar's lighter days, the zone ramp. Nothing else on the screen has a hue.
+Overview's header is taller. Its headline is computed, not written, and it goes to whatever
+most needs attention. Anything that makes the figures wrong comes before the figures:
+
+1. no rides yet;
+2. no sync for two days or more, because the days since are counted as rest;
+3. at least five, and at least half, of the rides in the last 42 days not measured;
+4. otherwise fitness against the same day last year, and the band today's form is in. When at
+   least half of the last 42 days' rides are estimated from power, the line under it says so.
+
+The rules are in [`overviewCopy.ts`](../web/src/views/overviewCopy.ts), with tests beside them.
+The search is one element for the whole app, mounted in the header, and Overview renders its
+headline into a slot above it. That way typing the first letter, which moves to Activities,
+does not lose the caret.
+
+Below it the `bento` block answers the screen's question at a glance: three small cards (this
+week, fitness, heart-rate zones), two wider ones (the season, efficiency) and the form gauge,
+as tall as both rows.
+
+## Colour
+
+Two warm steps carry the data and the accent. Everything subordinate is a warm grey.
+
+```css
+--ground    #0b0c0a   the page
+--glass               a card: translucent, dark enough for text over the brightest haze
+--surface   #20211b   what a card looks like, for the few things that must be opaque
+--float     #2f3029   tooltips and labels
+
+--text      #f4f2ea   --muted #bab8ab
+
+--accent    #ff6b35   the Sync button, the period in progress, the current mark
+--chart-1   #ffb02e   the main data mark
+--chart-2   #a3a295   the subordinate series
+--chart-1-dim, --chart-2-dim   the same two where the days are assumed, not measured
+
+--heat-1…4            load per day, dark for little
+--zone-1…5            heart-rate zones, dull for easy, red-orange for hardest
+
+--positive  #a9d574   --negative #ff8a94   --warning #ffc46b
+```
+
+- `--muted` is at least 5:1 on a card, and 5:1 on the warm form card, over the brightest part
+  of the scene. Check a new text colour there, not on the plain ground.
+- `--positive` and `--negative` say **good or bad, not up or down**. Fitness falling is bad;
+  fatigue moving is neither and stays grey.
+- The subordinate series is grey, and dashed as well where there is no legend beside it, so the
+  two lines are never told apart by colour alone.
+- `--warning` has one job: the header's note that the data is old.
+- The only filled button on a screen is Sync.
 
 The type is **DM Sans** throughout, with tabular figures on every number that is compared or
 updates (`.fig`, `.num`, `.figure`).
 
-## Tokens
-
-```css
---ground   #f3f4f0   the frame
---surface  #ffffff   the sheet and the card bodies
---band     #f8f9f6   card header bands
---raised   #f0f2ec   hover, tracks, skeletons, rest days
---border   #e4e7df   card and sheet edges
---rule     #eef0ea   row rules
---control  #d4d8cd   input borders, the zero line in a chart
-
---text     #161a13   --muted #5c6358   (over 4.5:1 on every surface here)
-
---accent      #4f7d1d   the active nav row, the Sync button, positive changes
---accent-ink  #2d4a10   the hardest zone
---accent-50…300         #f4f8ee #e6f0d8 #cbe1ad #a5cb76   tints for areas
---chart-1     #67a12f   the main data element
---chart-2     #c3c8b9   the subordinate series
---negative    #c4242a
-```
-
-Sizes: title 28 · KPI 28 · card title 14 · body 14 · captions and notes 13 · axis ticks and
-table headers 12 · the calendar's weekday labels 11. Radii: sheet 16, card 10, control 8,
-chip 6.
-
-## Colour
-
-Colour goes on data, on status and on the one primary action.
-
-- `--chart-1` marks the screen's **main** data element: the fitness line, the load calendar,
-  the weekly bars, the gauge, the coverage ring.
-- `--chart-2` carries the subordinate series, so fatigue never out-shouts fitness.
-- `--positive` / `--negative` say **good or bad, not up or down**. Fitness falling is bad;
-  fatigue moving is neither and stays grey. A zero change is grey, never a signal. With a green
-  accent, positive is the accent itself rather than a second green.
-- The heart-rate zones are ordered, so they are one hue at five steps, palest for zone 1.
-- The only filled control on a screen is Sync.
+Sizes: headline 34 · title 30 · KPI 34 · card title 15 · body 14 · captions 13 · axis ticks and
+table headers 12 · weekday and zone labels 11. Radii: card 22, control 12, chip 9; buttons and
+the search are fully round.
 
 ## The screens
 
@@ -82,42 +97,43 @@ Each answers one question, and the biggest block on it is the answer.
 
 | Screen | Question | Shape |
 | --- | --- | --- |
-| Overview | Am I fitter than I was, and how much fatigue am I carrying into today? | Four KPI cards; the fitness and fatigue chart beside the form gauge; the load calendar and the coverage ring beside the ten most recent rides; weekly hours beside best power |
+| Overview | Am I fitter than I was, and how much fatigue am I carrying into today? | The finding and the search; the bento block; a year of fitness and fatigue beside best power; the load calendar and the coverage ring beside the ten most recent rides |
 | Trends | How has the load moved over this period? | A range track in the title row; six KPI cards; training load beside the zones; form beside ride types stacked over untrusted rides; season and biggest-week tables |
 | Performance | Is my body getting stronger, not just busier? | Three KPI cards (critical power, efficiency, ramp rate); critical power beside Garmin's FTP, next to power by season; efficiency by month beside the efforts and rides these rest on. No range control |
 | Planning | Where would my form be on the day, if I rode this much until then? | Three KPI cards (form and fitness on the day, what is left to go); the projection chart beside the scenario controls; what happens along the way beside what the figures rest on. One saved plan, picked as Rest, Usual, Taper or Custom and saved as it changes |
 | Activities | Find the ride I am thinking of. | A type filter in the title row, one card holding the table, paging in its footer with the range stated |
 
-Under the title of each sits **the finding** — the one fact in today's data that most needs
-attention, computed, not written.
+On the four screens after Overview the finding is the line under the title.
 
-The search in the top bar finds rides by name or place, so it always answers on Activities:
-typing anywhere moves there and filters as you type. On a phone the top bar has no room for
-it and the field sits in the Activities title row instead, bound to the same value.
+The search finds rides by name or place, so it always answers on Activities: typing anywhere
+moves there and filters as you type.
 
-On Performance the efficiency chart is the one line chart whose scale does not reach zero (`includeZero={false}`): its values sit between about 1.1 and 1.3 watts per beat, and against zero that movement flattens into a line. Every load chart keeps zero, so it reads from nothing.
+On Performance the efficiency chart is the one line chart whose scale does not reach zero
+(`includeZero={false}`): its values sit between about 1.1 and 1.3 watts per beat, and against
+zero that movement flattens into a line. Every load chart keeps zero, so it reads from nothing.
 
 ## Definitions live in the info mark
 
 A card shows figures, not essays. What a figure means — how fitness is averaged, why a
-strapless ride's load is discounted — sits behind the ⓘ next to the card's title, a tooltip
+strapless ride's load is an estimate — sits behind the ⓘ next to the card's title, a tooltip
 that opens on hover, on keyboard focus and on a tap. What stays visible in the body is the
 data-dependent caveat: how many days the curve is less sure of, how much ride time the zones
 cover.
 
-## The signature element: the load calendar
+## The load calendar
 
 The last 13 weeks as a calendar: a column per week, Monday at the top, each day filled by its
 Garmin training load in four steps (under 60, 60–119, 120–239, 240 and over).
 
-A day carrying a ride Garmin gave no usable load is **hatched** instead of filled. The work
-happened; the model cannot see it. Everywhere else in this project that fact is a sentence,
-and a sentence is easy to skip — here it is a mark. A rest day is an empty square, days still
-to come are not drawn, and today is outlined.
+A day with a load estimated from power is filled like any other, inside a **dashed** edge. A day
+with a ride that has neither heart rate nor power is **hatched** instead of filled: the work
+happened, and the model cannot see it. A rest day is an empty square, days still to come are not
+drawn, and today is outlined.
 
 `web/src/charts/LoadCalendar.tsx`. Its legend swatches are the calendar's own cells, scaled
-down, so the two cannot drift apart. On a card wider than the calendar needs, its summary and
-legend move beside it rather than leaving half the card empty.
+down, so the two cannot drift apart. The hatch colour is `--chart-1` written out by hand in
+`app.css`, because a custom property cannot reach inside a data URI: change both together. On a
+card wider than the calendar needs, its summary and legend move beside it.
 
 ## Charts
 
@@ -125,57 +141,63 @@ Hand-drawn SVG in `web/src/charts/`, measured in real pixels with a `ResizeObser
 `viewBox` scaled to its container would render a 12px tick at about 4px on a phone.
 
 - **One question, one chart.** Two series at most, and the second is grey.
-- **Straight segments**, broken where data is missing rather than interpolated. No smoothing,
-  no point markers, no fills.
+- **Straight segments**, broken where data is missing rather than interpolated. A point with a
+  gap on both sides is drawn as a dot, because no line reaches it.
 - **Gridlines**: 3–5 horizontal lines, no y-axis line. Round, even steps with the top tick
-  above the maximum, and the darker line at zero wherever zero is on the scale.
+  above the maximum, and a lighter line at zero wherever zero is on the scale.
 - **X labels**: 5 on a wide plot, 4 on a tablet, 3 on a phone, flat, never rotated, with the
   first and last pulled inside the plot.
 - **Hover** on a line chart draws a guide, a ring on each series and a tooltip naming the day.
-- **Annotate the event that matters**: a 2px pale marker and a 12px label in a row reserved
-  above the plot, and only when there is a label to put there.
-- **A projection is drawn in the pale step of its series, continuous with the history.**
-- **A period still in progress is drawn pale**: this week's bar, until the week is over.
+- **Annotate the event that matters**: a thin marker and a 12px label in a row reserved above
+  the plot, and only when there is a label to put there.
+- **A projection is drawn in the dim step of its series, continuous with the history.**
+- **A period still in progress is in the accent**: this week's bar, this year's.
 - On a phone a plot is no taller than 200–220px, so the next card starts on the same screen.
 
-The small pictures follow the same rules: the **gauge** is 41 ticks filled to today's form
-percentile, with the figure in its centre as text; the **ring** is one share of a whole; the
-**day bars** in the This week card are Monday to Sunday, with days still to come drawn as an
-outline so an empty Friday is not read as a rest day yet.
+`Mini.tsx` holds Overview's small pictures: two lines, a column per week, a column per zone.
+They carry the shape and no axes. The figure is beside them, the card links to the full chart,
+and each has a text alternative with its values. The **gauge** is 41 ticks lit to today's form
+percentile, the last one in the accent. The **ring** is one share of a whole.
 
 ## Tables and rows
 
-12px grey sentence-case headers with a 1px rule under them. No fill band, no zebra striping.
-Rows 48px, separated by `--rule`, with a band-tone hover. Numbers right-aligned in tabular
-figures with fixed decimals per metric, never wrapping. The identity column gets the most width
-and is never the one cut off: long ride names are shortened editorially once, in `format.ts`,
-and the same short name is used at every width. The ride type is a neutral pill.
+12px grey sentence-case headers with a 1px rule under them. No zebra striping. Rows 48px, with a
+faint hover. Numbers right-aligned in tabular figures with fixed decimals per metric, never
+wrapping. The identity column gets the most width: long ride names are shortened editorially
+once, in `format.ts`, and the same short name is used at every width. The ride type is a neutral
+pill.
 
 ## Data states
 
 - **A real zero prints as a zero.**
 - **A missing value is a grey dash** at label size, never a zero and never `--`. One constant,
   `DASH`, in `format.ts`.
-- **Loading** is the final layout with each value replaced by a flat grey bar at its real
-  size, so nothing shifts when the data lands. No shimmer.
+- **Days after the last sync are unknown.** The header says how far the data goes, and an empty
+  week says it was not synced rather than that nobody rode.
+- **An estimate says so.** An estimated load is printed with a `~` and its reason under the
+  ride's name, from one function, `rideLoad.ts`, on both tables that show it.
+- **A sync is finished only when its power files are in.** Until then the header reads "Syncing…",
+  and a sync that failed reads "Last sync failed", never "Synced".
+- **Loading** is the final layout with each value replaced by a flat bar at its real size, so
+  nothing shifts when the data lands. No shimmer.
 - **An error sits inside the block that failed**, as one sentence plus what to do, never as a
   page-level banner.
 - **An empty block keeps its frame and its heading** and adds one sentence.
 
 ## The phone and the tablet
 
-Below 1100px the sidebar folds into a sheet behind a menu button in the top bar, which also
-names the screen, and the white sheet becomes the screen. Below 900px the two- and three-column
-rows stack and the KPI cards go two by two. Below 640px the search moves onto Activities, the
-recent rides fold their date, type, time and distance into a subline, and a wide table scrolls
-inside its own frame with the date column fixed — the page never scrolls sideways.
+Below 1280px the form card takes its own row, with the figures beside the dial. Below 900px the
+rail becomes a labelled bar at the foot of the screen, the search moves under the mark, and the
+two- and three-column rows stack. Below 640px the bento is one column, the recent rides fold
+their date, type, time and distance into a subline, and a wide table scrolls inside its own
+frame with the date column fixed. The page never scrolls sideways.
 
-The table header sticks below the top bar only at widths where the table has no horizontal
-scroller of its own, because that scroller would otherwise capture the sticky positioning.
+The table header sticks only at widths where the table has no horizontal scroller of its own,
+because that scroller would otherwise capture the sticky positioning.
 
 ## What this interface does not do
 
-No gradients, no glows, no glass, no shadows at rest — only the tooltips, which float, carry
-one. No icons in tinted squares, no sparklines on KPIs, no emoji, no uppercase tracked labels,
-no zebra rows, no placeholder data. Motion is feedback only — hover, focus, press — and nothing
-performs an entrance.
+No photograph, no stock picture, no chart library, no emoji, no uppercase tracked labels, no
+zebra rows, no placeholder data. Glass and the dusk gradient belong to the cards and the scene;
+buttons, bars and text stay flat. Motion is feedback only — hover, focus, press — and nothing
+performs an entrance. With reduced transparency asked for, the cards turn opaque.

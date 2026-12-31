@@ -40,15 +40,22 @@ src/
     import.ts   activity import
     fit.ts      FIT download, ZIP extraction, power-curve computation
   calc/
-    load.ts     the fitness/fatigue model and the power-curve queries
-  server.ts     the JSON API
+    load.ts     the fitness/fatigue model, kept up to today, and the power-curve queries
+    form.ts     where today's form sits in the rider's own history
+    performance.ts  efficiency, critical power, ramp rate
+    planning.ts the projection to an event
+  routes/
+    planning.ts the planning endpoints
+  server.ts     the rest of the JSON API
   cli.ts        sync, stats, recompute
 web/src/
   api.ts        fetch helpers and every response type
   format.ts     every number, date and name that reaches the screen
-  charts/       Line, Bars, LoadCalendar, Gauge, Ring, DayBars — hand-drawn SVG, no chart library
-  views/        Overview, Trends, Activities
-  ui.tsx        Card, Info, More, Delta and the shared icons
+  charts/       Line, LoadCalendar, Gauge, Ring, Mini — hand-drawn SVG, no chart library
+  views/        Overview, Trends, Performance, Planning, Activities, and the copy they compute
+  Scene.tsx     the mountains behind the screen
+  icons.tsx     every icon, in one drawing style
+  ui.tsx        Card, More, Delta
   app.css       the design system; see interface.md
 data/           SQLite database, token cache, FIT scratch (git-ignored)
 ```
@@ -76,7 +83,6 @@ times. `setThrottleListener` lets the CLI print each pause.
 | `GET /activitylist-service/activities/search/activities` | paging the activity list |
 | `GET /activity-service/activity/{id}` | the detail record for one ride |
 | `GET /download-service/files/activity/{id}` | the original `.fit`, inside a ZIP |
-| `GET /userprofile-service/...` | profile settings and heart-rate zones |
 
 Two traps are handled in the client itself. The search endpoint answers HTTP **500**, not 400,
 for `limit >= 64`, so the page size is pinned at 50. The download endpoint answers HTTP **406**
@@ -104,8 +110,10 @@ the formula only needs `npx tsx src/cli.ts recompute`.
 
 ## FIT files
 
-`npm run sync:fit` is a separate pass because it is slow and only useful for rides with a
-power meter.
+The FIT pass is separate because it is slow and only useful for rides with a power meter. The
+dashboard's Sync button runs it last, after the load model is recomputed (`src/sync/runner.ts`);
+on the command line it is `npm run sync:fit`, and plain `npm run sync` leaves it out. Critical
+power and the power records are computed from these files, so they stop at the last one fetched.
 
 For each powered ride: download, unwrap the ZIP, parse the FIT with `@garmin/fitsdk`, compute
 the peak mean power at each of thirteen durations (1, 5, 10, 15, 30, 60, 120, 300, 600, 1200,
@@ -147,10 +155,10 @@ React 18 with Vite, and deliberately little else:
 
 - **No state library.** `useApi` is twelve lines: a `fetch` in an effect with a
   `{ loading | error | ready }` union. Every screen handles all three states.
-- **No chart library.** The three charts are hand-drawn SVG in `web/src/charts/`, measured in
+- **No chart library.** The charts are hand-drawn SVG in `web/src/charts/`, measured in
   real pixels with a `ResizeObserver` so axis labels stay at a readable size instead of being
   scaled with a fixed `viewBox`.
-- **No router.** Three screens behind `location.hash`.
+- **No router.** Five screens behind `location.hash`.
 - **One formatting module.** Everything that reaches the screen goes through
   `web/src/format.ts`, which is why a missing value is always a grey dash and never a zero.
 
@@ -167,7 +175,7 @@ Every setting is read once, in `src/config.ts`, from the environment via `dotenv
 | `DATABASE_PATH` | `./data/garmin.db` | SQLite file. |
 | `FIT_CACHE_PATH` | `./data/fit-cache` | Downloaded FIT files, kept so a re-parse needs no network. `--discard-files` skips keeping them. |
 | `TOKEN_CACHE_PATH` | `./data/token.json` | Cached bearer token, written `0600`. |
-| `DISPLAY_TIMEZONE` | `Europe/Athens` | Reported by `/api/status`. Day grouping uses Garmin's own `local_date`, not this. |
+| `DISPLAY_TIMEZONE` | `Europe/Athens` | Decides which calendar day is today, and is reported by `/api/status`. Rides are grouped by Garmin's own `local_date`, not by this. |
 | `API_PORT` | `8787` | Where `src/server.ts` listens. |
 | `WEB_PORT` | `5273` | Where Vite serves, and what its `/api` proxy points at. |
 
