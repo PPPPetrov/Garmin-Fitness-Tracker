@@ -36,6 +36,7 @@ src/
   db/
     schema.sql  the whole schema, idempotent
     index.ts    connection, schema application, column migrations
+    activityFilter.ts  which rides the list and the file of them hold
   sync/
     import.ts   activity import
     fit.ts      FIT download, ZIP extraction, power-curve computation
@@ -49,7 +50,10 @@ src/
     season.ts   one season or all of them: totals, records, the Eddington number
     weeks.ts    rides by the Monday of their week
     planning.ts the projection to an event, and the plan against what was ridden
+  export/
+    csv.ts      the rides as a file a spreadsheet opens
   routes/
+    export.ts   the rides as CSV, and a copy of the database
     planning.ts the planning endpoints
     sync.ts     the two ways to start a sync
   server.ts     the rest of the JSON API

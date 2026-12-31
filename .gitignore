@@ -12,6 +12,7 @@ data/
 *.db-journal
 *.sqlite
 *.sqlite3
+*.csv
 fit-cache/
 *.fit
 *.zip

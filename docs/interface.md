@@ -106,7 +106,7 @@ Each answers one question, and the biggest block on it is the answer.
 | Trends | How has the load moved over this period? | A range track in the title row; six KPI cards; training load beside the zones; form beside ride types stacked over untrusted rides; season and biggest-week tables |
 | Performance | Is my body getting stronger, not just busier? | Four KPI cards (critical power, efficiency, ramp rate, VO2 max with a small line of its months), or three while no month has enough VO2 max values; critical power beside Garmin's FTP, next to power by season; efficiency by month beside the efforts and rides these rest on. No range control |
 | Planning | Where would my form be on the day, if I rode this much until then, and am I on plan? | Three KPI cards (form and fitness on the day, what is left to go); the projection chart beside the scenario controls; with a saved plan, its load against the load ridden, added up by day, beside three figures; what happens along the way beside what the figures rest on. One saved plan, picked as Rest, Usual, Taper or Custom and saved as it changes |
-| Activities | Find the ride I am thinking of. | A type filter in the title row, one card holding the table, paging in its footer with the range stated |
+| Activities | Find the ride I am thinking of. | A type filter in the title row beside the two downloads, one card holding the table, paging in its footer with the range stated |
 | One ride | Was this ride hard or easy for me? | Four cards (time, distance, climb, load), each beside the usual ride of its kind; time in zone and best power beside the effort and what the day did to fitness and form |
 | One season | How did the season go, and what is there to beat? | The seasons as a switch in the title row; four cards (distance, time, climb, rides), each over the year before; hours by month and the Eddington number beside the records |
 
@@ -134,6 +134,10 @@ the mountain ones. A trainer ride counts among all of them.
 
 The search finds rides by name or place, so it always answers on Activities: typing anywhere
 moves there and filters as you type.
+
+**Export CSV** holds the rides the list shows, on every page, and goes away when there are none.
+**Back up** is the whole database, whatever the filter. Both are plain links that download, so the
+browser shows how far they are and where they went.
 
 On Performance the efficiency chart is the one line chart whose scale does not reach zero
 (`includeZero={false}`): its values sit between about 1.1 and 1.3 watts per beat, and against
