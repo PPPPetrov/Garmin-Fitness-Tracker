@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DataVersion, syncApi, type Status } from './api';
 import { isoDaysAgo, monthYear, num } from './format';
 import {
@@ -11,6 +11,7 @@ import {
   SyncIcon,
   TrendIcon,
 } from './icons';
+import { placeOf, scrollAfter, type Place, type ScreenId } from './route';
 import { Scene } from './Scene';
 import { createSyncFollower } from './syncFollower';
 import { Activities } from './views/Activities';
@@ -18,25 +19,19 @@ import { Overview } from './views/Overview';
 import { freshness } from './views/overviewCopy';
 import { Performance } from './views/Performance';
 import { Planning } from './views/Planning';
+import { Ride } from './views/Ride';
 import { Trends } from './views/Trends';
 
-const VIEWS = [
+const VIEWS: { id: ScreenId; label: string; icon: () => JSX.Element }[] = [
   { id: 'overview', label: 'Overview', icon: HomeIcon },
   { id: 'trends', label: 'Trends', icon: TrendIcon },
   { id: 'performance', label: 'Performance', icon: GaugeIcon },
   { id: 'planning', label: 'Planning', icon: FlagIcon },
   { id: 'activities', label: 'Activities', icon: BikeIcon },
-] as const;
+];
 
 /** How often a running sync is asked whether it has finished. */
 const SYNC_POLL_MS = 2000;
-
-type ViewId = (typeof VIEWS)[number]['id'];
-
-function currentView(): ViewId {
-  const hash = window.location.hash.replace('#', '');
-  return VIEWS.some((v) => v.id === hash) ? (hash as ViewId) : 'overview';
-}
 
 /** The mark: the fitness curve rising to a point. */
 function Mark() {
@@ -57,7 +52,7 @@ function Mark() {
 }
 
 export function App() {
-  const [view, setView] = useState<ViewId>(currentView);
+  const [place, setPlace] = useState<Place>(() => placeOf(window.location.hash));
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<Status | null>(null);
   const [version, setVersion] = useState(0);
@@ -77,27 +72,44 @@ export function App() {
      mounted across screens or it would lose the caret on the first letter typed. */
   const [headlineSlot, setHeadlineSlot] = useState<HTMLElement | null>(null);
 
+  /* The list of rides keeps its filter, its page and its place while one of them is open. */
+  const open = useRef(place);
+  const listScroll = useRef(0);
+  const arriveAt = useRef<number | null>(null);
+
   useEffect(() => {
     const onHashChange = () => {
-      setView(currentView());
-      window.scrollTo(0, 0);
+      const from = open.current;
+      const to = placeOf(window.location.hash);
+      if (to.screen === 'ride' && from.screen !== 'ride') {
+        listScroll.current = from.screen === 'activities' ? window.scrollY : 0;
+      }
+      arriveAt.current = scrollAfter(from, to, listScroll.current);
+      open.current = to;
+      setPlace(to);
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
+  /* Only once the new screen stands is the page as tall as the place it goes back to. */
+  useLayoutEffect(() => {
+    if (arriveAt.current != null) window.scrollTo(0, arriveAt.current);
+    arriveAt.current = null;
+  }, [place]);
+
   /* Opening the app and coming back to it both ask for a sync. The server starts one only when
      the last attempt is old enough, so asking often costs nothing at Garmin. */
   useEffect(() => {
-    const open = () => {
+    const ask = () => {
       if (document.visibilityState === 'visible') void follower.open();
     };
-    open();
-    document.addEventListener('visibilitychange', open);
-    window.addEventListener('focus', open);
+    ask();
+    document.addEventListener('visibilitychange', ask);
+    window.addEventListener('focus', ask);
     return () => {
-      document.removeEventListener('visibilitychange', open);
-      window.removeEventListener('focus', open);
+      document.removeEventListener('visibilitychange', ask);
+      window.removeEventListener('focus', ask);
     };
   }, [follower]);
 
@@ -116,9 +128,14 @@ export function App() {
   /** The search finds rides, so it always answers on the Activities screen. */
   function searchRides(term: string) {
     setSearch(term);
-    if (view !== 'activities' && term.trim() !== '') window.location.hash = 'activities';
+    if (place.screen === 'activities' || term.trim() === '') return;
+    /* Typed while a ride is open, it asks for other rides: their list starts at its top. */
+    listScroll.current = 0;
+    window.location.hash = 'activities';
   }
 
+  /* A ride is part of the list it was opened from, so the rail keeps that one marked. */
+  const marked = place.screen === 'ride' ? 'activities' : place.screen;
   const coverage = status?.coverage ?? null;
   const fresh = status ? freshness(status, isoDaysAgo(0)) : { text: '…', warn: false };
 
@@ -126,7 +143,7 @@ export function App() {
     <>
       <Scene />
       <div className="app">
-        <header className={view === 'overview' ? 'top top-hero' : 'top'}>
+        <header className={place.screen === 'overview' ? 'top top-hero' : 'top'}>
           <a className="brand" href="#overview">
             <Mark />
             <span>
@@ -177,7 +194,7 @@ export function App() {
               key={id}
               className="rail-item"
               href={`#${id}`}
-              aria-current={id === view ? 'page' : undefined}
+              aria-current={id === marked ? 'page' : undefined}
             >
               <span className="rail-icon">
                 <ViewIcon />
@@ -189,11 +206,16 @@ export function App() {
 
         <main className="page">
           <DataVersion.Provider value={version}>
-            {view === 'overview' && <Overview headlineSlot={headlineSlot} />}
-            {view === 'trends' && <Trends />}
-            {view === 'performance' && <Performance />}
-            {view === 'planning' && <Planning />}
-            {view === 'activities' && <Activities search={search} />}
+            {place.screen === 'overview' && <Overview headlineSlot={headlineSlot} />}
+            {place.screen === 'trends' && <Trends />}
+            {place.screen === 'performance' && <Performance />}
+            {place.screen === 'planning' && <Planning />}
+            {marked === 'activities' && (
+              <div hidden={place.screen === 'ride'}>
+                <Activities search={search} />
+              </div>
+            )}
+            {place.screen === 'ride' && <Ride key={place.rideId} id={place.rideId} />}
           </DataVersion.Provider>
         </main>
       </div>

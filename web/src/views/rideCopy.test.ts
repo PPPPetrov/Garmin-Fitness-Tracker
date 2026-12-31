@@ -11,6 +11,7 @@ import {
   rideFigures,
   rideWhen,
   zoneKinds,
+  zoneTime,
 } from './rideCopy';
 
 /** A road ride with every sensor on. */
@@ -153,6 +154,15 @@ describe('zoneKinds', () => {
     assert.deepEqual(zoneKinds({ heartRate: zones(200), power: zones(200) }), ['heartRate', 'power']);
     assert.deepEqual(zoneKinds({ heartRate: null, power: zones(200) }), ['power']);
     assert.deepEqual(zoneKinds({ heartRate: null, power: null }), []);
+  });
+});
+
+describe('zoneTime', () => {
+  it('tells half a minute in a zone from none at all', () => {
+    assert.equal(zoneTime(0), '0m');
+    assert.equal(zoneTime(30), '<1m');
+    assert.equal(zoneTime(60), '1m');
+    assert.equal(zoneTime(4200), '1h 10m');
   });
 });
 

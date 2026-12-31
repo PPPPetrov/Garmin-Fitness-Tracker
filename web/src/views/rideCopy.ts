@@ -82,6 +82,11 @@ export function zoneKinds(zones: RideDetail['zones']): ZoneKind[] {
     .sort((a, b) => time(b) - time(a));
 }
 
+/** Time over a zone's column, where half a minute is not nothing. */
+export function zoneTime(seconds: number): string {
+  return seconds > 0 && seconds < 60 ? '<1m' : duration(seconds);
+}
+
 export interface EffortRow {
   label: string;
   value: string;

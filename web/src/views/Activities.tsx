@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApi, type Activity, type RideType } from '../api';
 import { DASH, duration, km, num, rideName, typeName, watts } from '../format';
-import { Card } from '../ui';
+import { Card, RideLink } from '../ui';
 import { rideLoad } from './rideLoad';
 
 interface Page {
@@ -155,10 +155,14 @@ export function Activities({ search }: { search: string }) {
                   page.data.rows.map((a) => {
                     const load = rideLoad(a);
                     return (
-                      <tr key={a.activity_id}>
+                      <tr key={a.activity_id} className="linked">
                         <td className="date fig">{a.local_date}</td>
                         <td className="name">
-                          <div className="cell-name">{rideName(a.activity_name, DASH)}</div>
+                          <div className="cell-name">
+                            <RideLink id={a.activity_id}>
+                              {rideName(a.activity_name, typeName(a.activity_type))}
+                            </RideLink>
+                          </div>
                           {(a.location_name || load.note) && (
                             <div className="sub">
                               {[a.location_name, load.note].filter(Boolean).join(' · ')}
