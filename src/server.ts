@@ -17,6 +17,7 @@ import {
 import { performanceReport } from './calc/performance.js';
 import { rideDetail } from './calc/ride.js';
 import { LOAD_SQL, UNMEASURED_LOAD_SQL } from './calc/rideLoad.js';
+import { seasonReview, TOTALS_SQL } from './calc/season.js';
 import { weeksInRange } from './calc/weeks.js';
 import { zonesInRange } from './calc/zones.js';
 import { config } from './config.js';
@@ -183,10 +184,7 @@ app.get('/api/seasons', (c) => {
   const rows = db()
     .prepare(
       `SELECT CAST(strftime('%Y', local_date) AS INTEGER) AS year,
-              COUNT(*) AS rides,
-              ROUND(SUM(COALESCE(duration_s,0))/3600.0, 1) AS hours,
-              ROUND(SUM(COALESCE(distance_m,0))/1000.0) AS km,
-              ROUND(SUM(COALESCE(elevation_gain_m,0))) AS elevation_m,
+              ${TOTALS_SQL},
               ROUND(SUM(COALESCE(${LOAD_SQL},0))) AS load_points
          FROM activity
         WHERE strftime('%m-%d', local_date) <= ?
@@ -194,6 +192,15 @@ app.get('/api/seasons', (c) => {
     )
     .all(throughMonthDay);
   return c.json({ throughMonthDay, rows });
+});
+
+/** One season in full, `all` for the whole history, or `latest` for the newest with a ride. */
+app.get('/api/seasons/:season', (c) => {
+  const asked = c.req.param('season');
+  const review = seasonReview(asked === 'all' || asked === 'latest' ? asked : Number(asked));
+  if (review) return c.json(review);
+  const year = /^\d{4}$/.test(asked) ? ` in ${asked}` : '';
+  return c.json({ error: `No rides${year}.` }, 404);
 });
 
 app.get('/api/types', (c) => {
