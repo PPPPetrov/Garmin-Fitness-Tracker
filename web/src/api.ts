@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { SyncApi } from './syncFollower';
 
 export interface LoadDay {
   local_date: string;
@@ -184,6 +185,21 @@ export function useApi<T>(path: string, deps: unknown[] = []): Async<T> {
 export function startSync(): Promise<Response> {
   return fetch('/api/sync', { method: 'POST' });
 }
+
+/** The server's side of syncing, as the follower in syncFollower.ts uses it. */
+export const syncApi: SyncApi = {
+  async requestAuto() {
+    const response = await fetch('/api/sync/auto', { method: 'POST' });
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+    return ((await response.json()) as { started: boolean }).started;
+  },
+  async requestSync() {
+    /* 409 is a sync already running, which is the one to follow. */
+    const response = await fetch('/api/sync', { method: 'POST' }).catch(() => null);
+    if (!response?.ok && response?.status !== 409) throw new Error('Sync could not be started.');
+  },
+  readStatus: () => get<Status>('/api/status'),
+};
 
 /** The Performance screen's figures. Mirrors `PerformanceReport` in src/calc/performance.ts. */
 export interface EfficiencyMonth {
