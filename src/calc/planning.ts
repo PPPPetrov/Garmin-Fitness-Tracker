@@ -23,6 +23,7 @@ import {
   dailyInputs,
   FITNESS_TIME_CONSTANT_DAYS,
   FORMULA_VERSION,
+  lastSyncedOn,
   today as todayLocal,
   type DayInput,
 } from './load.js';
@@ -157,6 +158,21 @@ function joined(phases: Phase[]): Phase[] {
   return phases.filter((phase, i) => phase.pct !== phases[i - 1]?.pct);
 }
 
+/**
+ * The usual load a plan is made of: the weeks before the day it began, so that a plan does not
+ * shrink when less of it is ridden. The weeks before today, when there were none to go by then.
+ */
+export function planUsual(
+  perDay: ReadonlyMap<string, DayInput>,
+  from: string,
+  today: string,
+  phases: readonly Phase[],
+): Usual {
+  const begun = phases[0]?.from;
+  const atStart = begun !== undefined && from < begun ? usualLoad(perDay, from, begun) : null;
+  return atStart !== null && atStart.perDay > 0 ? atStart : usualLoad(perDay, from, today);
+}
+
 /** The share a plan gives a day; nothing for a day before it began. */
 function shareOn(phases: readonly Phase[], date: string): number {
   return phases.findLast((phase) => phase.from <= date)?.pct ?? 0;
@@ -245,8 +261,7 @@ function carriedForward(
  * only the days with nothing recorded take the assumed load. The event day itself is fed
  * nothing: its form is the state going into it, as on every other day.
  *
- * `usualAsOf` is the day whose preceding weeks are the usual load. For a saved plan that is the
- * day it began, so a plan does not shrink when less of it is ridden.
+ * `usual` is what the shares are of: the weeks before today, or for a saved plan `planUsual`.
  *
  * `from` must be before `today`, so that at least one complete day exists.
  */
@@ -256,12 +271,11 @@ export function project(
   today: string,
   scenario: Scenario,
   sortedForms: readonly number[],
-  usualAsOf: string = today,
+  usual: Usual = usualLoad(perDay, from, today),
 ): Projection {
   if (from >= today) throw new Error(`The history must start before ${today} to project from it.`);
 
   const { eventDate, switchDate } = scenario;
-  const usual = usualLoad(perDay, from, usualAsOf);
   const rows = computeLoadSeries(carriedForward(perDay, today, scenario, usual.perDay), from, eventDate);
   const byDate = new Map(rows.map((row) => [row.date, row]));
   const row = (date: string) => {
@@ -354,7 +368,7 @@ export interface SavedPlan extends Scenario {
 
 /** The plan as it is kept: what was typed, and the share of every day since it began. */
 export interface StoredPlan extends SavedPlan {
-  /** In order. The first one starts on the day the plan began. */
+  /** In order. The first one starts on the day the plan began. Empty when it has no day to plan. */
   phases: Phase[];
 }
 
@@ -367,7 +381,10 @@ export interface AgainstPlan {
 /** The saved plan beside what was ridden, both counted from the day it began to the same day. */
 export interface PlanProgress {
   from: string;
-  /** The last day counted: yesterday, today once it has a ride, or the eve of an event that has come. */
+  /**
+   * The last day counted: yesterday, or today once it has a ride; the last day synced when that is
+   * earlier; the eve of an event that has come.
+   */
   to: string;
   eventDate: string;
   /** The event has come, so nothing more is counted. */
@@ -393,15 +410,20 @@ export function planProgress(
   from: string,
   today: string,
   plan: StoredPlan,
+  syncedOn: string | null = null,
 ): PlanProgress | null {
   const { phases, eventDate } = plan;
   const start = phases[0]?.from;
   const eve = addDays(eventDate, -1);
-  const lastDone = perDay.has(today) ? today : addDays(today, -1);
+  /* The days after the last sync are unknown, not rested, unless a ride says otherwise. */
+  const lastRide = [...perDay.keys()].reduce((a, b) => (b > a ? b : a), from);
+  const lastKnown = syncedOn === null || syncedOn > lastRide ? (syncedOn ?? today) : lastRide;
+  const day = lastKnown < today ? lastKnown : today;
+  const lastDone = perDay.has(day) ? day : addDays(day, -1);
   const to = lastDone < eve ? lastDone : eve;
   if (start === undefined || from >= start || to < start) return null;
 
-  const usualPerDay = usualLoad(perDay, from, start).perDay;
+  const usualPerDay = planUsual(perDay, from, today, phases).perDay;
   const asPlanned = new Map([...perDay].filter(([date]) => date < start));
   const days: PlanProgress['days'] = [{ date: addDays(start, -1), planned: 0, actual: 0 }];
   const load = { planned: 0, actual: 0 };
@@ -490,17 +512,20 @@ export function readPlan(database: Database.Database = db()): StoredPlan | null 
 
 /**
  * Replace the one plan. What is typed speaks only of the days from `today` on, so the days gone
- * by keep the share they had, and the day the plan began, until its event has been.
+ * by keep the share they had, and the day the plan began, until its event has been. Today is one of
+ * those once it has a ride, as in the projection.
  */
 export function savePlan(
   plan: SavedPlan,
   database: Database.Database = db(),
   today: string = todayLocal(),
 ): void {
+  const ridden = database.prepare(`SELECT 1 FROM activity WHERE local_date = ? LIMIT 1`).get(today);
+  const ahead = ridden === undefined ? today : addDays(today, 1);
   const stored = readPlan(database);
   const gone =
-    stored && stored.eventDate > today ? stored.phases.filter((phase) => phase.from < today) : [];
-  const phases = joined([...gone, ...phasesOf(plan, today)]);
+    stored && stored.eventDate > today ? stored.phases.filter((phase) => phase.from < ahead) : [];
+  const phases = joined([...gone, ...phasesOf(plan, ahead)]);
 
   database
     .prepare(
@@ -542,8 +567,7 @@ export function planningReport(
   if (!inputs || inputs.from >= today) return null;
 
   const plan = readPlan(database);
-  const begun = plan?.phases[0]?.from;
-  let usualAsOf = today;
+  let usual = usualLoad(inputs.perDay, inputs.from, today);
   let scenario: Scenario;
   let source: 'saved' | 'query' | 'default';
   if (query) {
@@ -554,7 +578,7 @@ export function planningReport(
     const { eventDate, switchDate, beforePct, afterPct } = plan;
     scenario = switchedByToday({ eventDate, switchDate, beforePct, afterPct }, today);
     source = 'saved';
-    if (begun !== undefined && inputs.from < begun) usualAsOf = begun;
+    usual = planUsual(inputs.perDay, inputs.from, today, plan.phases);
   } else {
     scenario = defaultScenario(today);
     source = 'default';
@@ -566,12 +590,13 @@ export function planningReport(
     today,
     scenario,
     measuredForms(database),
-    usualAsOf,
+    usual,
   );
   return {
     ...projection,
     plan,
-    progress: plan && planProgress(inputs.perDay, inputs.from, today, plan),
+    progress:
+      plan && planProgress(inputs.perDay, inputs.from, today, plan, lastSyncedOn(database)),
     scenario: { ...scenario, source },
     past: plan && plan.eventDate < today ? plan.eventDate : null,
     formula: FORMULA_VERSION,

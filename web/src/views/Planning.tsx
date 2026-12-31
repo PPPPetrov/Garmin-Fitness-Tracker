@@ -44,7 +44,7 @@ const INFO = {
   projection:
     'The same arithmetic as the history, fed an assumed load instead of a measured one. It says what would happen if you rode exactly like this, not what to ride.',
   scenario:
-    'Rest, Usual and Taper are names for common shapes, not advice. The load is spread evenly across the days. Real riding is not, and a hard ride a day or two before the event leaves form lower than shown. The usual is your own four weeks before the plan began, not a target. Every change is saved.',
+    'Rest, Usual and Taper are names for common shapes, not advice. The load is spread evenly across the days. Real riding is not, and a hard ride a day or two before the event leaves form lower than shown. The usual is your own last four weeks, not a target, and a saved plan keeps the one it began with. Every change is saved.',
 };
 
 /** The screen's question: where will I be on the day that matters? */
@@ -346,7 +346,9 @@ export function Planning() {
           </Card>
         </div>
 
-        {report.progress && <PlanProgressCards progress={report.progress} />}
+        {report.progress && (
+          <PlanProgressCards progress={report.progress} name={report.plan?.name ?? null} />
+        )}
 
         <div className="grid grid-1-1">
           <Card title="Along the way">
@@ -431,10 +433,12 @@ function draftFrom(report: PlanningReport, today: string): SavedPlan {
 
 /** Whether the controls hold the saved plan, and the day it is counted from. */
 function savedText({ plan, scenario }: PlanningReport, today: string): string {
-  const from = plan?.phases[0]?.from;
   /* Once its event has been, the saved plan is no longer the one on the controls. */
-  if (scenario.source !== 'saved' || from === undefined) return 'Changes are saved as you make them';
-  return `Saved, counted from ${from === today ? 'today' : shortDate(from)}`;
+  if (scenario.source !== 'saved') return 'Changes are saved as you make them';
+  const from = plan?.phases[0]?.from;
+  if (from === undefined) return 'Saved';
+  const day = from === today ? 'today' : from === addDays(today, 1) ? 'tomorrow' : shortDate(from);
+  return `Saved, counted from ${day}`;
 }
 
 /** What a preset rides, in points. */

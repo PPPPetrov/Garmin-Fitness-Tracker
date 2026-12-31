@@ -5,6 +5,7 @@ import {
   formCaption,
   planningFinding,
   phaseText,
+  eventLabel,
   pointsText,
   progressRows,
   progressSpan,
@@ -83,7 +84,15 @@ describe('progressRows / progressSpan', () => {
       progressRows(done).map((row) => row.sub),
       ['800 planned', '40.0 planned', '+12.3 as planned'],
     );
-    assert.equal(progressSpan(done), '5 Oct to 15 Nov');
+    assert.equal(progressSpan(done), 'until 15 Nov');
+  });
+
+  it('names a finished plan on its marker, cut to fit a phone', () => {
+    assert.equal(eventLabel(progress, 'Vitosha'), 'event');
+    const done = { ...progress, finished: true };
+    assert.equal(eventLabel(done, 'Vitosha'), 'Vitosha');
+    assert.equal(eventLabel(done, null), 'event');
+    assert.equal(eventLabel(done, 'The long way round the mountain'), 'The long way round the…');
   });
 
   it('names the rides without a load only when there are any', () => {

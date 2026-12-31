@@ -490,8 +490,8 @@ rider tries things out.
   "progress": {
     "from": "2026-10-20", "to": "2026-10-24", "eventDate": "2026-11-15", "finished": false,
     "load": { "planned": 100, "actual": 120 },
-    "fitness": { "planned": 40.0, "actual": 40.4 },
-    "form": { "planned": 12.0, "actual": 12.2 },
+    "fitness": { "planned": 37.3, "actual": 37.72 },
+    "form": { "planned": 22.09, "actual": 22.29 },
     "unmeasured": 0,
     "days": [ { "date": "2026-10-19", "planned": 0, "actual": 0 },
               { "date": "2026-10-20", "planned": 20, "actual": 60 } ]
@@ -499,17 +499,17 @@ rider tries things out.
   "scenario": { "eventDate": "2026-11-15", "switchDate": "2026-11-01",
                 "beforePct": 50, "afterPct": 0, "source": "saved" },
   "past": null,
-  "start": { "date": "2026-10-24", "fitness": 73.3, "fatigue": 40.1, "form": 33.2 },
-  "usual": { "perDay": 38.2, "perWeek": 267.4, "rides": 80, "unmeasured": 2,
-             "from": "2026-09-27", "to": "2026-10-24" },
-  "series": [ { "date": "2026-09-13", "fitness": 71.0, "fatigue": 60.2, "form": 10.8,
+  "start": { "date": "2026-10-24", "fitness": 37.72, "fatigue": 29.06, "form": 8.67 },
+  "usual": { "perDay": 40, "perWeek": 280, "rides": 14, "unmeasured": 0,
+             "from": "2026-09-22", "to": "2026-10-19" },
+  "series": [ { "date": "2026-09-13", "fitness": 39.52, "fatigue": 36.92, "form": -2.6,
                 "projected": false, "estimated": false } ],
-  "event": { "date": "2026-11-15", "form": 31.5, "fitness": 52.0, "fitnessChange": -21.3,
-             "percentile": 97, "band": "freshest", "rank": 40, "measuredDays": 1430 },
-  "turnsPositive": "2026-10-27",
-  "peak": { "date": "2026-11-14", "form": 33.0, "fitness": 53.1 },
-  "switchDay": { "date": "2026-11-01", "form": 20.4, "fitness": 63.0 },
-  "lessSureUntil": "2026-12-04",
+  "event": { "date": "2026-11-15", "form": 22.29, "fitness": 24.96, "fitnessChange": -12.76,
+             "percentile": 94, "band": "freshest", "rank": 55, "measuredDays": 1000 },
+  "turnsPositive": null,
+  "peak": { "date": "2026-11-12", "form": 22.59, "fitness": 26.83 },
+  "switchDay": { "date": "2026-11-01", "form": 11.89, "fitness": 34.97 },
+  "lessSureUntil": null,
   "formula": "…"
 }
 ```
@@ -550,7 +550,7 @@ characters; it is trimmed, and an empty name is stored as `null`. One rule is so
 date that has gone by is saved as today, because a page left open overnight still counts from the
 day before.
 
-The fields speak of the days from today on. When the event of the plan being replaced is still ahead,
+The fields speak of the days from today on, or from tomorrow once today has a ride. When the event of the plan being replaced is still ahead,
 the days gone by keep the share they had, and the plan the day it began.
 
 - 200 with the report.

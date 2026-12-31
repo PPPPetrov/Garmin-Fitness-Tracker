@@ -2,16 +2,16 @@ import type { PlanProgress } from '../api';
 import { LineChart, LineLegend, type Annotation } from '../charts/Line';
 import { dayDate, num, shortDate } from '../format';
 import { Card, Row } from '../ui';
-import { progressRows, progressSpan } from './planningCopy';
+import { eventLabel, progressRows, progressSpan } from './planningCopy';
 
 const INFO =
-  'Load added up since the plan began. The plan spreads its load evenly and real riding does not, so the distance between the lines says more over a week than on one day.';
+  'Load added up since the plan began. The distance between the lines says more over a week than on one day.';
 
 /** How much of the chart has to be left after today for its label to fit beside the event's. */
 const ROOM_FOR_TODAY = 0.15;
 
 /** The saved plan beside what was ridden since it began: the load day by day, and where it leads. */
-export function PlanProgressCards({ progress }: { progress: PlanProgress }) {
+export function PlanProgressCards({ progress, name }: { progress: PlanProgress; name: string | null }) {
   const { days, to, finished } = progress;
   const last = days.length - 1;
   const counted = days.findIndex((day) => day.date === to);
@@ -20,7 +20,7 @@ export function PlanProgressCards({ progress }: { progress: PlanProgress }) {
   if (!finished && last - counted > last * ROOM_FOR_TODAY) {
     annotations.push({ index: counted, value: days[counted]!.planned, label: 'so far' });
   }
-  annotations.push({ index: last, value: days[last]!.planned, label: 'event' });
+  annotations.push({ index: last, value: days[last]!.planned, label: eventLabel(progress, name) });
 
   return (
     <div className="grid grid-2-1">

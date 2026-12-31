@@ -80,9 +80,21 @@ export function planningFinding(r: PlanningReport, today: string): string {
   );
 }
 
-/** The days the comparison with the plan covers: open while the plan runs, closed once it is over. */
+/** Where the comparison starts while the plan runs, and where it ended once it is over. */
 export function progressSpan(p: PlanProgress): string {
-  return p.finished ? `${shortDate(p.from)} to ${shortDate(p.eventDate)}` : `since ${shortDate(p.from)}`;
+  return p.finished ? `until ${shortDate(p.eventDate)}` : `since ${shortDate(p.from)}`;
+}
+
+/** The longest name that fits over the chart on a phone. */
+const LABEL_MAX = 24;
+
+/**
+ * What the event is marked with. A finished plan stands beside the scenario of another one, so it
+ * goes by its name; while it runs, the name is on the cards above.
+ */
+export function eventLabel(p: PlanProgress, name: string | null): string {
+  if (!p.finished || name === null) return 'event';
+  return name.length <= LABEL_MAX ? name : `${name.slice(0, LABEL_MAX - 1).trimEnd()}…`;
 }
 
 /**
