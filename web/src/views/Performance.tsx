@@ -278,14 +278,14 @@ function Vo2maxCard({ months, label }: { months: Vo2maxMonth[]; label: string | 
   return (
     <Card
       title="VO2 max"
-      info="Garmin’s own estimate, which it gives on rides with both power and heart rate. Each month is the median of its rides, and needs 3 of them."
+      info="Garmin’s own estimate, which it gives for days with a ride that has both power and heart rate. Each month is the median of those days, and needs 3 of them."
     >
       <LineChart
         labels={months.map((m) => monthYear(`${m.month}-01`))}
         tipLabels={months.map((m) => monthYear(`${m.month}-01`, true))}
         height={CHART_HEIGHT}
         includeZero={false}
-        format={(v) => num(v, Number.isInteger(v) ? 0 : 1)}
+        format={(v) => num(v, 1)}
         summary={label}
         series={[
           {

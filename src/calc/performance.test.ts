@@ -302,9 +302,15 @@ describe('vo2maxMonths', () => {
 
   it('takes the median of each month', () => {
     assert.deepEqual(vo2maxMonths([...values('2026-04', 42, 40, 41), ...values('2026-05', 41, 42, 43, 42)]), [
-      { month: '2026-04', median: 41, rides: 3 },
-      { month: '2026-05', median: 42, rides: 4 },
+      { month: '2026-04', median: 41, days: 3 },
+      { month: '2026-05', median: 42, days: 4 },
     ]);
+  });
+
+  it('gives the median with one decimal', () => {
+    const april = (...of: number[]) => vo2maxMonths(values('2026-04', ...of))[0]!.median;
+    assert.equal(april(40.1, 40.2, 40.4, 40.5), 40.3);
+    assert.equal(april(40.1, 40.2, 40.3, 40.4), 40.3);
   });
 
   it('leaves out the months with fewer than 3 values before the first and after the last', () => {
@@ -313,7 +319,7 @@ describe('vo2maxMonths', () => {
       ...values('2026-04', 40, 40, 40),
       ...values('2026-05', 50, 50),
     ]);
-    assert.deepEqual(months, [{ month: '2026-04', median: 40, rides: 3 }]);
+    assert.deepEqual(months, [{ month: '2026-04', median: 40, days: 3 }]);
   });
 
   it('keeps the months between two that count, across a new year', () => {
@@ -323,14 +329,14 @@ describe('vo2maxMonths', () => {
       ...values('2027-02', 42, 42, 42),
     ]);
     assert.deepEqual(months, [
-      { month: '2026-11', median: 40, rides: 3 },
-      { month: '2026-12', median: null, rides: 1 },
-      { month: '2027-01', median: null, rides: 0 },
-      { month: '2027-02', median: 42, rides: 3 },
+      { month: '2026-11', median: 40, days: 3 },
+      { month: '2026-12', median: null, days: 1 },
+      { month: '2027-01', median: null, days: 0 },
+      { month: '2027-02', median: 42, days: 3 },
     ]);
   });
 
-  it('puts the months in order whatever order the rides come in', () => {
+  it('puts the months in order whatever order the days come in', () => {
     const months = vo2maxMonths([...values('2026-05', 41, 41, 41), ...values('2026-04', 40, 40, 40)]);
     assert.deepEqual(months.map((m) => m.month), ['2026-04', '2026-05']);
   });
@@ -359,7 +365,7 @@ describe('performanceReport', () => {
     assert.deepEqual(report.criticalPower.months, []);
   });
 
-  it('reads VO2 max of the rides that carry one, the month in progress included', () => {
+  it('reads VO2 max of the rides that carry one while there are no daily values, the month in progress included', () => {
     const database = openDatabase(':memory:');
     [40, 41, null, 0, 42].forEach((vo2max, i) => {
       const date = `2026-10-0${i + 1}`;
@@ -373,7 +379,33 @@ describe('performanceReport', () => {
 
     const { vo2max } = performanceReport(database, '2026-10-25');
 
-    assert.deepEqual(vo2max, [{ month: '2026-10', median: 41, rides: 3 }]);
+    assert.deepEqual(vo2max, [{ month: '2026-10', median: 41, days: 3 }]);
+  });
+
+  it('takes the daily VO2 max over the one on the ride, which fills a day without one', () => {
+    const database = openDatabase(':memory:');
+    const keep = database.prepare(
+      `INSERT INTO daily_vo2max (local_date, value, read_at) VALUES (?, ?, '2026-10-25')`,
+    );
+    keep.run('2026-10-01', 40.4);
+    keep.run('2026-10-02', 41.2);
+    const rides: [string, number][] = [
+      ['2026-10-01', 44],
+      ['2026-10-03', 42],
+      ['2026-10-03', 42],
+    ];
+    rides.forEach(([date, vo2max], i) => {
+      database
+        .prepare(
+          `INSERT INTO activity (activity_id, activity_type, start_time_local, local_date, vo2max, imported_at)
+           VALUES (?, 'road_biking', ?, ?, ?, ?)`,
+        )
+        .run(i + 1, `${date} 09:00:00`, date, vo2max, date);
+    });
+
+    const { vo2max } = performanceReport(database, '2026-10-25');
+
+    assert.deepEqual(vo2max, [{ month: '2026-10', median: 41.2, days: 3 }]);
   });
 
   it('leaves a held-back ride out of critical power and counts it', () => {

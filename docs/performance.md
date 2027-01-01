@@ -156,25 +156,43 @@ The ranking arithmetic is shared with form in [`src/calc/rank.ts`](../src/calc/r
 
 ## VO2 max
 
-Garmin's own estimate, in ml/kg/min, which it sends with some rides in the activity list. We do not
-work one out: that would need the rider's weight, which is not in the data.
+Garmin's own estimate for cycling, in ml/kg/min. We do not work one out: that would need the rider's
+weight, which is not in the data.
 
-**Which rides have one.** Only road rides with both power and heart rate have carried it so far, and
-none before the summer of 2026. A winter on the trainer without a strap adds no value, so the card stays on
-the last month that has one and names it.
+**One value per day.** Garmin keeps it by day, with a decimal, and a sync reads it into `daily_vo2max`
+([`src/sync/vo2max.ts`](../src/sync/vo2max.ts)). A later sync reads the last 30 days again, or from the
+last stored value when that is older. `npm run sync` reads the whole history. When Garmin does not give
+it, the rest of the sync goes on and the stored values stay.
 
-**By month, as a median.** The figure is a whole number that often moves from one ride to the next, so
-a single ride says little. A month needs 3, as for efficiency. A median of an even count can
-fall halfway between two whole numbers, and is shown with its decimal.
+**Which days have one.** Days with a ride that has both power and heart rate. A winter on the trainer
+without a strap adds no value, so the figure stays on the last month that has one and names it.
 
-**The month in progress counts** as soon as it has 3 values, unlike in efficiency by month. The card
+**Indoor and road days count alike.** In this history their medians are within a point of each other in
+every month that holds both, so they make one line. Efficiency is different: it leaves indoor rides out.
+
+**A day can have a value and no ride here.** Garmin worked it out from a ride that is no longer in its own
+list. The value still counts, and the load of that ride is missing from fitness and fatigue.
+
+**The number on a ride.** The activity list carries a whole number on some rides. It is used only for a day
+without a daily value: before the first sync that reads them, and for a rider whose Garmin gives none.
+
+**By month, as a median.** The figure often moves from one day to the next, so a single day says
+little. A month needs 3 days, and its median is rounded to one decimal, so the change between two months
+is always the difference of the two figures shown.
+
+**The month in progress counts** as soon as it has 3 days, unlike in efficiency by month. The screen
 gives a level and names its month, so nothing in it is taken for a whole month.
 
 The change is against the last month before it that has a median, however long ago that was, and the
-card names that month too.
+screen names that month too.
 
 ### What the VO2 max tests pin down
 
-- The median, and a month with fewer than 3 values as `null`.
+- The median to one decimal, and a month with fewer than 3 days as `null`.
 - Months at either end without a median left out, and the ones between kept, across a new year.
-- The month in progress counted, and rides without a value, or with a zero, skipped.
+- The month in progress counted, and days without a value, or with a zero, skipped.
+- The cycling value taken and never that of a run, and the precise one before the whole one.
+- The daily value taken before the one on a ride, which fills a day without one.
+- A year per request, and nothing stored when one of them fails.
+- No hole after months without a sync, and a value Garmin has withdrawn gone here too.
+- A sync that goes on without VO2 max when only that fails.

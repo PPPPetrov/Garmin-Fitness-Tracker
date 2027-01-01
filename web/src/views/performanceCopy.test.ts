@@ -111,18 +111,18 @@ describe('rampPlace and rampFlag', () => {
 });
 
 describe('vo2maxReading', () => {
-  const month = (name: string, median: number | null) => ({ month: name, median, rides: 3 });
+  const month = (name: string, median: number | null) => ({ month: name, median, days: 3 });
 
   it('gives the latest month and its change on the one before', () => {
     assert.deepEqual(vo2maxReading([month('2026-04', 40), month('2026-05', 42)]), {
-      figure: '42',
+      figure: '42.0',
       month: 'May 2026',
-      change: { value: 2, text: '2', tone: 'good', on: 'on Apr' },
-      label: 'VO2 max by month: Apr 2026 40, May 2026 42',
+      change: { value: 2, text: '2.0', tone: 'good', on: 'on Apr' },
+      label: 'VO2 max by month: Apr 2026 40.0, May 2026 42.0',
     });
     assert.deepEqual(vo2maxReading([month('2026-04', 42), month('2026-05', 40)])!.change, {
       value: -2,
-      text: '2',
+      text: '2.0',
       tone: 'bad',
       on: 'on Apr',
     });
@@ -137,9 +137,10 @@ describe('vo2maxReading', () => {
     });
   });
 
-  it('gives a decimal only to a median that falls between two values', () => {
-    const reading = vo2maxReading([month('2026-04', 40), month('2026-05', 41.5)])!;
-    assert.deepEqual([reading.figure, reading.change!.text], ['41.5', '1.5']);
+  it('always gives one decimal, and a change that matches the two figures', () => {
+    const reading = vo2maxReading([month('2026-04', 41.1), month('2026-05', 40.5)])!;
+    assert.equal(reading.figure, '40.5');
+    assert.deepEqual(reading.change, { value: -0.6, text: '0.6', tone: 'bad', on: 'on Apr' });
   });
 
   it('compares over a winter without values, and names the year of the month before it', () => {
@@ -151,8 +152,8 @@ describe('vo2maxReading', () => {
       month('2027-02', 41),
     ])!;
     assert.equal(reading.month, 'Feb 2027');
-    assert.deepEqual(reading.change, { value: -1, text: '1', tone: 'bad', on: 'on Oct 2026' });
-    assert.equal(reading.label, 'VO2 max by month: Oct 2026 42, Feb 2027 41');
+    assert.deepEqual(reading.change, { value: -1, text: '1.0', tone: 'bad', on: 'on Oct 2026' });
+    assert.equal(reading.label, 'VO2 max by month: Oct 2026 42.0, Feb 2027 41.0');
   });
 
   it('has no change with one month, and nothing with none', () => {
