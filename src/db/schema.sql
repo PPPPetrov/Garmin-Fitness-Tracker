@@ -141,7 +141,7 @@ CREATE TABLE IF NOT EXISTS daily_load (
 -- Garmin's own VO2 max for cycling by day, in ml/kg/min, with a decimal. A day can have a value and
 -- no ride here: the ride it came from may no longer be in Garmin's list.
 CREATE TABLE IF NOT EXISTS daily_vo2max (
-  local_date TEXT PRIMARY KEY,
+  local_date TEXT NOT NULL PRIMARY KEY,
   value      REAL NOT NULL,
   read_at    TEXT NOT NULL
 );

@@ -121,6 +121,17 @@ describe('what syncVo2max stores', () => {
     assert.deepEqual(result, { days: 2 });
   });
 
+  it('leaves out a value without a day, which no later read could replace', async () => {
+    const database = openDatabase(':memory:');
+    addRide(database, 1, '2026-06-01');
+    const answer = [day(null as unknown as string, 40.1, 40), day('2026-06-01', 40.4, 40)];
+
+    const result = await syncVo2max({ day: TODAY }, database, async () => answer);
+
+    assert.deepEqual(stored(database), [['2026-06-01', 40.4]]);
+    assert.deepEqual(result, { days: 1 });
+  });
+
   it('is never the value of a run', async () => {
     const database = openDatabase(':memory:');
     addRide(database, 1, '2026-06-01');

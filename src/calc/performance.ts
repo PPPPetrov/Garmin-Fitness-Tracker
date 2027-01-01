@@ -440,7 +440,8 @@ export function performanceReport(
     .all() as { local_date: string; fitness: number; is_warmup: number; is_estimated: number }[];
 
   /* A ride has its own whole number in the activity list. It stands in on a day without a daily one:
-     before the first sync that reads them, and for a rider whose Garmin gives none. */
+     before the first sync that reads them, for a rider whose Garmin gives none, and on a day whose
+     daily value Garmin has withdrawn. */
   const vo2max = database
     .prepare(
       `SELECT local_date AS date, value FROM daily_vo2max

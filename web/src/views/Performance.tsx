@@ -285,6 +285,7 @@ function Vo2maxCard({ months, label }: { months: Vo2maxMonth[]; label: string | 
         tipLabels={months.map((m) => monthYear(`${m.month}-01`, true))}
         height={CHART_HEIGHT}
         includeZero={false}
+        finest={0.1}
         format={(v) => num(v, 1)}
         summary={label}
         series={[

@@ -52,6 +52,8 @@ interface Props {
    * movement would flatten into a line against it.
    */
   includeZero?: boolean;
+  /** The smallest step of the scale: 0.1 for a figure given to one decimal. Any step when left out. */
+  finest?: number;
   /** Points resting on an estimate, marked by a thin band along the foot of the plot. */
   lessSure?: boolean[];
   /** The chart in words, for a screen reader. */
@@ -81,6 +83,7 @@ export function LineChart({
   tipLabels,
   format = (v) => String(Math.round(v)),
   includeZero = true,
+  finest,
   lessSure,
   summary,
 }: Props) {
@@ -103,7 +106,11 @@ export function LineChart({
 
   const dataMin = Math.min(...all, reference ? reference.value : Infinity);
   const dataMax = Math.max(...all, reference ? reference.value : -Infinity);
-  const { lo, hi, ticks } = niceScale(includeZero ? Math.min(dataMin, 0) : dataMin, dataMax);
+  const { lo, hi, ticks } = niceScale(
+    includeZero ? Math.min(dataMin, 0) : dataMin,
+    dataMax,
+    finest,
+  );
   const padLeft = axisWidth(ticks);
   /* The heavy line is zero wherever zero is on the scale, not the lowest tick: a form
      chart that crosses zero reads from it, not from its floor. */

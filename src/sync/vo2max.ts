@@ -43,7 +43,7 @@ export async function syncVo2max(
     const spanEnd = addDays(from, SPAN_DAYS - 1);
     for (const { cycling } of (await fetchSpan(from, spanEnd < day ? spanEnd : day)) ?? []) {
       const value = cycling?.vo2MaxPreciseValue ?? cycling?.vo2MaxValue;
-      if (cycling && value) values.set(cycling.calendarDate, value);
+      if (cycling?.calendarDate && value) values.set(cycling.calendarDate, value);
     }
   }
 

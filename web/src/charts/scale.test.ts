@@ -14,6 +14,13 @@ describe('niceScale', () => {
     assert.ok(lo < 1.29 && 1.29 < hi, `${lo}–${hi} should hold 1.29`);
   });
 
+  it('takes no step finer than the figure is given to, nor one between two of them', () => {
+    assert.deepEqual(niceScale(40, 41).ticks, [40, 40.25, 40.5, 40.75, 41, 41.25]);
+    assert.deepEqual(niceScale(40, 41, 0.1).ticks, [40, 40.5, 41, 41.5]);
+    assert.deepEqual(niceScale(40.1, 40.2, 0.1).ticks, [40.1, 40.2, 40.3]);
+    assert.deepEqual(niceScale(34.3, 41.1, 0.1).ticks, niceScale(34.3, 41.1).ticks);
+  });
+
   it('still reads an all-zero series from zero', () => {
     assert.deepEqual(niceScale(0, 0), { lo: 0, hi: 1, ticks: [0, 1] });
   });

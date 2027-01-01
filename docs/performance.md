@@ -174,7 +174,8 @@ every month that holds both, so they make one line. Efficiency is different: it 
 list. The value still counts, and the load of that ride is missing from fitness and fatigue.
 
 **The number on a ride.** The activity list carries a whole number on some rides. It is used only for a day
-without a daily value: before the first sync that reads them, and for a rider whose Garmin gives none.
+without a daily value: before the first sync that reads them, for a rider whose Garmin gives none, and on a
+day whose daily value Garmin has withdrawn while the ride is still here.
 
 **By month, as a median.** The figure often moves from one day to the next, so a single day says
 little. A month needs 3 days, and its median is rounded to one decimal, so the change between two months
@@ -194,5 +195,6 @@ screen names that month too.
 - The cycling value taken and never that of a run, and the precise one before the whole one.
 - The daily value taken before the one on a ride, which fills a day without one.
 - A year per request, and nothing stored when one of them fails.
-- No hole after months without a sync, and a value Garmin has withdrawn gone here too.
+- No hole after months without a sync, and a daily value Garmin has withdrawn no longer stored.
+- A value without a day left out.
 - A sync that goes on without VO2 max when only that fails.
