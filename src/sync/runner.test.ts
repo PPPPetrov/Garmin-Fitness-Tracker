@@ -9,6 +9,7 @@ function recorded(overrides: Partial<SyncSteps> = {}) {
   const steps: SyncSteps = {
     importRides: async () => void ran.push('rides'),
     recomputeLoad: () => void ran.push('load'),
+    importVo2max: async () => void ran.push('vo2max'),
     importPower: async () => void ran.push('power'),
     ...overrides,
   };
@@ -23,7 +24,7 @@ describe('createSyncRunner', () => {
   it('brings the power files after the rides, with the load model ready before the slow part', async () => {
     const { ran, runner } = recorded();
     await runner.start();
-    assert.deepEqual(ran, ['rides', 'load', 'power']);
+    assert.deepEqual(ran, ['rides', 'load', 'vo2max', 'power']);
   });
 
   it('refuses a second sync while the power files are still coming', async () => {
@@ -64,8 +65,20 @@ describe('createSyncRunner', () => {
     });
 
     await runner.start();
-    assert.deepEqual(ran, ['rides', 'load']);
+    assert.deepEqual(ran, ['rides', 'load', 'vo2max']);
     assert.deepEqual(problems, ['Sync failed: disk full']);
+  });
+
+  it('goes on to the power files when only VO2 max fails', async () => {
+    const { ran, problems, runner } = recorded({
+      importVo2max: async () => {
+        throw new Error('HTTP 500');
+      },
+    });
+
+    await runner.start();
+    assert.deepEqual(ran, ['rides', 'load', 'power']);
+    assert.deepEqual(problems, ['VO2 max was not read: HTTP 500']);
   });
 });
 
