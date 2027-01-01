@@ -171,6 +171,23 @@ export function getActivity(activityId: number): Promise<ActivityDetail | null> 
   return getJson<ActivityDetail>(`/activity-service/activity/${activityId}`);
 }
 
+/**
+ * Garmin's VO2 max of one day. It comes with a `generic` value too, which can be that of a run,
+ * so that one is left out of the type.
+ */
+export interface DailyVo2max {
+  cycling: {
+    calendarDate: string;
+    vo2MaxPreciseValue: number | null;
+    vo2MaxValue: number | null;
+  } | null;
+}
+
+/** Only the days that have a value come back. Both dates are included. */
+export function getDailyVo2max(from: string, to: string): Promise<DailyVo2max[] | null> {
+  return getJson<DailyVo2max[]>(`/metrics-service/metrics/maxmet/daily/${from}/${to}`);
+}
+
 /** Returns the original activity file as ZIP bytes. The archive holds one `{id}_ACTIVITY.fit`. */
 export async function downloadActivityFile(activityId: number): Promise<Buffer> {
   if (!Number.isInteger(activityId) || activityId <= 0) {
