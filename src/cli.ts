@@ -10,6 +10,7 @@ import { setThrottleListener } from './garmin/client.js';
 import { syncFitFiles } from './sync/fit.js';
 import { verifyPowerCurves, type PowerCheckResult } from './sync/powerCheck.js';
 import { backfillFromRaw, syncActivities } from './sync/import.js';
+import { syncVo2max } from './sync/vo2max.js';
 
 const log = (message: string) => process.stdout.write(message + '\n');
 
@@ -27,6 +28,14 @@ async function commandSync(args: string[]): Promise<void> {
       `${result.detailsFetched} details fetched`,
   );
   log(`  coverage ${result.coverageStart} to ${result.coverageEnd}`);
+
+  log('Reading VO2 max...');
+  try {
+    const { days } = await syncVo2max({ everything: !incremental });
+    log(`  ${days} days with a value`);
+  } catch (error) {
+    log(`  VO2 max was not read: ${error instanceof Error ? error.message : String(error)}`);
+  }
 
   if (withFit) {
     log('Downloading FIT files for powered rides...');

@@ -40,8 +40,7 @@ export interface Vo2maxReading {
 
 /** The latest month of VO2 max, held against the one before it that has a figure. */
 export function vo2maxReading(months: readonly Vo2maxMonth[]): Vo2maxReading | null {
-  /* Garmin gives whole numbers, and a median can fall halfway between two. */
-  const print = (value: number) => num(value, Number.isInteger(value) ? 0 : 1);
+  const print = (value: number) => num(value, 1);
   const name = (month: string) => monthYear(`${month}-01`, true);
 
   const known = months.flatMap(({ month, median }) => (median == null ? [] : [{ month, median }]));
@@ -49,7 +48,7 @@ export function vo2maxReading(months: readonly Vo2maxMonth[]): Vo2maxReading | n
   if (latest == null) return null;
 
   const before = known.at(-2);
-  const value = before == null ? 0 : latest.median - before.median;
+  const value = before == null ? 0 : Math.round((latest.median - before.median) * 10) / 10;
   const sameYear = before?.month.slice(0, 4) === latest.month.slice(0, 4);
   const against = before == null ? '' : sameYear ? name(before.month).split(' ')[0]! : name(before.month);
   return {

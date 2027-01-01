@@ -138,6 +138,14 @@ CREATE TABLE IF NOT EXISTS daily_load (
   computed_at     TEXT    NOT NULL
 );
 
+-- Garmin's own VO2 max for cycling by day, in ml/kg/min, with a decimal. A day can have a value and
+-- no ride here: the ride it came from may no longer be in Garmin's list.
+CREATE TABLE IF NOT EXISTS daily_vo2max (
+  local_date TEXT NOT NULL PRIMARY KEY,
+  value      REAL NOT NULL,
+  read_at    TEXT NOT NULL
+);
+
 -- One row per sync attempt.
 CREATE TABLE IF NOT EXISTS sync_run (
   id               INTEGER PRIMARY KEY AUTOINCREMENT,

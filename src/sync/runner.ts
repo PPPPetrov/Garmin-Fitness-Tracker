@@ -2,16 +2,19 @@ import { recomputeDailyLoad } from '../calc/load.js';
 import { syncFitFiles } from './fit.js';
 import { syncActivities } from './import.js';
 import type { StepListener, SyncStep } from './progress.js';
+import { syncVo2max } from './vo2max.js';
 
 export interface SyncSteps {
   importRides: (onStep: StepListener) => Promise<unknown>;
   recomputeLoad: () => unknown;
+  importVo2max: () => Promise<unknown>;
   importPower: (onStep: StepListener) => Promise<unknown>;
 }
 
 const garminSteps: SyncSteps = {
   importRides: (onStep) => syncActivities({ incremental: true, onStep }),
   recomputeLoad: () => recomputeDailyLoad(),
+  importVo2max: () => syncVo2max(),
   importPower: (onStep) => syncFitFiles({ onStep }),
 };
 
@@ -27,6 +30,9 @@ export type SyncRunner = ReturnType<typeof createSyncRunner>;
  *
  * The power files come last because they are the slow part and the load model does not read
  * them. Critical power and the power records do, and stop at the last file without this step.
+ *
+ * VO2 max is one figure on one screen, so a sync goes on without it. The stored values stay, and the
+ * next sync asks again.
  */
 export function createSyncRunner(
   steps: SyncSteps = garminSteps,
@@ -43,10 +49,19 @@ export function createSyncRunner(
     waitUntil = 0;
   };
 
+  async function importVo2max(): Promise<void> {
+    try {
+      await steps.importVo2max();
+    } catch (error) {
+      report(`VO2 max was not read: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
   async function run(): Promise<void> {
     try {
       await steps.importRides(onStep);
       steps.recomputeLoad();
+      await importVo2max();
       await steps.importPower(onStep);
     } catch (error) {
       report(`Sync failed: ${error instanceof Error ? error.message : String(error)}`);

@@ -331,7 +331,7 @@ export interface CriticalPowerMonth {
 export interface Vo2maxMonth {
   month: string;
   median: number | null;
-  rides: number;
+  days: number;
 }
 
 export interface PerformanceReport {
